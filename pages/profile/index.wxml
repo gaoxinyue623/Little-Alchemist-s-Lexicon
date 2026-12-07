@@ -1,0 +1,124 @@
+<view class="storybook-page">
+  <!-- 角色立绘名片与段位木牌 -->
+  <view class="parchment-panel character-sheet">
+    <view class="sheet-top">
+      <view class="hero-standee">
+        <view class="wc-hero" style="width: 124rpx; height: 152rpx;">
+          <view class="wc-ground-shadow"></view>
+          <image class="wc-spirit" src="/assets/rigs/cloud-spirit.svg" mode="aspectFit" />
+          <image class="wc-hero-img" src="/assets/sprites/{{genderMeta.idleSprite}}" mode="aspectFit" />
+        </view>
+      </view>
+      <view class="sheet-info">
+        <view class="title-line">
+          <text class="sheet-rank">{{profile.nickname}} · {{rank.title}}</text>
+          <text class="sheet-lv">阶位 {{rank.level}}</text>
+        </view>
+        <view class="sheet-xp">
+          魔导资历 {{profile.xp}} / {{rank.nextMinXp}} · 下一阶：{{rank.nextTitle}}
+        </view>
+        <view class="wood-xp-track">
+          <view class="wood-xp-fill" style="width: {{rank.progressPercent}}%;"></view>
+        </view>
+      </view>
+    </view>
+
+    <view class="camp-stats">
+      <view class="camp-stat">
+        <view class="camp-num">{{profile.gamesPlayed}}</view>
+        <view class="camp-lbl">出征次数</view>
+      </view>
+      <view class="camp-stat">
+        <view class="camp-num">{{profile.stars}}</view>
+        <view class="camp-lbl">星辉宝石</view>
+      </view>
+      <view class="camp-stat">
+        <view class="camp-num">{{profile.maxComboEver}}</view>
+        <view class="camp-lbl">最高连咏</view>
+      </view>
+      <view class="camp-stat">
+        <view class="camp-num">{{profile.mistakesCleared}}</view>
+        <view class="camp-lbl">封印错题</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 三大秘境魔力亲和度（药水刻度管） -->
+  <view class="parchment-panel camp-block">
+    <view class="block-heading">三界秘境共鸣度</view>
+    <view class="affinity-list">
+      <view wx:for="{{subjectBars}}" wx:key="id" class="affinity-row">
+        <view class="affinity-head">
+          <view class="affinity-name">
+            <image class="icon-xs" src="/assets/icons/{{item.iconKey}}.svg" mode="aspectFit" />
+            <text>{{item.name}}</text>
+          </view>
+          <text class="affinity-rate">{{item.correct}}/{{item.answered}} · {{item.rate}}%</text>
+        </view>
+        <view class="vial-track">
+          <view class="vial-fill" style="width: {{item.rate}}%; background: {{item.color}};"></view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 公会火漆荣誉勋章墙 -->
+  <view class="parchment-panel camp-block">
+    <view class="block-heading">
+      魔导公会勋章墙（{{profile.unlockedAchievements.length}}/{{achievements.length}}）
+    </view>
+    <view class="medal-grid">
+      <view
+        wx:for="{{achievements}}"
+        wx:key="id"
+        class="medal-card {{item.unlocked ? 'medal-unlocked' : 'medal-locked'}}"
+      >
+        <image
+          class="icon-md"
+          src="/assets/icons/{{item.unlocked ? item.iconKey : 'lock-iron'}}.svg"
+          mode="aspectFit"
+        />
+        <view class="medal-title">{{item.title}}</view>
+        <view class="medal-desc">{{item.desc}}</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 角色性别、音律与试炼境界设置 -->
+  <view class="brass-console">
+    <view class="console-heading">学徒性别形象与音律</view>
+    <view class="realm-chips" style="margin-bottom: 18rpx;">
+      <view
+        wx:for="{{genders}}"
+        wx:key="id"
+        class="realm-chip {{profile.gender === item.id ? 'realm-chip-on' : ''}}"
+        data-gender="{{item.id}}"
+        bindtap="onSwitchGender"
+      >
+        {{item.shortLabel}} · {{item.label}}
+      </view>
+      <view
+        class="realm-chip {{profile.soundEnabled ? 'realm-chip-on' : ''}}"
+        bindtap="onToggleSound"
+      >
+        {{profile.soundEnabled ? '秘境音律：开' : '秘境音律：静'}}
+      </view>
+    </view>
+
+    <view class="console-heading">切换学徒年龄境界</view>
+    <view class="realm-chips">
+      <view
+        wx:for="{{ageTiers}}"
+        wx:key="id"
+        class="realm-chip {{profile.ageTier === item.id ? 'realm-chip-on' : ''}}"
+        data-tier="{{item.id}}"
+        bindtap="onChangeAge"
+      >
+        {{item.label}} · {{item.badge}}
+      </view>
+    </view>
+    <view class="reset-row">
+      <text class="reset-btn" bindtap="onResetData">重铸本地魔导档案</text>
+    </view>
+  </view>
+</view>

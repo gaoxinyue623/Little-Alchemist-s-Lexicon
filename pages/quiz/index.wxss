@@ -1,0 +1,568 @@
+.battle-screen {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #C4986B;
+}
+
+.upper-stage {
+  position: relative;
+  height: 432rpx;
+  width: 100%;
+  overflow: hidden;
+  border-bottom: 4rpx solid #4A3120;
+}
+
+.stage-shake {
+  animation: cameraShake 0.34s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes cameraShake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-10rpx, 5rpx); }
+  40% { transform: translate(10rpx, -6rpx); }
+  65% { transform: translate(-6rpx, 3rpx); }
+  85% { transform: translate(5rpx, -2rpx); }
+}
+
+.mote {
+  position: absolute;
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: #FFF6BE;
+  box-shadow: 0 0 14rpx #FFE57F;
+  pointer-events: none;
+  animation: moteFloat 4.6s ease-in-out infinite;
+}
+.mote-1 { left: 26%; top: 36%; }
+.mote-2 { left: 52%; top: 24%; animation-delay: -1.6s; }
+.mote-3 { left: 74%; top: 40%; animation-delay: -3.1s; }
+
+@keyframes moteFloat {
+  0%, 100% { transform: translateY(0) scale(0.85); opacity: 0.45; }
+  50% { transform: translateY(-22rpx) scale(1.2); opacity: 0.95; }
+}
+
+.stage-bg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.stage-hud {
+  position: absolute;
+  left: 18rpx;
+  right: 18rpx;
+  top: 16rpx;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  z-index: 5;
+}
+
+.hero-status {
+  display: flex;
+  align-items: center;
+}
+
+.mini-portrait {
+  width: 86rpx;
+  height: 86rpx;
+  background: #D9B382;
+  border: 4rpx solid #382417;
+  border-radius: 18rpx;
+  padding: 4rpx;
+  z-index: 2;
+}
+
+.mini-portrait-img {
+  width: 100%;
+  height: 100%;
+}
+
+.hearts-wood {
+  margin-left: -10rpx;
+  padding: 10rpx 16rpx 10rpx 20rpx;
+}
+
+.hearts-icons {
+  display: flex;
+  gap: 8rpx;
+  margin-bottom: 6rpx;
+}
+
+.heart-gem {
+  width: 30rpx;
+  height: 30rpx;
+}
+
+.gem-dim {
+  opacity: 0.22;
+  filter: grayscale(1);
+}
+
+.mana-mini-bar {
+  width: 120rpx;
+  height: 12rpx;
+  background: #3D2614;
+  border-radius: 999rpx;
+  overflow: hidden;
+}
+
+.mana-mini-fill {
+  height: 100%;
+  background: #57C4D4;
+}
+
+.score-plaque {
+  padding: 10rpx 20rpx;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.combo-ribbon {
+  background: #F4B942;
+  color: #3A200B;
+  font-size: 20rpx;
+  font-weight: 900;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  border: 2rpx solid #382417;
+}
+
+.score-num {
+  font-size: 26rpx;
+  font-weight: 900;
+}
+
+.duel-actors {
+  position: absolute;
+  left: 34rpx;
+  right: 34rpx;
+  bottom: 10rpx;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  z-index: 4;
+}
+
+.mage-anchor {
+  position: relative;
+}
+
+.ward-shield {
+  position: absolute;
+  left: -10rpx;
+  top: 10rpx;
+  width: 210rpx;
+  height: 196rpx;
+  border-radius: 50%;
+  border: 5rpx solid #7CEEFF;
+  background: radial-gradient(circle, rgba(124, 238, 255, 0.08) 40%, rgba(124, 238, 255, 0.42) 100%);
+  animation: shieldFlash 0.46s ease-out both;
+}
+
+@keyframes shieldFlash {
+  0% { transform: scale(0.75); opacity: 0; }
+  35% { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1.12); opacity: 0; }
+}
+
+.flying-comet {
+  position: absolute;
+  left: 170rpx;
+  bottom: 72rpx;
+  width: 128rpx;
+  height: 64rpx;
+  z-index: 8;
+  animation: cometFly 0.24s cubic-bezier(0.2, 0.85, 0.35, 1) forwards;
+}
+
+@keyframes cometFly {
+  0% { transform: translateX(0) scale(0.65); opacity: 0.6; }
+  100% { transform: translateX(285rpx) scale(1.1); opacity: 1; }
+}
+
+.enemy-shockwave {
+  position: absolute;
+  right: 170rpx;
+  bottom: 78rpx;
+  width: 96rpx;
+  height: 36rpx;
+  border-radius: 999rpx;
+  background: radial-gradient(circle, #FFF0B8 0%, #E87A3D 70%, transparent 100%);
+  z-index: 8;
+  animation: waveBack 0.22s ease-in forwards;
+}
+
+@keyframes waveBack {
+  0% { transform: translateX(0) scale(0.7); opacity: 0.8; }
+  100% { transform: translateX(-290rpx) scale(1.2); opacity: 1; }
+}
+
+.boss-anchor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.boss-hp-plate {
+  background: rgba(66, 40, 21, 0.92);
+  border: 3rpx solid #382417;
+  border-radius: 14rpx;
+  padding: 6rpx 14rpx;
+  margin-bottom: 4rpx;
+  min-width: 184rpx;
+}
+
+.boss-name {
+  font-size: 20rpx;
+  font-weight: 800;
+  color: #FFF4DC;
+  text-align: center;
+  margin-bottom: 4rpx;
+}
+
+.boss-hp-track {
+  position: relative;
+  height: 13rpx;
+  background: #2C190B;
+  border-radius: 999rpx;
+  overflow: hidden;
+}
+
+.boss-hp-trail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: #FFF1A8;
+  border-radius: 999rpx;
+  transition: width 0.48s ease-out;
+}
+
+.boss-hp-fill {
+  position: relative;
+  height: 100%;
+  background: linear-gradient(90deg, #E55B3C, #F6A64C);
+  border-radius: 999rpx;
+  transition: width 0.18s ease-out;
+}
+
+.impact-spark {
+  position: absolute;
+  left: 50%;
+  bottom: 34rpx;
+  width: 156rpx;
+  height: 156rpx;
+  margin-left: -78rpx;
+  z-index: 9;
+  pointer-events: none;
+  animation: burstPop 0.36s cubic-bezier(0.18, 1.35, 0.36, 1) both;
+}
+
+@keyframes burstPop {
+  0% { transform: scale(0.3) rotate(-20deg); opacity: 1; }
+  65% { transform: scale(1.16) rotate(12deg); opacity: 1; }
+  100% { transform: scale(1.3) rotate(22deg); opacity: 0; }
+}
+
+.damage-float {
+  position: absolute;
+  top: -16rpx;
+  background: #FFE57A;
+  color: #4A1C0B;
+  border: 3rpx solid #382417;
+  border-radius: 999rpx;
+  padding: 4rpx 16rpx;
+  font-size: 22rpx;
+  font-weight: 900;
+  z-index: 10;
+  white-space: nowrap;
+  animation: dmgRise 0.88s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes dmgRise {
+  0% { transform: translateY(20rpx) scale(0.7); opacity: 0; }
+  22% { transform: translateY(-8rpx) scale(1.1); opacity: 1; }
+  80% { transform: translateY(-28rpx) scale(1); opacity: 1; }
+  100% { transform: translateY(-40rpx) scale(0.92); opacity: 0; }
+}
+
+/* 下半屏原木卷轴案板 */
+.lower-desk {
+  flex: 1;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 245, 224, 0.06) 0rpx,
+      rgba(255, 245, 224, 0.06) 10rpx,
+      rgba(74, 44, 22, 0.04) 10rpx,
+      rgba(74, 44, 22, 0.04) 20rpx
+    ),
+    linear-gradient(180deg, #C79A6D 0%, #A6774C 100%);
+  padding: 18rpx 22rpx 34rpx;
+  box-shadow: inset 0 4rpx 0 rgba(255, 244, 218, 0.45);
+}
+
+.hourglass-bar {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-bottom: 16rpx;
+  background: rgba(84, 52, 28, 0.32);
+  border: 2.5rpx solid #4A3120;
+  border-radius: 999rpx;
+  padding: 8rpx 16rpx;
+}
+
+.sand-track {
+  flex: 1;
+  height: 16rpx;
+  background: #3E2716;
+  border: 2rpx solid #26160B;
+  border-radius: 999rpx;
+  overflow: hidden;
+}
+
+.sand-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #E6A136, #FFE380);
+  transition: width 0.3s linear;
+}
+
+.sand-urgent {
+  background: #E04F3A;
+}
+
+.sand-sec {
+  font-size: 23rpx;
+  font-weight: 900;
+  color: #FFF3D6;
+  min-width: 58rpx;
+}
+
+.crystal-tool {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  background: #F6DE9D;
+  color: #3A220E;
+  border: 3rpx solid #382417;
+  border-radius: 999rpx;
+  padding: 6rpx 16rpx;
+  font-size: 21rpx;
+  font-weight: 900;
+}
+
+/* 青绿绫裱竹轴古卷（对齐参考图1下半屏画卷） */
+.jade-scroll {
+  display: flex;
+  align-items: stretch;
+  margin-bottom: 18rpx;
+  filter: drop-shadow(0 8rpx 14rpx rgba(58, 36, 18, 0.2));
+}
+
+.roller {
+  width: 26rpx;
+  background: linear-gradient(90deg, #7C5230, #CFA06E, #6B4425);
+  border: 3rpx solid #4A3120;
+  border-radius: 14rpx;
+  flex-shrink: 0;
+}
+
+.scroll-canvas {
+  flex: 1;
+  background: linear-gradient(180deg, #FFFDF8 0%, #F7EBCE 100%);
+  border-top: 3rpx solid #4A3120;
+  border-bottom: 3rpx solid #4A3120;
+  border-left: 14rpx solid #B5CEBF;
+  border-right: 14rpx solid #B5CEBF;
+  padding: 20rpx 22rpx;
+}
+
+.scroll-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12rpx;
+}
+
+.scroll-step {
+  font-size: 21rpx;
+  font-weight: 700;
+  color: #7A5E42;
+}
+
+.scroll-question {
+  font-size: 31rpx;
+  font-weight: 900;
+  color: #2E1B0F;
+  line-height: 1.45;
+  white-space: pre-line;
+}
+
+.scroll-subhint {
+  font-size: 22rpx;
+  color: #7D6247;
+  margin-top: 6rpx;
+}
+
+/* 烫金符文石板卡牌（参考图1下方发光符文石块） */
+.rune-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.rune-choice-card {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  background: linear-gradient(180deg, #6F645B 0%, #554C44 100%);
+  border: 4rpx solid #382417;
+  border-radius: 20rpx;
+  padding: 14rpx 18rpx;
+  box-shadow: inset 0 0 0 2rpx rgba(248, 210, 106, 0.48), 0 6rpx 0 #382417;
+  color: #FFF7E4;
+}
+
+.rune-choice-card:active {
+  transform: translateY(3rpx);
+}
+
+.rune-stone-icon {
+  width: 58rpx;
+  height: 58rpx;
+  flex-shrink: 0;
+}
+
+.rune-choice-text {
+  font-size: 28rpx;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.rune-hidden {
+  opacity: 0.28;
+}
+
+.rune-correct {
+  background: linear-gradient(180deg, #5F8D54 0%, #446E3B 100%);
+  box-shadow: 0 0 24rpx rgba(255, 224, 112, 0.9), inset 0 0 0 3rpx #FFE680, 0 6rpx 0 #264220;
+}
+
+.rune-wrong {
+  background: linear-gradient(180deg, #A44A39 0%, #7E3325 100%);
+  box-shadow: inset 0 0 0 3rpx #F5A396, 0 6rpx 0 #471A11;
+}
+
+.lore-drawer {
+  margin-top: 18rpx;
+  border-radius: 20rpx;
+  border: 4rpx solid #382417;
+  padding: 20rpx;
+  background: #FBF1DC;
+  color: #321F13;
+  animation: drawerSlide 0.28s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+@keyframes drawerSlide {
+  from { opacity: 0; transform: translateY(18rpx); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.lore-ok {
+  border-color: #3E6B38;
+  background: #EEF7E8;
+}
+
+.lore-err {
+  border-color: #8E3726;
+  background: #FDF0E6;
+}
+
+.lore-head {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  font-size: 27rpx;
+  font-weight: 900;
+  margin-bottom: 8rpx;
+}
+
+.lore-detail {
+  font-size: 24rpx;
+  color: #4D3723;
+  line-height: 1.5;
+  margin-bottom: 18rpx;
+}
+
+.next-spell-btn {
+  width: 100%;
+}
+
+.wood-stars-row {
+  display: flex;
+  justify-content: center;
+  gap: 16rpx;
+  margin-bottom: 16rpx;
+}
+
+.star-slot {
+  width: 76rpx;
+  height: 76rpx;
+}
+
+.res-heading {
+  font-size: 33rpx;
+  font-weight: 900;
+}
+
+.res-summary {
+  font-size: 25rpx;
+  color: #6B523B;
+  margin: 10rpx 0 22rpx;
+}
+
+.loot-row {
+  display: flex;
+  justify-content: center;
+  gap: 14rpx;
+  margin-bottom: 18rpx;
+}
+
+.loot-pill {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  background: #F5E1B5;
+  border: 3rpx solid #382417;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  font-weight: 800;
+}
+
+.promo-banner {
+  background: #F7D479;
+  border: 3rpx solid #382417;
+  border-radius: 14rpx;
+  padding: 12rpx;
+  font-size: 24rpx;
+  font-weight: 900;
+  margin-bottom: 14rpx;
+}
+
+.modal-btns {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 16rpx;
+}
+
+.modal-btn {
+  flex: 1;
+}

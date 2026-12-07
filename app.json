@@ -1,0 +1,46 @@
+{
+  "pages": [
+    "pages/home/index",
+    "pages/quiz/index",
+    "pages/match/index",
+    "pages/spell/index",
+    "pages/notebook/index",
+    "pages/profile/index"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#8C623E",
+    "navigationBarTitleText": "小法师炼词记",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#F8F0DF",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#856B52",
+    "selectedColor": "#A65E1E",
+    "backgroundColor": "#FBF4E4",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "奇幻大陆",
+        "iconPath": "assets/tabs/home.png",
+        "selectedIconPath": "assets/tabs/home-active.png"
+      },
+      {
+        "pagePath": "pages/notebook/index",
+        "text": "魔导手札",
+        "iconPath": "assets/tabs/book.png",
+        "selectedIconPath": "assets/tabs/book-active.png"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "text": "学徒营地",
+        "iconPath": "assets/tabs/star.png",
+        "selectedIconPath": "assets/tabs/star-active.png"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

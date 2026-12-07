@@ -1,0 +1,7 @@
+{
+  "description": "项目私有配置文件",
+  "projectname": "小法师炼词记",
+  "setting": {
+    "compileHotReLoad": true
+  }
+}

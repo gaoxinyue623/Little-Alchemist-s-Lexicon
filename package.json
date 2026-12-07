@@ -1,0 +1,10 @@
+{
+  "name": "little-mage-lexicon",
+  "version": "1.0.0",
+  "private": true,
+  "description": "小法师炼词记 - 微信小程序 + H5 双端同核手绘绘本边玩边学游戏",
+  "scripts": {
+    "dev:h5": "node serve-h5.js",
+    "build:h5": "node serve-h5.js --build"
+  }
+}

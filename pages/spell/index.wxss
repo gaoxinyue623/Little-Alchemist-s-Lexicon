@@ -1,0 +1,422 @@
+.alchemy-screen {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #6B4628;
+}
+
+.treehouse-stage {
+  position: relative;
+  height: 500rpx;
+  overflow: hidden;
+  border-bottom: 6rpx solid #382417;
+}
+
+.treehouse-bg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hanging-hud {
+  position: absolute;
+  left: 18rpx;
+  right: 18rpx;
+  top: 14rpx;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 5;
+}
+
+.hang-left {
+  padding: 10rpx 18rpx;
+  min-width: 220rpx;
+}
+
+.hang-step {
+  display: block;
+  font-size: 21rpx;
+  font-weight: 900;
+  margin-bottom: 6rpx;
+}
+
+.hang-track {
+  height: 12rpx;
+  background: #3D2514;
+  border-radius: 999rpx;
+  overflow: hidden;
+}
+
+.hang-fill {
+  height: 100%;
+  background: #F6C85A;
+}
+
+.hang-right {
+  padding: 10rpx 18rpx;
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.mini-star {
+  width: 34rpx;
+  height: 34rpx;
+}
+
+.hang-score {
+  font-size: 24rpx;
+  font-weight: 900;
+  margin-left: 6rpx;
+}
+
+.recipe-banner {
+  position: absolute;
+  left: 22rpx;
+  right: 22rpx;
+  top: 108rpx;
+  padding: 16rpx 20rpx;
+  z-index: 5;
+  background: rgba(252, 244, 227, 0.94);
+}
+
+.recipe-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8rpx;
+}
+
+.recipe-realm {
+  font-size: 20rpx;
+  color: #7A5E42;
+  font-weight: 700;
+}
+
+.recipe-title {
+  font-size: 29rpx;
+  font-weight: 900;
+  line-height: 1.35;
+}
+
+.recipe-clue {
+  font-size: 22rpx;
+  color: #5C432C;
+  margin-top: 6rpx;
+}
+
+.cauldron-floor {
+  position: absolute;
+  left: 30rpx;
+  right: 30rpx;
+  bottom: 8rpx;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  z-index: 4;
+}
+
+.workshop-mage-scale {
+  width: 152rpx;
+  height: 162rpx;
+}
+
+.cauldron-wrap {
+  position: relative;
+  width: 156rpx;
+  height: 156rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: cauldronSimmer 2.4s ease-in-out infinite;
+}
+
+@keyframes cauldronSimmer {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.03, 0.97); }
+}
+
+.cauldron-active {
+  animation: cauldronSplashPop 0.42s cubic-bezier(0.2, 1.45, 0.36, 1) both;
+  filter: drop-shadow(0 0 24rpx #7EF5B5);
+}
+
+@keyframes cauldronSplashPop {
+  0% { transform: scale(1, 1); }
+  35% { transform: scale(1.16, 0.88); }
+  70% { transform: scale(0.95, 1.08); }
+  100% { transform: scale(1.04, 1.04); }
+}
+
+.brew-bubble {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #FFFFFF, #7BF5B8);
+  border: 2rpx solid #382417;
+  pointer-events: none;
+  z-index: 5;
+  animation: bubbleUp 2.2s ease-in infinite;
+}
+.brew-bubble.b1 { width: 18rpx; height: 18rpx; left: 48rpx; top: 32rpx; }
+.brew-bubble.b2 { width: 24rpx; height: 24rpx; left: 74rpx; top: 24rpx; animation-delay: -0.8s; }
+.brew-bubble.b3 { width: 15rpx; height: 15rpx; left: 96rpx; top: 36rpx; animation-delay: -1.5s; }
+
+@keyframes bubbleUp {
+  0% { transform: translateY(10rpx) scale(0.5); opacity: 0; }
+  35% { opacity: 0.95; }
+  100% { transform: translateY(-42rpx) scale(1.15); opacity: 0; }
+}
+
+.cauldron-img {
+  width: 146rpx;
+  height: 146rpx;
+}
+
+.floor-owl {
+  width: 120rpx;
+  height: 120rpx;
+}
+
+/* 下半屏铆钉黄铜包角原木炼金台 */
+.workbench-console {
+  flex: 1;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 244, 222, 0.06) 0rpx,
+      rgba(255, 244, 222, 0.06) 10rpx,
+      rgba(74, 44, 22, 0.04) 10rpx,
+      rgba(74, 44, 22, 0.04) 20rpx
+    ),
+    linear-gradient(180deg, #C7996B 0%, #A37448 100%);
+  padding: 18rpx 20rpx 32rpx;
+  box-shadow: inset 0 0 0 5rpx #E6C278;
+}
+
+.formula-tray {
+  background: rgba(48, 28, 14, 0.42);
+  border: 4rpx solid #382417;
+  border-radius: 22rpx;
+  padding: 16rpx;
+  margin-bottom: 16rpx;
+}
+
+.tray-wrong {
+  border-color: #B63A27;
+  background: rgba(142, 42, 26, 0.35);
+}
+
+.tray-ok {
+  border-color: #4D9E5B;
+  background: rgba(56, 118, 68, 0.35);
+}
+
+.tray-hint {
+  text-align: center;
+  font-size: 21rpx;
+  color: #F4DFBC;
+  font-weight: 700;
+  margin-bottom: 14rpx;
+}
+
+.sockets-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12rpx;
+}
+
+.brass-socket {
+  min-width: 80rpx;
+  height: 84rpx;
+  padding: 0 16rpx;
+  border-radius: 18rpx;
+  border: 4rpx dashed #D5A64E;
+  background: rgba(34, 19, 9, 0.45);
+  color: #C9AE84;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 31rpx;
+  font-weight: 900;
+}
+
+.socket-filled {
+  border-style: solid;
+  border-color: #382417;
+  background: linear-gradient(180deg, #FFF5DB 0%, #EBD19D 100%);
+  color: #321F13;
+  box-shadow: 0 5rpx 0 #422813;
+  animation: socketSnap 0.26s cubic-bezier(0.2, 1.4, 0.36, 1) both;
+}
+
+@keyframes socketSnap {
+  0% { transform: scale(0.7); }
+  100% { transform: scale(1); }
+}
+
+.gear-controls {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14rpx;
+  margin-bottom: 18rpx;
+}
+
+.lever-btn {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  background: #E8D5B4;
+  color: #382417;
+  border: 3rpx solid #382417;
+  border-radius: 14rpx;
+  padding: 8rpx 18rpx;
+  font-size: 22rpx;
+  font-weight: 900;
+  box-shadow: 0 4rpx 0 #3E2614;
+}
+
+.lever-gold {
+  background: #F7CF68;
+}
+
+.lever-red {
+  background: #F4C4B4;
+  color: #6B1E12;
+}
+
+.wooden-shelf {
+  background: rgba(54, 32, 16, 0.28);
+  border-radius: 22rpx;
+  padding: 18rpx 12rpx 12rpx;
+  border: 3rpx solid #382417;
+}
+
+.shelf-bottles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16rpx;
+}
+
+.bottle-item {
+  min-width: 108rpx;
+  padding: 8rpx 12rpx 10rpx;
+  background: linear-gradient(180deg, #FBF1DC 0%, #E7D2A9 100%);
+  border: 3rpx solid #382417;
+  border-radius: 20rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0 6rpx 0 #422813;
+  transition: transform 0.14s ease;
+}
+
+.bottle-lifted {
+  transform: translateY(-16rpx) scale(1.08);
+  box-shadow: 0 16rpx 24rpx rgba(0, 0, 0, 0.35);
+}
+
+.bottle-empty {
+  opacity: 0.22;
+  box-shadow: none;
+  transform: translateY(4rpx);
+}
+
+.bottle-svg {
+  width: 60rpx;
+  height: 60rpx;
+}
+
+.bottle-label {
+  margin-top: 2rpx;
+  font-size: 28rpx;
+  font-weight: 900;
+  color: #2E1B0E;
+}
+
+.shelf-plank {
+  height: 14rpx;
+  margin-top: 14rpx;
+  background: linear-gradient(180deg, #B88450, #6F4826);
+  border: 3rpx solid #382417;
+  border-radius: 8rpx;
+}
+
+.brew-result {
+  margin-top: 8rpx;
+}
+
+.brew-head {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  font-size: 27rpx;
+  font-weight: 900;
+  margin-bottom: 8rpx;
+}
+
+.brew-explain {
+  font-size: 24rpx;
+  color: #4E3723;
+  line-height: 1.5;
+  margin-bottom: 18rpx;
+}
+
+.full-btn {
+  width: 100%;
+}
+
+.wood-stars-row {
+  display: flex;
+  justify-content: center;
+  gap: 16rpx;
+  margin-bottom: 14rpx;
+}
+
+.star-slot {
+  width: 76rpx;
+  height: 76rpx;
+}
+
+.end-title {
+  font-size: 33rpx;
+  font-weight: 900;
+}
+
+.end-sub {
+  font-size: 25rpx;
+  color: #6B523B;
+  margin: 10rpx 0 22rpx;
+}
+
+.end-rewards {
+  display: flex;
+  justify-content: center;
+  gap: 14rpx;
+  margin-bottom: 22rpx;
+}
+
+.end-chip {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  background: #F4E1B6;
+  border: 3rpx solid #382417;
+  font-size: 24rpx;
+  font-weight: 800;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+}
+
+.end-actions {
+  display: flex;
+  gap: 16rpx;
+}
+
+.end-btn {
+  flex: 1;
+}

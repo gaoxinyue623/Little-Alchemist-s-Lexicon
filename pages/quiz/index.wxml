@@ -1,0 +1,183 @@
+<view class="battle-screen">
+  <!-- 上半屏：手绘水彩翠竹林间剧场 + 水彩原画双姿态施法对决 -->
+  <view class="upper-stage {{stageShake ? 'stage-shake' : ''}}">
+    <image class="stage-bg" src="/assets/art/bamboo-stage.jpg" mode="aspectFill" />
+
+    <!-- 漂浮暖阳微尘光斑 -->
+    <view class="mote mote-1"></view>
+    <view class="mote mote-2"></view>
+    <view class="mote mote-3"></view>
+
+    <!-- 顶部原木头像生命栏与积分牌 -->
+    <view class="stage-hud">
+      <view class="hero-status">
+        <view class="mini-portrait">
+          <image class="mini-portrait-img" src="/assets/sprites/{{genderMeta.portraitFile}}" mode="aspectFill" />
+        </view>
+        <view class="hearts-wood wood-plaque">
+          <view class="hearts-icons">
+            <image class="heart-gem {{hearts >= 1 ? '' : 'gem-dim'}}" src="/assets/icons/heart-ruby.svg" mode="aspectFit" />
+            <image class="heart-gem {{hearts >= 2 ? '' : 'gem-dim'}}" src="/assets/icons/heart-ruby.svg" mode="aspectFit" />
+            <image class="heart-gem {{hearts >= 3 ? '' : 'gem-dim'}}" src="/assets/icons/heart-ruby.svg" mode="aspectFit" />
+          </view>
+          <view class="mana-mini-bar">
+            <view class="mana-mini-fill" style="width: {{((currentIndex + 1) / questions.length) * 100}}%;"></view>
+          </view>
+        </view>
+      </view>
+
+      <view class="score-plaque wood-plaque">
+        <text wx:if="{{combo >= 2}}" class="combo-ribbon">{{combo}}重连咏</text>
+        <text class="score-num">{{score}}</text>
+      </view>
+    </view>
+
+    <!-- 左右骨骼立绘对决舞台 -->
+    <view class="duel-actors">
+      <!-- 左侧：吉卜力水彩主角（施法时自动切换挥杖动态原画） -->
+      <view class="mage-anchor">
+        <view class="wc-hero {{mageState ? 'state-' + mageState : ''}}">
+          <view class="wc-ground-shadow"></view>
+          <image class="wc-spirit" src="/assets/rigs/cloud-spirit.svg" mode="aspectFit" />
+          <image
+            class="wc-hero-img"
+            src="/assets/sprites/{{mageState === 'casting' ? genderMeta.castSprite : genderMeta.idleSprite}}"
+            mode="aspectFit"
+          />
+        </view>
+        <view wx:if="{{wardShield}}" class="ward-shield"></view>
+      </view>
+
+      <!-- 飞行星辉水墨法球 & 敌方反击波 -->
+      <image
+        wx:if="{{cometFlying}}"
+        class="flying-comet"
+        src="/assets/rigs/spell-comet.svg"
+        mode="aspectFit"
+      />
+      <view wx:if="{{enemyWave}}" class="enemy-shockwave"></view>
+
+      <!-- 右侧：水彩原画精怪 + 双层缓冲血条 -->
+      <view class="boss-anchor">
+        <view class="boss-hp-plate">
+          <view class="boss-name">{{monster.name}} {{monsterHp}}/{{monsterMaxHp}}</view>
+          <view class="boss-hp-track">
+            <view class="boss-hp-trail" style="width: {{(monsterTrailHp / monsterMaxHp) * 100}}%;"></view>
+            <view class="boss-hp-fill" style="width: {{(monsterHp / monsterMaxHp) * 100}}%;"></view>
+          </view>
+        </view>
+
+        <view class="wc-boss boss-{{monster.kind}} {{bossState ? 'state-' + bossState : ''}}">
+          <view class="wc-ground-shadow"></view>
+          <block wx:if="{{monster.kind === 'prism'}}">
+            <image class="prism-ring-layer" src="{{monster.ring}}" mode="aspectFit" />
+            <image class="prism-core-layer" src="{{monster.core}}" mode="aspectFit" />
+          </block>
+          <image wx:else class="wc-boss-img" src="{{monster.sprite}}" mode="aspectFit" />
+        </view>
+
+        <image
+          wx:if="{{impactBurst}}"
+          class="impact-spark"
+          src="/assets/rigs/impact-burst.svg"
+          mode="aspectFit"
+        />
+        <view wx:if="{{damagePop}}" class="damage-float">{{damagePop}}</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 下半屏：刻痕原木案台 + 竹简玉穗画卷 + 烫金符文石板选项 -->
+  <view class="lower-desk">
+    <view class="hourglass-bar">
+      <image class="icon-sm" src="/assets/icons/hourglass.svg" mode="aspectFit" />
+      <view class="sand-track">
+        <view
+          class="sand-fill {{timeLeft <= 4 ? 'sand-urgent' : ''}}"
+          style="width: {{timePercent}}%;"
+        ></view>
+      </view>
+      <text class="sand-sec">{{timeLeft}}s</text>
+      <view wx:if="{{!answered}}" class="crystal-tool" bindtap="onUseFiftyFifty">
+        <image class="icon-xs" src="/assets/icons/mana-crystal.svg" mode="aspectFit" />
+        <text>破障 ({{freeHintLeft > 0 ? '赠' : '15'}})</text>
+      </view>
+    </view>
+
+    <view wx:if="{{currentQuestion}}" class="jade-scroll scroll-enter">
+      <view class="roller roller-left"></view>
+      <view class="scroll-canvas">
+        <view class="scroll-meta-row">
+          <view class="tag {{subjectMeta[currentQuestion.subject].tagClass}}">
+            <image class="icon-xs" src="/assets/icons/{{subjectMeta[currentQuestion.subject].iconKey}}.svg" mode="aspectFit" />
+            <text>{{subjectMeta[currentQuestion.subject].name}}</text>
+          </view>
+          <text class="scroll-step">第 {{currentIndex + 1}}/{{questions.length}} 卷 · {{tierMeta.badge}}</text>
+        </view>
+        <view class="scroll-question">{{currentQuestion.prompt}}</view>
+        <view wx:if="{{currentQuestion.subPrompt}}" class="scroll-subhint">{{currentQuestion.subPrompt}}</view>
+      </view>
+      <view class="roller roller-right"></view>
+    </view>
+
+    <view wx:if="{{currentQuestion}}" class="rune-choices">
+      <view
+        wx:for="{{currentQuestion.options}}"
+        wx:key="index"
+        class="rune-choice-card {{hiddenOptions[index] ? 'rune-hidden' : ''}} {{answered && index === currentQuestion.answerIndex ? 'rune-correct' : ''}} {{answered && selectedOption === index && index !== currentQuestion.answerIndex ? 'rune-wrong' : ''}}"
+        data-index="{{index}}"
+        bindtap="onPickOption"
+      >
+        <image class="rune-stone-icon" src="{{runeIcons[index]}}" mode="aspectFit" />
+        <text class="rune-choice-text">{{hiddenOptions[index] ? '迷雾已破除' : item}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{answered}}" class="lore-drawer {{isLastCorrect ? 'lore-ok' : 'lore-err'}}">
+      <view class="lore-head">
+        <image class="icon-sm" src="/assets/icons/quill-scroll.svg" mode="aspectFit" />
+        <text>{{isLastCorrect ? '吟唱命中，法术轰击生效！' : (selectedOption === -1 ? '流沙燃尽，已铭刻入魔导手札' : '咒文偏差，已自动铭刻入魔导手札')}}</text>
+      </view>
+      <view class="lore-detail">{{currentQuestion.explain}}</view>
+      <button class="craft-btn btn-gold next-spell-btn" bindtap="onNextQuestion">
+        {{(hearts <= 0 || currentIndex + 1 >= questions.length) ? '检阅试炼战果' : '吟唱下一卷'}}
+      </button>
+    </view>
+  </view>
+
+  <view wx:if="{{finished && settlement}}" class="modal-mask">
+    <view class="modal-scroll">
+      <view class="wood-stars-row">
+        <image class="star-slot" src="/assets/icons/{{starsEarned >= 1 ? 'star-wood-on' : 'star-wood-off'}}.svg" mode="aspectFit" />
+        <image class="star-slot" src="/assets/icons/{{starsEarned >= 2 ? 'star-wood-on' : 'star-wood-off'}}.svg" mode="aspectFit" />
+        <image class="star-slot" src="/assets/icons/{{starsEarned >= 3 ? 'star-wood-on' : 'star-wood-off'}}.svg" mode="aspectFit" />
+      </view>
+      <view class="res-heading">{{monsterHp === 0 ? '秘境精怪已被彻底净化！' : '本轮吟唱试炼圆满落幕'}}</view>
+      <view class="res-summary">试炼总分 {{score}} · 命中 {{correctCount}}/{{questions.length}} 卷</view>
+
+      <view class="loot-row">
+        <view class="loot-pill">
+          <image class="icon-xs" src="/assets/icons/mana-crystal.svg" mode="aspectFit" />
+          <text>+{{settlement.earnedCoins}} 魔力水晶</text>
+        </view>
+        <view class="loot-pill">
+          <image class="icon-xs" src="/assets/icons/star-wood-on.svg" mode="aspectFit" />
+          <text>+{{settlement.earnedXp}} 魔导资历</text>
+        </view>
+      </view>
+
+      <view wx:if="{{settlement.rankUp}}" class="promo-banner">
+        晋升新阶位：{{settlement.rankUp.title}}
+      </view>
+
+      <view wx:if="{{settlement.newlyUnlockedBadges.length > 0}}" class="promo-banner">
+        授予新勋章：{{settlement.newlyUnlockedBadges[0].title}}
+      </view>
+
+      <view class="modal-btns">
+        <button class="craft-btn btn-parchment modal-btn" bindtap="onBackHome">返回大陆</button>
+        <button class="craft-btn btn-gold modal-btn" bindtap="onPlayAgain">再次讨伐</button>
+      </view>
+    </view>
+  </view>
+</view>

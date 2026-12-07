@@ -1,0 +1,180 @@
+.journal-hero {
+  margin-bottom: 22rpx;
+}
+
+.journal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-bottom: 20rpx;
+}
+
+.journal-title-group {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.journal-title {
+  font-size: 30rpx;
+  font-weight: 900;
+  color: #FFF6E3;
+}
+
+.journal-sub {
+  font-size: 22rpx;
+  color: #EAD3AF;
+  margin-top: 4rpx;
+}
+
+.battle-btn {
+  font-size: 24rpx;
+  padding: 14rpx 22rpx;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.bookmark-bar {
+  display: flex;
+  background: #5B3B20;
+  border: 3rpx solid #382417;
+  border-radius: 16rpx;
+  padding: 6rpx;
+  gap: 8rpx;
+}
+
+.bookmark-tab {
+  flex: 1;
+  text-align: center;
+  padding: 10rpx 0;
+  font-size: 24rpx;
+  font-weight: 800;
+  color: #DFC6A2;
+  border-radius: 12rpx;
+}
+
+.bookmark-on {
+  background: #F8ECD2;
+  color: #3A2312;
+  border: 2rpx solid #382417;
+}
+
+.empty-scroll {
+  text-align: center;
+  padding: 58rpx 36rpx;
+}
+
+.empty-mascot {
+  width: 128rpx;
+  height: 128rpx;
+  margin: 0 auto 16rpx;
+}
+
+.empty-title {
+  font-size: 31rpx;
+  font-weight: 900;
+  margin-bottom: 12rpx;
+}
+
+.empty-desc {
+  font-size: 24rpx;
+  color: #6B523B;
+  line-height: 1.5;
+  margin-bottom: 32rpx;
+}
+
+.empty-btn {
+  width: 380rpx;
+  margin: 0 auto;
+}
+
+.scroll-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.mistake-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14rpx;
+}
+
+.head-left {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.mist-count {
+  font-size: 21rpx;
+  background: #F6D8CE;
+  color: #8E2B19;
+  border: 2rpx solid #8E2B19;
+  padding: 2rpx 14rpx;
+  border-radius: 999rpx;
+  font-weight: 800;
+}
+
+.seal-btn {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  font-size: 22rpx;
+  font-weight: 800;
+  color: #4A2810;
+  background: #F6D785;
+  border: 3rpx solid #382417;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+}
+
+.scroll-prompt {
+  font-size: 29rpx;
+  font-weight: 800;
+  line-height: 1.48;
+}
+
+.scroll-sub {
+  font-size: 22rpx;
+  color: #7D644B;
+  margin-top: 6rpx;
+}
+
+.truth-box {
+  margin-top: 16rpx;
+  background: #E5F2DF;
+  border: 2rpx solid #4B7A47;
+  border-radius: 14rpx;
+  padding: 12rpx 16rpx;
+  font-size: 25rpx;
+}
+
+.truth-label {
+  color: #2B5429;
+  font-weight: 700;
+}
+
+.truth-val {
+  color: #1F441E;
+  font-weight: 900;
+}
+
+.lore-box {
+  margin-top: 12rpx;
+  background: rgba(142, 105, 67, 0.12);
+  border-radius: 14rpx;
+  padding: 14rpx 16rpx;
+  display: flex;
+  align-items: flex-start;
+  gap: 10rpx;
+}
+
+.lore-text {
+  flex: 1;
+  font-size: 24rpx;
+  color: #4E3724;
+  line-height: 1.5;
+}

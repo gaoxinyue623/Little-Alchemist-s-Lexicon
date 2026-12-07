@@ -1,0 +1,224 @@
+.character-sheet {
+  margin-bottom: 20rpx;
+}
+
+.sheet-top {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  margin-bottom: 22rpx;
+}
+
+.hero-standee {
+  width: 136rpx;
+  height: 146rpx;
+  border-radius: 22rpx;
+  background: radial-gradient(circle, #FFFDF5 0%, #E7D2AA 100%);
+  border: 4rpx solid #382417;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.standee-img {
+  width: 122rpx;
+  height: 132rpx;
+}
+
+.sheet-info {
+  flex: 1;
+}
+
+.title-line {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-wrap: wrap;
+}
+
+.sheet-rank {
+  font-size: 32rpx;
+  font-weight: 900;
+}
+
+.sheet-lv {
+  font-size: 21rpx;
+  font-weight: 800;
+  background: #7A512D;
+  color: #FFF6E3;
+  border: 2rpx solid #382417;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+}
+
+.sheet-xp {
+  font-size: 22rpx;
+  color: #6B523B;
+  margin: 8rpx 0 12rpx;
+}
+
+.wood-xp-track {
+  height: 18rpx;
+  background: #4A301B;
+  border: 3rpx solid #382417;
+  border-radius: 999rpx;
+  overflow: hidden;
+}
+
+.wood-xp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #E8A838, #FBE07A);
+  border-radius: 999rpx;
+}
+
+.camp-stats {
+  display: flex;
+  gap: 12rpx;
+}
+
+.camp-stat {
+  flex: 1;
+  background: rgba(138, 98, 58, 0.14);
+  border: 3rpx solid #8E6943;
+  border-radius: 16rpx;
+  padding: 14rpx 6rpx;
+  text-align: center;
+}
+
+.camp-num {
+  font-size: 32rpx;
+  font-weight: 900;
+  color: #5C3618;
+}
+
+.camp-lbl {
+  font-size: 20rpx;
+  color: #6B523B;
+  margin-top: 2rpx;
+}
+
+.camp-block {
+  margin-bottom: 20rpx;
+}
+
+.block-heading {
+  font-size: 28rpx;
+  font-weight: 900;
+  margin-bottom: 18rpx;
+  padding-bottom: 10rpx;
+  border-bottom: 3rpx dashed rgba(112, 80, 48, 0.35);
+}
+
+.affinity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.affinity-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 24rpx;
+  margin-bottom: 8rpx;
+}
+
+.affinity-name {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  font-weight: 800;
+}
+
+.affinity-rate {
+  font-size: 22rpx;
+  color: #6B523B;
+  font-weight: 700;
+}
+
+.vial-track {
+  height: 18rpx;
+  background: #E2D1B2;
+  border: 3rpx solid #382417;
+  border-radius: 999rpx;
+  overflow: hidden;
+}
+
+.vial-fill {
+  height: 100%;
+  border-radius: 999rpx;
+}
+
+.medal-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+}
+
+.medal-card {
+  width: calc(50% - 7rpx);
+  border-radius: 18rpx;
+  padding: 18rpx 14rpx;
+  border: 3rpx solid #382417;
+}
+
+.medal-unlocked {
+  background: linear-gradient(180deg, #FFF7DB 0%, #F5DC9B 100%);
+}
+
+.medal-locked {
+  background: #E5D7BE;
+  opacity: 0.72;
+}
+
+.medal-title {
+  font-size: 25rpx;
+  font-weight: 900;
+  margin-top: 8rpx;
+}
+
+.medal-desc {
+  font-size: 20rpx;
+  color: #6B523B;
+  margin-top: 4rpx;
+  line-height: 1.35;
+}
+
+.console-heading {
+  font-size: 26rpx;
+  font-weight: 900;
+  margin-bottom: 14rpx;
+}
+
+.realm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.realm-chip {
+  padding: 12rpx 20rpx;
+  border-radius: 14rpx;
+  background: #5C3B20;
+  border: 3rpx solid #382417;
+  color: #E8D0AC;
+  font-size: 23rpx;
+  font-weight: 800;
+}
+
+.realm-chip-on {
+  background: #F6CF69;
+  color: #38220E;
+}
+
+.reset-row {
+  margin-top: 22rpx;
+  text-align: center;
+}
+
+.reset-btn {
+  font-size: 22rpx;
+  color: #EAD3AF;
+  text-decoration: underline;
+}

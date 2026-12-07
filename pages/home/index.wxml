@@ -1,0 +1,194 @@
+<view class="storybook-page">
+  <!-- 顶部原木镶金悬挂 HUD（点击左侧木框头像可随时重新塑形/切换性别；右侧含竖琴音乐开关） -->
+  <view class="hud-bar">
+    <view class="avatar-hud" bindtap="onOpenCreator">
+      <view class="portrait-box">
+        <image class="portrait-img" src="/assets/sprites/{{genderMeta.portraitFile}}" mode="aspectFill" />
+        <view class="lv-orb">{{rank.level}}</view>
+      </view>
+      <view class="bars-plaque wood-plaque">
+        <view class="hud-rank-name">{{profile.nickname}} · {{rank.title}}</view>
+        <view class="bar-slot">
+          <view class="bar-fill hp-coral" style="width: {{dailyPercent}}%;"></view>
+        </view>
+        <view class="bar-slot">
+          <view class="bar-fill mp-cyan" style="width: {{rank.progressPercent}}%;"></view>
+        </view>
+      </view>
+    </view>
+
+    <view class="hud-right-group">
+      <view class="resource-plaque wood-plaque">
+        <view class="res-item">
+          <image class="icon-xs" src="/assets/icons/star-wood-on.svg" mode="aspectFit" />
+          <text>{{profile.stars}}</text>
+        </view>
+        <view class="res-item">
+          <image class="icon-xs" src="/assets/icons/mana-crystal.svg" mode="aspectFit" />
+          <text>{{profile.coins}}</text>
+        </view>
+      </view>
+      <view class="music-medallion wood-plaque" bindtap="onToggleSound">
+        <image
+          class="music-ico"
+          src="/assets/icons/{{profile.soundEnabled ? 'sound-on' : 'sound-off'}}.svg"
+          mode="aspectFit"
+        />
+      </view>
+    </view>
+  </view>
+
+  <!-- 分龄境界木刻切换栏 -->
+  <view class="realm-ribbon wood-plaque">
+    <view
+      wx:for="{{ageTiers}}"
+      wx:key="id"
+      class="realm-tab {{profile.ageTier === item.id ? 'realm-active' : ''}}"
+      data-tier="{{item.id}}"
+      bindtap="onSelectAgeTier"
+    >
+      <text class="realm-age">{{item.label}}</text>
+      <text class="realm-title">{{item.badge}}</text>
+    </view>
+  </view>
+
+  <!-- 核心：手绘水彩多学科奇幻大世界探索地图 -->
+  <view class="world-map-frame">
+    <image class="world-map-bg" src="/assets/art/world-map.jpg" mode="aspectFill" />
+
+    <view class="cloud-fog fog-tl"></view>
+    <view class="cloud-fog fog-tr"></view>
+    <view class="cloud-fog fog-bl"></view>
+
+    <view
+      wx:for="{{biomes}}"
+      wx:key="id"
+      class="biome-pin {{profile.selectedSubject === item.id ? 'biome-pin-active' : ''}}"
+      style="left: {{item.left}}%; top: {{item.top}}%;"
+      data-subject="{{item.id}}"
+      bindtap="onSelectBiome"
+    >
+      <view class="pin-medallion">
+        <image class="pin-icon" src="{{item.icon}}" mode="aspectFit" />
+      </view>
+      <view class="pin-sign">
+        <text class="pin-title">{{item.label}}</text>
+        <text class="pin-sub">{{item.sub}}</text>
+      </view>
+    </view>
+
+    <!-- 地图上自由移动的吉卜力水彩主角 -->
+    <view
+      class="map-mage"
+      style="left: {{magePos.left}}%; top: {{magePos.top}}%;"
+    >
+      <view class="wc-hero map-rig-scale {{mageWalking ? 'state-walking' : ''}} {{mageFaceLeft ? 'face-left' : ''}}">
+        <view class="wc-ground-shadow"></view>
+        <image class="wc-hero-img" src="/assets/sprites/{{genderMeta.idleSprite}}" mode="aspectFit" />
+      </view>
+    </view>
+
+    <view wx:if="{{mistakeCount > 0}}" class="map-alert-scroll" bindtap="onGoMistakes">
+      <image class="icon-xs" src="/assets/icons/quill-scroll.svg" mode="aspectFit" />
+      <text>手札封印着 {{mistakeCount}} 道迷雾错题，前往净化</text>
+    </view>
+  </view>
+
+  <!-- 底部铆钉黄铜包角原木出征操作台 -->
+  <view class="brass-console expedition-dock">
+    <view class="dock-header">
+      <view class="dock-biome-left">
+        <image class="icon-md" src="/assets/icons/{{currentSubjectMeta.iconKey}}.svg" mode="aspectFit" />
+        <view>
+          <view class="dock-title">{{currentSubjectMeta.biomeName}} · {{currentTierMeta.badge}}</view>
+          <view class="dock-desc">{{currentSubjectMeta.biomeDesc}}</view>
+        </view>
+      </view>
+      <view class="random-seal" data-mode="random" bindtap="onStartGame">随机秘境</view>
+    </view>
+
+    <view class="trial-grid">
+      <view class="trial-card" data-mode="quiz" bindtap="onStartGame">
+        <view class="trial-emblem">
+          <image class="icon-md" src="/assets/icons/mode-battle.svg" mode="aspectFit" />
+        </view>
+        <view class="trial-name">水墨吟唱战</view>
+        <view class="trial-meta">古卷Boss对决</view>
+        <view class="trial-best">纪录 {{profile.bestScores.quiz}}</view>
+      </view>
+
+      <view class="trial-card" data-mode="match" bindtap="onStartGame">
+        <view class="trial-emblem">
+          <image class="icon-md" src="/assets/icons/mode-runes.svg" mode="aspectFit" />
+        </view>
+        <view class="trial-name">星盘共鸣阵</view>
+        <view class="trial-meta">棱晶石刻配对</view>
+        <view class="trial-best">纪录 {{profile.bestScores.match}}</view>
+      </view>
+
+      <view class="trial-card" data-mode="spell" bindtap="onStartGame">
+        <view class="trial-emblem">
+          <image class="icon-md" src="/assets/icons/mode-cauldron.svg" mode="aspectFit" />
+        </view>
+        <view class="trial-name">树屋炼金台</view>
+        <view class="trial-meta">魔药坩埚调配</view>
+        <view class="trial-best">纪录 {{profile.bestScores.spell}}</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 首次进入（或点击头像）弹出的《魔导学徒入学缔约古卷》：默认选中“小女孩” -->
+  <view wx:if="{{showCreator}}" class="modal-mask">
+    <view class="modal-scroll creator-modal">
+      <view class="creator-title">魔导学堂 · 入学缔约古卷</view>
+      <view class="creator-sub">选择你的学徒形象与试炼境界（默认小女巫）</view>
+
+      <view class="gender-cards">
+        <view
+          wx:for="{{genders}}"
+          wx:key="id"
+          class="gender-card {{draftGender === item.id ? 'gender-card-active' : ''}}"
+          data-gender="{{item.id}}"
+          bindtap="onPickDraftGender"
+        >
+          <view class="creator-standee">
+            <view class="wc-hero creator-rig-scale">
+              <view class="wc-ground-shadow"></view>
+              <image class="wc-hero-img" src="/assets/sprites/{{item.idleSprite}}" mode="aspectFit" />
+            </view>
+          </view>
+          <view class="gender-name">{{item.shortLabel}} · {{item.label}}</view>
+          <view class="gender-desc">{{item.desc}}</view>
+        </view>
+      </view>
+
+      <view class="name-field-row">
+        <text class="field-lbl">学徒名讳</text>
+        <input
+          class="name-input"
+          type="text"
+          maxlength="8"
+          value="{{draftNickname}}"
+          placeholder="输入学徒昵称"
+          bindinput="onNicknameInput"
+        />
+      </view>
+
+      <view class="creator-age-row">
+        <view
+          wx:for="{{ageTiers}}"
+          wx:key="id"
+          class="creator-age-pill {{draftAgeTier === item.id ? 'creator-age-on' : ''}}"
+          data-tier="{{item.id}}"
+          bindtap="onPickDraftAge"
+        >
+          {{item.label}} ({{item.badge}})
+        </view>
+      </view>
+
+      <button class="craft-btn btn-gold creator-submit" bindtap="onConfirmCharacter">
+        缔结契约 · 踏入奇幻大陆
+      </button>
+    </view>
+  </view>
+</view>

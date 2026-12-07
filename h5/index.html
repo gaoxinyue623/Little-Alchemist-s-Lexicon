@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#A87B50" />
+  <title>小法师炼词记 · 手绘绘本边玩边学</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部原木雕刻导航栏 -->
+    <header class="topbar">
+      <button id="nav-back" class="icon-medallion hidden" type="button" aria-label="返回">
+        <img id="nav-back-img" src="../assets/icons/wood-back.svg" alt="" />
+      </button>
+      <h1 id="nav-title" class="nav-title">小法师炼词记</h1>
+      <button id="sound-toggle" class="icon-medallion right" type="button" aria-label="音效开关">
+        <img id="sound-img" src="../assets/icons/sound-on.svg" alt="" />
+      </button>
+    </header>
+
+    <!-- 主内容视图 -->
+    <main id="app-main" class="app-main"></main>
+
+    <!-- 底部羊皮与原木镶边导航栏 -->
+    <nav id="tabbar" class="tabbar">
+      <button class="tab-item active" type="button" data-tab="home">
+        <img class="tab-svg" src="../assets/icons/biome-all.svg" alt="" />
+        <span class="tab-label">奇幻大陆</span>
+      </button>
+      <button class="tab-item" type="button" data-tab="notebook">
+        <img class="tab-svg" src="../assets/icons/quill-scroll.svg" alt="" />
+        <span class="tab-label">魔导手札</span>
+      </button>
+      <button class="tab-item" type="button" data-tab="profile">
+        <img id="tab-camp-avatar" class="tab-svg" src="../assets/sprites/girl-portrait.jpg" alt="" />
+        <span class="tab-label">学徒营地</span>
+      </button>
+    </nav>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script>window.FLA_ASSET_BASE = '../assets';</script>
+  <script src="../data/englishBank.js"></script>
+  <script src="../data/mathBank.js"></script>
+  <script src="../data/generalBank.js"></script>
+  <script src="../utils/storage.js"></script>
+  <script src="../utils/audioManager.js"></script>
+  <script src="../utils/gameEngine.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,340 @@
+page {
+  background: linear-gradient(180deg, #FBF6EA 0%, #F1E3C6 100%);
+  color: #3B271A;
+  font-family: 'Songti SC', 'STSong', 'PingFang SC', 'Hiragino Sans GB', serif;
+  box-sizing: border-box;
+  min-height: 100vh;
+}
+
+view, text, button, image, input, scroll-view {
+  box-sizing: border-box;
+}
+
+.storybook-page {
+  padding: 18rpx 22rpx 34rpx;
+}
+
+/* 通透暖阳蜂蜜原木牌匾（柔和细墨线 + 浅金高光木纹） */
+.wood-plaque {
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 245, 225, 0.08) 0rpx,
+      rgba(255, 245, 225, 0.08) 6rpx,
+      rgba(92, 56, 28, 0.05) 6rpx,
+      rgba(92, 56, 28, 0.05) 12rpx
+    ),
+    linear-gradient(180deg, #CCA072 0%, #AC7D50 100%);
+  border: 3rpx solid #4A3120;
+  border-radius: 22rpx;
+  box-shadow: inset 0 3rpx 0 rgba(255, 246, 228, 0.55), 0 6rpx 14rpx rgba(74, 49, 32, 0.18);
+  color: #FFFDF7;
+  position: relative;
+}
+
+/* 铆钉黄铜包角蜂蜜原木操作台 */
+.brass-console {
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 244, 222, 0.07) 0rpx,
+      rgba(255, 244, 222, 0.07) 8rpx,
+      rgba(74, 44, 22, 0.05) 8rpx,
+      rgba(74, 44, 22, 0.05) 16rpx
+    ),
+    linear-gradient(180deg, #C6986A 0%, #A37448 100%);
+  border: 3.5rpx solid #4A3120;
+  border-radius: 28rpx;
+  box-shadow: inset 0 0 0 4rpx #E7C47A, 0 10rpx 24rpx rgba(68, 44, 24, 0.2);
+  padding: 22rpx;
+  color: #FFFDF8;
+}
+
+/* 水彩宣纸羊皮面板 */
+.parchment-panel {
+  background: linear-gradient(180deg, #FFFDF7 0%, #F7EAD2 100%);
+  border: 3rpx solid #5A3D28;
+  border-radius: 24rpx;
+  box-shadow: inset 0 0 0 3rpx rgba(216, 178, 118, 0.35), 0 8rpx 20rpx rgba(92, 64, 38, 0.12);
+  padding: 24rpx;
+  color: #3B271A;
+}
+
+/* 浮雕暖砂岩石刻星盘板（配金色星轨底纹） */
+.stone-tablet {
+  background:
+    radial-gradient(circle at 50% 45%, rgba(255, 248, 224, 0.55) 0%, transparent 66%),
+    linear-gradient(180deg, #F0E8D8 0%, #DFD3BC 100%);
+  border: 3.5rpx solid #4A3120;
+  border-radius: 28rpx;
+  box-shadow: inset 0 0 0 4rpx #E2BE74, 0 10rpx 24rpx rgba(68, 44, 24, 0.16);
+  padding: 22rpx;
+  color: #3B271A;
+}
+
+/* 手绘温润质感按钮 */
+.craft-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  border-radius: 20rpx;
+  font-weight: 800;
+  font-size: 28rpx;
+  padding: 18rpx 28rpx;
+  border: 3rpx solid #4A3120;
+  line-height: 1.25;
+  font-family: inherit;
+  transition: transform 0.1s ease;
+}
+
+.craft-btn::after {
+  border: none;
+}
+
+.craft-btn:active {
+  transform: translateY(3rpx);
+}
+
+.btn-gold {
+  background: linear-gradient(180deg, #FFE08A 0%, #E8B04B 100%);
+  color: #422711;
+  box-shadow: inset 0 3rpx 0 #FFF8DC, 0 5rpx 0 #7C5227;
+}
+
+.btn-parchment {
+  background: linear-gradient(180deg, #FFFDF7 0%, #EFE0C2 100%);
+  color: #4E341F;
+  box-shadow: 0 4rpx 0 #9E805C;
+}
+
+.icon-xs { width: 30rpx; height: 30rpx; flex-shrink: 0; }
+.icon-sm { width: 38rpx; height: 38rpx; flex-shrink: 0; }
+.icon-md { width: 50rpx; height: 50rpx; flex-shrink: 0; }
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 5rpx 16rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  font-weight: 800;
+  border: 2rpx solid rgba(74, 49, 32, 0.45);
+}
+
+.tag-english { background: #F4ECFC; color: #5C3A82; }
+.tag-math { background: #E6F6F7; color: #226369; }
+.tag-general { background: #EAF5E6; color: #316138; }
+.tag-all { background: #FDF2D6; color: #754B16; }
+
+.modal-mask {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(38, 25, 15, 0.56);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 34rpx;
+  z-index: 999;
+}
+
+.modal-scroll {
+  width: 100%;
+  max-width: 630rpx;
+  background: linear-gradient(180deg, #FFFDF8 0%, #F4E4C3 100%);
+  border: 4rpx solid #4A3120;
+  border-radius: 30rpx;
+  box-shadow: inset 0 0 0 4rpx #E3BD72, 0 22rpx 48rpx rgba(32, 18, 8, 0.34);
+  padding: 34rpx 30rpx 30rpx;
+  text-align: center;
+  color: #3B271A;
+  animation: popModal 0.34s cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+
+@keyframes popModal {
+  0% { opacity: 0; transform: scale(0.86) translateY(20rpx); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* ====== 吉卜力手绘水彩精灵鲜活动画组件 (.wc-hero / .wc-boss / .wc-owl) ====== */
+.wc-hero {
+  position: relative;
+  width: 184rpx;
+  height: 224rpx;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.wc-hero.face-left {
+  transform: scaleX(-1);
+}
+
+.wc-ground-shadow {
+  position: absolute;
+  left: 22%;
+  bottom: 2rpx;
+  width: 56%;
+  height: 16rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(46, 28, 14, 0.28) 0%, rgba(46, 28, 14, 0) 75%);
+  animation: shadowPulse 2.7s ease-in-out infinite;
+}
+
+.wc-hero-img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  transform-origin: 50% 96%;
+  animation: heroBreathe 2.7s ease-in-out infinite;
+}
+
+.wc-spirit {
+  position: absolute;
+  left: -12rpx;
+  top: 14rpx;
+  width: 58rpx;
+  height: 58rpx;
+  z-index: 3;
+  animation: spiritFloat 3.1s ease-in-out infinite;
+}
+
+.wc-hero.state-casting .wc-hero-img {
+  animation: heroCastSpring 0.56s cubic-bezier(0.22, 1.32, 0.36, 1) both;
+}
+
+.wc-hero.state-hurt {
+  animation: heroHurtFlinch 0.46s ease-out both;
+}
+
+.wc-hero.state-walking .wc-hero-img {
+  animation: heroWalkHop 0.25s ease-in-out infinite alternate;
+}
+
+/* 水彩精怪组件 */
+.wc-boss {
+  position: relative;
+  width: 186rpx;
+  height: 186rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wc-boss-img {
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+}
+
+.boss-lantern .wc-boss-img {
+  animation: lanternHover 2.8s ease-in-out infinite;
+}
+
+.boss-golem .wc-boss-img {
+  transform-origin: 50% 94%;
+  animation: golemBreath 3.2s ease-in-out infinite;
+}
+
+.boss-prism .prism-ring-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  animation: ringSpin360 13s linear infinite;
+}
+
+.boss-prism .prism-core-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  animation: lanternHover 2.5s ease-in-out -0.4s infinite;
+}
+
+.wc-boss.state-hit {
+  animation: bossHitElastic 0.46s cubic-bezier(0.25, 1.4, 0.4, 1) both;
+}
+
+.wc-boss.state-attack {
+  animation: bossAttackLunge 0.46s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+/* 水彩猫头鹰学者 */
+.wc-owl {
+  position: relative;
+  width: 132rpx;
+  height: 118rpx;
+}
+
+.wc-owl-img {
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 92%;
+  animation: heroBreathe 2.8s ease-in-out infinite;
+}
+
+.wc-owl.owl-cheer .wc-owl-img {
+  animation: owlCheerHop 0.24s ease-in-out 4 alternate;
+}
+
+@keyframes shadowPulse {
+  0%, 100% { transform: scaleX(1); opacity: 0.32; }
+  50% { transform: scaleX(0.86); opacity: 0.2; }
+}
+@keyframes heroBreathe {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-5rpx) scale(0.988, 1.022); }
+}
+@keyframes spiritFloat {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(6rpx, -12rpx) scale(1.06); }
+}
+@keyframes heroCastSpring {
+  0% { transform: translateX(0) scale(1, 1); }
+  22% { transform: translateX(-16rpx) scale(0.94, 1.05) rotate(-4deg); }
+  54% { transform: translateX(30rpx) scale(1.07, 0.96) rotate(4deg); }
+  100% { transform: translateX(0) scale(1, 1) rotate(0deg); }
+}
+@keyframes heroHurtFlinch {
+  0%, 100% { transform: translateX(0); }
+  26% { transform: translateX(-22rpx) rotate(-5deg); }
+  58% { transform: translateX(8rpx) rotate(2deg); }
+}
+@keyframes heroWalkHop {
+  0% { transform: translateY(0) scale(1.03, 0.96); }
+  100% { transform: translateY(-16rpx) scale(0.97, 1.04); }
+}
+@keyframes lanternHover {
+  0%, 100% { transform: translateY(0) rotate(-1.6deg); }
+  50% { transform: translateY(-14rpx) rotate(2deg); }
+}
+@keyframes golemBreath {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.03, 0.972) translateY(3rpx); }
+}
+@keyframes ringSpin360 {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes bossHitElastic {
+  0% { transform: translateX(0) scale(1, 1); filter: brightness(1); }
+  24% { transform: translateX(26rpx) scale(0.86, 1.14) rotate(8deg); filter: brightness(1.65); }
+  58% { transform: translateX(-10rpx) scale(1.06, 0.94) rotate(-3deg); filter: brightness(1.15); }
+  100% { transform: translateX(0) scale(1, 1); filter: brightness(1); }
+}
+@keyframes bossAttackLunge {
+  0%, 100% { transform: translateX(0); }
+  38% { transform: translateX(-42rpx) scale(1.08); }
+}
+@keyframes owlCheerHop {
+  from { transform: translateY(0) scale(1); }
+  to { transform: translateY(-14rpx) scale(1.06); }
+}

@@ -1,0 +1,156 @@
+<view class="alchemy-screen">
+  <!-- 上半屏：树屋烛光炼金室 + 悬挂木牌三星栏 + 小法师 + 沸腾黄铜坩埚 + 眼镜猫头鹰助教（还原参考图3 + 炼金树屋设定） -->
+  <view class="treehouse-stage">
+    <image class="treehouse-bg" src="/assets/art/workshop-stage.jpg" mode="aspectFill" />
+
+    <!-- 顶部悬挂木牌进度与三星牌 -->
+    <view class="hanging-hud">
+      <view class="wood-plaque hang-left">
+        <text class="hang-step">配方 {{currentIndex + 1}}/{{puzzles.length}}</text>
+        <view class="hang-track">
+          <view class="hang-fill" style="width: {{((currentIndex + 1) / puzzles.length) * 100}}%;"></view>
+        </view>
+      </view>
+
+      <view class="wood-plaque hang-right">
+        <image class="mini-star" src="/assets/icons/{{correctCount >= 1 ? 'star-wood-on' : 'star-wood-off'}}.svg" mode="aspectFit" />
+        <image class="mini-star" src="/assets/icons/{{correctCount >= 2 ? 'star-wood-on' : 'star-wood-off'}}.svg" mode="aspectFit" />
+        <image class="mini-star" src="/assets/icons/{{correctCount >= 3 ? 'star-wood-on' : 'star-wood-off'}}.svg" mode="aspectFit" />
+        <text class="hang-score">{{score}}</text>
+      </view>
+    </view>
+
+    <!-- 配方羊皮卷提示（猫头鹰助教播报） -->
+    <view wx:if="{{currentPuzzle}}" class="recipe-banner parchment-panel">
+      <view class="recipe-top">
+        <view class="tag {{subjectMeta[currentPuzzle.subject].tagClass}}">
+          <image class="icon-xs" src="/assets/icons/{{subjectMeta[currentPuzzle.subject].iconKey}}.svg" mode="aspectFit" />
+          <text>{{subjectMeta[currentPuzzle.subject].name}}</text>
+        </view>
+        <text class="recipe-realm">{{tierMeta.label}} · {{tierMeta.badge}}</text>
+      </view>
+      <view class="recipe-title">{{currentPuzzle.title}}</view>
+      <view class="recipe-clue">猫头鹰提示：{{currentPuzzle.hint}}</view>
+    </view>
+
+    <!-- 舞台中央水彩角色：主角 + 冒泡黄铜坩埚 + 水彩眼镜猫头鹰学者 -->
+    <view class="cauldron-floor">
+      <view class="wc-hero workshop-mage-scale {{cauldronGlow || status === 'solved' ? 'state-casting' : ''}}">
+        <view class="wc-ground-shadow"></view>
+        <image
+          class="wc-hero-img"
+          src="/assets/sprites/{{cauldronGlow || status === 'solved' ? genderMeta.castSprite : genderMeta.idleSprite}}"
+          mode="aspectFit"
+        />
+      </view>
+
+      <view class="cauldron-wrap {{cauldronGlow || status === 'solved' ? 'cauldron-active' : ''}}">
+        <view class="brew-bubble b1"></view>
+        <view class="brew-bubble b2"></view>
+        <view class="brew-bubble b3"></view>
+        <image class="cauldron-img" src="/assets/icons/mode-cauldron.svg" mode="aspectFit" />
+      </view>
+
+      <view class="wc-owl {{cauldronGlow || status === 'solved' ? 'owl-cheer' : ''}}">
+        <image class="wc-owl-img" src="/assets/sprites/owl-scholar.png" mode="aspectFit" />
+      </view>
+    </view>
+  </view>
+
+  <!-- 下半屏：铆钉黄铜包角原木操作台 + 药水素材架（支持上滑拖入坩埚或点击倾倒） -->
+  <view class="workbench-console">
+    <!-- 坩埚配方黄铜镶槽 -->
+    <view class="formula-tray {{status === 'wrong' ? 'tray-wrong' : ''}} {{status === 'solved' ? 'tray-ok' : ''}}">
+      <view class="tray-hint">
+        {{status === 'wrong' ? '药剂反应失衡！轻触槽位取回重调' : '向上拖动或轻触下方魔药瓶，按序注入炼金槽'}}
+      </view>
+      <view class="sockets-row">
+        <view
+          wx:for="{{slots}}"
+          wx:key="slotIndex"
+          class="brass-socket {{item.tileId ? 'socket-filled' : ''}}"
+          data-index="{{index}}"
+          bindtap="onTapSlot"
+        >
+          {{item.text || '·'}}
+        </view>
+      </view>
+    </view>
+
+    <!-- 黄铜齿轮操纵杆工具栏（参考图3底部黄铜机关） -->
+    <view wx:if="{{status === 'playing' || status === 'wrong'}}" class="gear-controls">
+      <view class="lever-btn" bindtap="onClearSlots">
+        <image class="icon-xs" src="/assets/icons/brass-gears.svg" mode="aspectFit" />
+        <text>重置坩埚</text>
+      </view>
+      <view class="lever-btn lever-gold" bindtap="onUseMagicHint">
+        <image class="icon-xs" src="/assets/icons/mana-crystal.svg" mode="aspectFit" />
+        <text>魔晶导流 ({{hintsLeft > 0 ? '余' + hintsLeft : '15'}})</text>
+      </view>
+      <view wx:if="{{wrongAttempts >= 2}}" class="lever-btn lever-red" bindtap="onRevealAnswer">
+        <image class="icon-xs" src="/assets/icons/quill-scroll.svg" mode="aspectFit" />
+        <text>揭晓秘方</text>
+      </view>
+    </view>
+
+    <!-- 原木层架：红/蓝/琥珀三色发光魔药瓶与晶石素材 -->
+    <view wx:if="{{status === 'playing' || status === 'wrong'}}" class="wooden-shelf">
+      <view class="shelf-bottles">
+        <view
+          wx:for="{{tiles}}"
+          wx:key="tileId"
+          class="bottle-item {{item.used ? 'bottle-empty' : ''}} {{draggingId === item.tileId ? 'bottle-lifted' : ''}}"
+          data-id="{{item.tileId}}"
+          bindtouchstart="onBottleTouchStart"
+          bindtouchend="onBottleTouchEnd"
+          bindtap="onTapTile"
+        >
+          <image class="bottle-svg" src="{{item.bottleIcon}}" mode="aspectFit" />
+          <view class="bottle-label">{{item.text}}</view>
+        </view>
+      </view>
+      <view class="shelf-plank"></view>
+    </view>
+
+    <!-- 炼成/秘方解析卷轴 -->
+    <view wx:if="{{status === 'solved' || status === 'revealed'}}" class="parchment-panel brew-result">
+      <view class="brew-head">
+        <image class="icon-sm" src="/assets/icons/quill-scroll.svg" mode="aspectFit" />
+        <text>{{status === 'solved' ? '秘药炼成！彩虹魔力共鸣绽放' : '已显现真言秘方并收录入魔导手札'}}</text>
+      </view>
+      <view class="brew-explain">{{currentPuzzle.explain}}</view>
+      <button class="craft-btn btn-gold full-btn" bindtap="onNextPuzzle">
+        {{currentIndex + 1 >= puzzles.length ? '检阅炼金成果' : '调配下一剂'}}
+      </button>
+    </view>
+  </view>
+
+  <!-- 结算古卷 -->
+  <view wx:if="{{finished && settlement}}" class="modal-mask">
+    <view class="modal-scroll">
+      <view class="wood-stars-row">
+        <image class="star-slot" src="/assets/icons/{{starsEarned >= 1 ? 'star-wood-on' : 'star-wood-off'}}.svg" mode="aspectFit" />
+        <image class="star-slot" src="/assets/icons/{{starsEarned >= 2 ? 'star-wood-on' : 'star-wood-off'}}.svg" mode="aspectFit" />
+        <image class="star-slot" src="/assets/icons/{{starsEarned >= 3 ? 'star-wood-on' : 'star-wood-off'}}.svg" mode="aspectFit" />
+      </view>
+      <view class="end-title">树屋炼金试炼圆满完成</view>
+      <view class="end-sub">总分 {{score}} · 独立炼成 {{correctCount}}/{{puzzles.length}} 剂</view>
+
+      <view class="end-rewards">
+        <view class="end-chip">
+          <image class="icon-xs" src="/assets/icons/mana-crystal.svg" mode="aspectFit" />
+          <text>+{{settlement.earnedCoins}} 魔力水晶</text>
+        </view>
+        <view class="end-chip">
+          <image class="icon-xs" src="/assets/icons/star-wood-on.svg" mode="aspectFit" />
+          <text>+{{settlement.earnedXp}} 魔导资历</text>
+        </view>
+      </view>
+
+      <view class="end-actions">
+        <button class="craft-btn btn-parchment end-btn" bindtap="onBackHome">返回大陆</button>
+        <button class="craft-btn btn-gold end-btn" bindtap="onPlayAgain">继续炼金</button>
+      </view>
+    </view>
+  </view>
+</view>

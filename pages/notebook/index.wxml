@@ -1,0 +1,73 @@
+<view class="storybook-page">
+  <!-- 顶部皮革古籍讨伐横幅 -->
+  <view class="brass-console journal-hero">
+    <view class="journal-top">
+      <view class="journal-title-group">
+        <image class="icon-md" src="/assets/icons/quill-scroll.svg" mode="aspectFit" />
+        <view>
+          <view class="journal-title">迷雾错题魔导手札</view>
+          <view class="journal-sub">待净化 {{mistakes.length}} 卷 · 已封印 {{totalCleared}} 卷</view>
+        </view>
+      </view>
+      <button
+        wx:if="{{quizPlayableCount > 0}}"
+        class="craft-btn btn-gold battle-btn"
+        bindtap="onStartReviewBattle"
+      >
+        讨伐试炼 ({{quizPlayableCount}})
+      </button>
+    </view>
+
+    <view class="bookmark-bar">
+      <view
+        wx:for="{{tabs}}"
+        wx:key="id"
+        class="bookmark-tab {{filterSubject === item.id ? 'bookmark-on' : ''}}"
+        data-subject="{{item.id}}"
+        bindtap="onSwitchTab"
+      >
+        {{item.name}}
+      </view>
+    </view>
+  </view>
+
+  <!-- 无错题空状态 -->
+  <view wx:if="{{mistakes.length === 0}}" class="parchment-panel empty-scroll">
+    <image class="empty-mascot" src="/assets/sprites/owl-scholar.png" mode="aspectFit" />
+    <view class="empty-title">手札澄澈无瑕，暂无迷雾错题</view>
+    <view class="empty-desc">在秘境吟唱战与炼金调配中失误的卷轴会自动铭刻于此，供随时复盘净化。</view>
+    <button class="craft-btn btn-gold empty-btn" bindtap="onGoHome">返回奇幻大陆探险</button>
+  </view>
+
+  <!-- 羊皮残卷列表 -->
+  <view wx:else class="scroll-list">
+    <view wx:for="{{mistakes}}" wx:key="id" class="parchment-panel mistake-scroll">
+      <view class="mistake-head">
+        <view class="head-left">
+          <view class="tag {{subjectMeta[item.subject].tagClass}}">
+            <image class="icon-xs" src="/assets/icons/{{subjectMeta[item.subject].iconKey}}.svg" mode="aspectFit" />
+            <text>{{subjectMeta[item.subject].shortName}}</text>
+          </view>
+          <text class="mist-count">迷雾 ×{{item.wrongCount}}</text>
+        </view>
+        <view class="seal-btn" data-id="{{item.id}}" bindtap="onMarkMastered">
+          <image class="icon-xs" src="/assets/icons/wax-medal.svg" mode="aspectFit" />
+          <text>火漆封印</text>
+        </view>
+      </view>
+
+      <view class="scroll-prompt">{{item.prompt}}</view>
+      <view wx:if="{{item.subPrompt}}" class="scroll-sub">{{item.subPrompt}}</view>
+
+      <view class="truth-box">
+        <text class="truth-label">真言正解：</text>
+        <text class="truth-val">{{item.answerText}}</text>
+      </view>
+
+      <view wx:if="{{item.explain}}" class="lore-box">
+        <image class="icon-xs" src="/assets/icons/quill-scroll.svg" mode="aspectFit" />
+        <text class="lore-text">{{item.explain}}</text>
+      </view>
+    </view>
+  </view>
+</view>

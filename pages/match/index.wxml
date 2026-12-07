@@ -1,0 +1,109 @@
+<view class="astral-screen">
+  <!-- 上半屏：手绘水彩浮空遗迹剧场 + 水彩主角与自转星环晶兽 -->
+  <view class="sky-banner">
+    <image class="sky-bg" src="/assets/art/sky-stage.jpg" mode="aspectFill" />
+
+    <view class="sky-hud">
+      <view class="wood-plaque sky-chip">
+        <image class="icon-xs" src="/assets/icons/hourglass.svg" mode="aspectFit" />
+        <text>{{timeLeft}}s</text>
+      </view>
+      <view class="wood-plaque sky-chip">
+        <image class="icon-xs" src="/assets/icons/mode-runes.svg" mode="aspectFit" />
+        <text>共鸣 {{matchedPairs}}/{{pairCount}}</text>
+      </view>
+      <view class="wood-plaque sky-chip">
+        <image class="icon-xs" src="/assets/icons/star-wood-on.svg" mode="aspectFit" />
+        <text>{{score}}</text>
+      </view>
+    </view>
+
+    <view class="sky-actors">
+      <view class="wc-hero sky-rig-scale {{beamSurge ? 'state-casting' : ''}}">
+        <view class="wc-ground-shadow"></view>
+        <image
+          class="wc-hero-img"
+          src="/assets/sprites/{{beamSurge ? genderMeta.castSprite : genderMeta.idleSprite}}"
+          mode="aspectFit"
+        />
+      </view>
+
+      <view class="cyan-beam {{beamSurge ? 'beam-surge' : ''}}"></view>
+
+      <view class="wc-boss boss-prism sky-rig-scale {{beamSurge ? 'state-hit' : ''}}">
+        <image class="prism-ring-layer" src="/assets/rigs/prism-ring.svg" mode="aspectFit" />
+        <image class="prism-core-layer" src="/assets/rigs/prism-core.svg" mode="aspectFit" />
+      </view>
+    </view>
+  </view>
+
+  <!-- 下半屏：常春藤古石刻镶金星盘阵（还原参考图2下半屏） -->
+  <view class="storybook-page astral-body">
+    <view class="stone-tablet astral-board">
+      <view class="corner-ornaments">
+        <image class="icon-sm" src="/assets/icons/satchel-bag.svg" mode="aspectFit" />
+        <text class="astral-note">{{knowledgeToast}}</text>
+        <view
+          class="astrolabe-hint {{hintsLeft <= 0 ? 'hint-off' : ''}}"
+          bindtap="onUseHint"
+        >
+          星引({{hintsLeft}})
+        </view>
+      </view>
+
+      <view class="crystal-grid {{cards.length <= 8 ? 'grid-2col' : 'grid-3col'}}">
+        <view
+          wx:for="{{cards}}"
+          wx:key="uid"
+          class="pedestal-card {{item.selected ? 'ped-selected' : ''}} {{item.matched ? 'ped-matched' : ''}} {{item.wrongFlash ? 'ped-wrong' : ''}} {{hintPairId === item.pairId ? 'ped-hint' : ''}}"
+          data-index="{{index}}"
+          bindtap="onTapCard"
+        >
+          <image
+            class="ped-crystal"
+            src="/assets/icons/{{item.side === 'left' ? 'crystal-pedestal-cyan' : 'crystal-pedestal-amber'}}.svg"
+            mode="aspectFit"
+          />
+          <view wx:if="{{item.matched}}" class="ped-done">星轨已连</view>
+          <view wx:else class="ped-text">{{item.text}}</view>
+        </view>
+      </view>
+
+      <!-- 底部黄铜星盘罗盘底座 -->
+      <view class="brass-dial">
+        <view class="dial-arc">
+          <view class="dial-needle" style="transform: rotate({{(matchedPairs / pairCount) * 120 - 60}}deg);"></view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 结算古卷 -->
+  <view wx:if="{{finished && settlement}}" class="modal-mask">
+    <view class="modal-scroll">
+      <view class="wood-stars-row">
+        <image class="star-slot" src="/assets/icons/{{starsEarned >= 1 ? 'star-wood-on' : 'star-wood-off'}}.svg" mode="aspectFit" />
+        <image class="star-slot" src="/assets/icons/{{starsEarned >= 2 ? 'star-wood-on' : 'star-wood-off'}}.svg" mode="aspectFit" />
+        <image class="star-slot" src="/assets/icons/{{starsEarned >= 3 ? 'star-wood-on' : 'star-wood-off'}}.svg" mode="aspectFit" />
+      </view>
+      <view class="res-title">{{matchedPairs >= pairCount ? '星盘棱晶已全部唤醒！' : '星轨试炼时限已至'}}</view>
+      <view class="res-sub">总分 {{score}} · 最高连续共鸣 {{maxCombo}} 次</view>
+
+      <view class="res-rewards">
+        <view class="res-chip">
+          <image class="icon-xs" src="/assets/icons/mana-crystal.svg" mode="aspectFit" />
+          <text>+{{settlement.earnedCoins}} 魔力水晶</text>
+        </view>
+        <view class="res-chip">
+          <image class="icon-xs" src="/assets/icons/star-wood-on.svg" mode="aspectFit" />
+          <text>+{{settlement.earnedXp}} 魔导资历</text>
+        </view>
+      </view>
+
+      <view class="res-actions">
+        <button class="craft-btn btn-parchment res-btn" bindtap="onBackHome">返回大陆</button>
+        <button class="craft-btn btn-gold res-btn" bindtap="onPlayAgain">重布星盘</button>
+      </view>
+    </view>
+  </view>
+</view>
