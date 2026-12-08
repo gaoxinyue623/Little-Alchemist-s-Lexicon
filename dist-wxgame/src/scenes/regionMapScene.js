@@ -205,7 +205,7 @@
         if (Math.abs(dx) > 1.5) {
           this.mage.setFacing(dx < 0 ? -1 : 1);
         }
-        this.mage.setWalking(true);
+        this.mage.setFlying(true);
 
         if (dist <= speed * dt) {
           this.mage.x = goalX;
@@ -213,7 +213,7 @@
           this.currentNodeIdx = nextIdx;
           this.pathQueue.shift();
           if (this.pathQueue.length === 0) {
-            this.mage.setWalking(false);
+            this.mage.setFlying(false);
             this.app.vfx.spawnBurst(nextPt.x, nextPt.y - 8, 'gold', 12);
           }
         } else {
@@ -227,6 +227,7 @@
           this.mage.x = anchorPt.x - 28;
           this.mage.y = anchorPt.y + 8;
         }
+        this.mage.setFlying(false);
         this.mage.setWalking(false);
       }
 

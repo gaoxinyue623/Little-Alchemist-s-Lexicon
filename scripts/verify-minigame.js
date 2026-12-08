@@ -233,15 +233,15 @@ function testWxMiniGameRuntime() {
     stepFrames(2);
     assert(liveApp.modals.activeModal === null, 'Creator modal should close after confirm');
 
-    // (b) 校验大地图山径折线寻路跑动（点击云梦竹林 -> Walk 骨骼动画 + 路径推进）
+    // (b) 校验大地图平滑弧线御风飞行（点击云梦竹林 -> Fly 空中骨骼动画 + 3D 立体转身不扁平）
     const startX = liveApp.worldScene.mage.x;
     liveApp.worldScene.walkToSubject('general');
-    assert(liveApp.worldScene.pathQueue.length >= 1, 'Expected waypoint path queue');
+    assert(liveApp.worldScene.flightAnim !== null, 'Expected smooth curved flight animation');
     stepFrames(12);
-    assert(liveApp.worldScene.mage.state === 'walk', 'Expected mage puppet in walk state');
-    assert(Math.abs(liveApp.worldScene.mage.x - startX) > 5, 'Mage did not move along mountain path');
+    assert(liveApp.worldScene.mage.state === 'fly', 'Expected mage puppet in fly state');
+    assert(Math.abs(liveApp.worldScene.mage.x - startX) > 5, 'Mage did not fly along curved sky arc');
     stepFrames(90);
-    assert(liveApp.worldScene.mage.state === 'idle', 'Mage should return to idle upon reaching biome');
+    assert(liveApp.worldScene.mage.state === 'idle', 'Mage should land smoothly to idle upon reaching biome');
 
     // (c) 校验首页不再堆砌全部关卡入口 -> 踏入【云梦竹林】专属独立关卡地图 -> 启动 3-1 关卡
     assert(!liveApp.hitZones.zones.some((z) => z.id === 'mode-quiz'), 'Home hub should not expose all mode buttons directly');
@@ -313,6 +313,16 @@ function testWxMiniGameRuntime() {
     const m1Ids = new Set(m1.pairs.map((p) => p.id));
     assert(m2.pairs.filter((p) => m1Ids.has(p.id)).length === 0, 'Expected 0 repeated match pairs between consecutive runs');
 
+    // 校验导入的 100 道分龄分类精选题目完整性与答案合法性
+    const impMod = require(path.join(wxDir, 'data/importedCuratedBank.js'));
+    assert(impMod.ALL_QUESTIONS.length === 100, `Expected 100 imported questions, got ${impMod.ALL_QUESTIONS.length}`);
+    for (const iq of impMod.ALL_QUESTIONS) {
+      assert(iq.options.includes(iq.answerText), `Answer mismatch in ${iq.id}`);
+    }
+    assert(impMod.ALL_QUESTIONS.filter((q) => q.ageTier === 'junior').length === 30, 'Expected 30 junior questions');
+    assert(impMod.ALL_QUESTIONS.filter((q) => q.ageTier === 'middle').length === 40, 'Expected 40 middle questions');
+    assert(impMod.ALL_QUESTIONS.filter((q) => q.ageTier === 'senior').length === 30, 'Expected 30 senior questions');
+
     // 校验新增两大常识秘境（生活百科镇 life / 星海博物湾 science）独立地图与多元题库
     const lifeQ = liveApp.gameEngine.getQuizRound({ subject: 'life', ageTier: 'junior', count: 5, questionStyle: 'choice' });
     const sciQ = liveApp.gameEngine.getQuizRound({ subject: 'science', ageTier: 'middle', count: 5, questionStyle: 'judge' });
@@ -325,19 +335,25 @@ function testWxMiniGameRuntime() {
     stepFrames(2);
     assert(liveApp.regionScene.regionId === 'science' && liveApp.regionScene.campaign.stages.length === 6, 'Science region map failed');
 
-    // 校验通关第 1 关后自动解锁第 2 关
-    const sRes = liveApp.storage.settleGameSession({
-      mode: 'quiz',
-      ageTier: 'junior',
-      score: 180,
-      stars: 3,
-      correctCount: 5,
-      maxCombo: 5,
-      regionId: 'general',
-      stageIndex: 1
-    });
-    assert(sRes.newlyUnlockedStage === 2, 'Clearing Stage 1 should unlock Stage 2');
-    assert(liveApp.storage.getRegionProgressSummary(sRes.profile, 'general').unlockedStage === 2, 'Stage 2 unlock should persist');
+    // 校验答完最后一题点击【查看战果】正常弹出结算古卷并支持返回秘境地图/挑战下一关
+    liveApp.startCampaignStage({ regionId: 'general', stageIndex: 1 });
+    stepFrames(2);
+    const totalQs = liveApp.quizScene.questions.length;
+    for (let qi = 0; qi < totalQs; qi++) {
+      const curQ = liveApp.quizScene.questions[qi];
+      tapZone(liveApp, `opt-${curQ.answerIndex}`);
+      liveApp.tick(0.016, mockCtx);
+      tapZone(liveApp, 'quiz-next');
+      liveApp.tick(0.016, mockCtx);
+    }
+    assert(liveApp.modals.activeModal === 'settlement', 'Clicking 查看战果 on last question did not open settlement modal');
+    assert(
+      liveApp.storage.getRegionProgressSummary(liveApp.storage.loadProfile(), 'general').unlockedStage === 2,
+      'Clearing Stage 1 via 查看战果 should unlock Stage 2'
+    );
+    tapZone(liveApp, 'settle-home');
+    stepFrames(2);
+    assert(liveApp.modals.activeModal === null && liveApp.currentSceneKey === 'region', 'Settlement return to region map failed');
 
     // (d) 校验星盘共鸣阵：配对成功触发闪电光弧
     liveApp.switchScene('match');

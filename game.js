@@ -9,6 +9,7 @@ require('./data/generalBank');
 require('./data/richQuestionExpansion');
 require('./data/megaQuestionBank');
 require('./data/lifeAndScienceBank');
+require('./data/importedCuratedBank');
 require('./utils/storage');
 require('./utils/stageCampaign');
 require('./utils/audioManager');

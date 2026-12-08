@@ -18,7 +18,12 @@
       this.y = 300;
       this.scale = 0.5;
       this.facing = 1; // 1: 朝右, -1: 朝左
-      this.visualFlip = 1;
+      this.renderFacing = 1;
+      this.turnTimer = 0;
+      this.turnDuration = 0.28;
+      this.turnFrom = 1;
+      this.turnTo = 1;
+      this.flightTrailTimer = 0;
 
       this.state = 'idle';
       this.stateTime = 0;
@@ -60,7 +65,29 @@
     }
 
     setFacing(dir) {
-      this.facing = dir < 0 ? -1 : 1;
+      const next = dir < 0 ? -1 : 1;
+      if (next !== this.facing) {
+        this.turnFrom = this.facing;
+        this.turnTo = next;
+        this.facing = next;
+        this.turnTimer = this.turnDuration;
+        this.charmVel += next * 6.5;
+      }
+    }
+
+    setFlying(isFlying) {
+      if (isFlying) {
+        if (this.state !== 'fly') {
+          this.state = 'fly';
+          this.stateTime = 0;
+          this.charmVel -= this.facing * 4.2;
+        }
+        return;
+      }
+      if (this.state === 'fly') {
+        this.state = 'idle';
+        this.stateTime = 0;
+      }
     }
 
     playCast(onFireCallback) {
@@ -104,9 +131,16 @@
       this.animTime += dt;
       this.stateTime += dt;
 
-      // 平滑转身（模拟 2.5D 纸片转身回弹）
-      const flipDiff = this.facing - this.visualFlip;
-      this.visualFlip += flipDiff * Math.min(1, dt * 18);
+      // 立体 3D 转身进度（绝不压扁成 0 宽纸片人，保留 0.62 圆柱体最小宽度 + 部件深度视差错位 + 轻盈垫步）
+      if (this.turnTimer > 0) {
+        this.turnTimer = Math.max(0, this.turnTimer - dt);
+        const p = 1 - this.turnTimer / this.turnDuration;
+        if (p >= 0.5) {
+          this.renderFacing = this.turnTo;
+        }
+      } else {
+        this.renderFacing = this.facing;
+      }
 
       // 根据水平位移加速度驱动帽尖吊坠物理单摆
       const vx = (this.x - this.prevX) / Math.max(0.001, dt);
@@ -155,7 +189,19 @@
       }
 
       // 状态推进
-      if (this.state === 'walk') {
+      if (this.state === 'fly') {
+        this.walkPhase += dt * 8.5;
+        this.flightTrailTimer -= dt;
+        if (this.flightTrailTimer <= 0 && vfx) {
+          this.flightTrailTimer = 0.055;
+          vfx.spawnBurst(
+            this.x - this.renderFacing * 10,
+            this.y - 26 + Math.sin(this.animTime * 5) * 4,
+            this.genderId === 'girl' ? 'gold' : 'cyan',
+            2
+          );
+        }
+      } else if (this.state === 'walk') {
         const prevStep = Math.floor(this.walkPhase / Math.PI);
         this.walkPhase += dt * 14.8;
         const currStep = Math.floor(this.walkPhase / Math.PI);
@@ -270,6 +316,30 @@
           pose.shearX += s * 0.065;
           pose.waveRot += s * 0.22;
         }
+      } else if (this.state === 'fly') {
+        // 优雅御风飞翔：腾空离地、柔和波浪浮沉、前倾破风姿态、双靴轻摆与魔杖引风星辉
+        const hover = Math.sin(t * 4.6);
+        const breeze = Math.sin(t * 2.8);
+        const takeoff = Math.min(1, this.stateTime / 0.22);
+        const lift = 34 * (1 - Math.pow(1 - takeoff, 2));
+        pose.pelvisY = -lift + hover * 6.5;
+        pose.breathScaleY = 1.03 + hover * 0.025;
+        pose.breathScaleX = 0.97 - hover * 0.02;
+        pose.bodyRot = 0.18 + breeze * 0.045;
+        pose.shearX = 0.12 + breeze * 0.035;
+        // 双靴向后轻柔飘荡摆动（似魔女宅急便空中飞行感）
+        pose.bootLRot = 0.44 + Math.sin(t * 7.5) * 0.18;
+        pose.bootLX = -8;
+        pose.bootLY = -4 + Math.sin(t * 7.5) * 4;
+        pose.bootRRot = 0.56 - Math.sin(t * 7.5) * 0.18;
+        pose.bootRX = -4;
+        pose.bootRY = -2 - Math.sin(t * 7.5) * 4;
+        // 魔杖前伸引风并持续点亮星芒
+        pose.staffRot = -0.26 + Math.sin(t * 4.2) * 0.08;
+        pose.staffX = -4;
+        pose.staffY = -6 + hover * 3;
+        pose.waveRot = -0.28 + Math.sin(t * 5.6) * 0.16;
+        pose.staffGlow = 1.05 + hover * 0.18;
       } else if (this.state === 'walk') {
         const p = this.walkPhase;
         const s = Math.sin(p);
@@ -455,9 +525,20 @@
       const centerX = rig.canvasW * 0.5;
       const footY = rig.footY;
 
-      // 原画中小女孩/小男孩默认面朝略偏右（魔杖在左侧 x~20，身体朝向中右）；
-      // facing = 1 时按原画方向绘制，facing = -1 时水平翻转面朝左
-      const flipScale = this.visualFlip;
+      // 立体 3D 转身：绝不将宽度压到 0（告别纸片人），改为圆柱体最小宽度 0.62 + 前后部件深度视差错位 + 轻盈垫步起跳
+      let turnScaleX = 1;
+      let turnDepthShift = 0;
+      let turnHopY = 0;
+      let turnRimAlpha = 0;
+      if (this.turnTimer > 0) {
+        const p = 1 - this.turnTimer / this.turnDuration; // 0 -> 1
+        const bell = Math.sin(p * Math.PI); // 0 -> 1 -> 0
+        turnScaleX = 1 - 0.36 * bell; // 最低维持 0.64 立体宽度，绝不扁成一条线
+        turnDepthShift = Math.sin(p * Math.PI * 2) * 9.5; // 前景魔杖与后景靴子/披风产生真实 3D 旋转错位！
+        turnHopY = -bell * 9;
+        turnRimAlpha = bell * 0.42;
+      }
+      const flipScale = this.renderFacing * turnScaleX;
 
       // 计算魔杖顶端发光点在世界坐标系中的实时精确位置（供飞弹发射口对齐）
       const stPart = parts.staff;
@@ -465,7 +546,7 @@
       const dyM = rig.muzzle.y - stPart.anchorY;
       const cosS = Math.cos(pose.staffRot);
       const sinS = Math.sin(pose.staffRot);
-      const localStaffX = stPart.anchorX + pose.staffX + dxM * cosS - dyM * sinS;
+      const localStaffX = stPart.anchorX + pose.staffX + turnDepthShift * 0.9 + dxM * cosS - dyM * sinS;
       const localStaffY = stPart.anchorY + pose.staffY + dxM * sinS + dyM * cosS;
 
       const relBodyX = localStaffX - parts.body.anchorX;
@@ -473,19 +554,21 @@
       const cosB = Math.cos(pose.bodyRot);
       const sinB = Math.sin(pose.bodyRot);
       const localCharX = parts.body.anchorX + pose.pelvisX + relBodyX * cosB - relBodyY * sinB;
-      const localCharY = parts.body.anchorY + pose.pelvisY + relBodyX * sinB + relBodyY * cosB;
+      const localCharY = parts.body.anchorY + pose.pelvisY + turnHopY + relBodyX * sinB + relBodyY * cosB;
 
-      this.muzzleWorld.x = this.x + (localCharX - centerX) * this.scale * (this.facing >= 0 ? 1 : -1);
+      this.muzzleWorld.x = this.x + (localCharX - centerX) * this.scale * (this.renderFacing >= 0 ? 1 : -1);
       this.muzzleWorld.y = this.y + (localCharY - footY) * this.scale;
 
       ctx.save();
       ctx.translate(this.x, this.y);
 
-      // 1. 脚底动态呼吸阴影（跳跃越高阴影越小越淡）
-      const liftRatio = Math.max(0.55, 1 + pose.pelvisY / 45);
+      // 1. 脚底动态立体投影（飞得越高，投影越柔和缩小，真实凸显离地三维高度感！）
+      const totalLift = pose.pelvisY + turnHopY;
+      const liftRatio = Math.max(0.42, 1 + totalLift / 75);
+      const shadowAlpha = Math.max(0.14, 0.36 * liftRatio);
       const shadowR = rig.canvasW * 0.28 * this.scale * liftRatio;
       const shGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, Math.max(4, shadowR));
-      shGrad.addColorStop(0, 'rgba(42, 26, 14, 0.34)');
+      shGrad.addColorStop(0, `rgba(42, 26, 14, ${shadowAlpha})`);
       shGrad.addColorStop(1, 'rgba(42, 26, 14, 0)');
       ctx.fillStyle = shGrad;
       ctx.save();
@@ -495,17 +578,28 @@
       ctx.fill();
       ctx.restore();
 
+      // 飞行时角色脚下淡雅星辉托举光晕
+      if (this.state === 'fly') {
+        const fg = ctx.createRadialGradient(0, totalLift * this.scale - 6, 2, 0, totalLift * this.scale - 6, 30 * this.scale * 2);
+        fg.addColorStop(0, this.genderId === 'girl' ? 'rgba(255, 226, 168, 0.42)' : 'rgba(156, 240, 255, 0.42)');
+        fg.addColorStop(1, 'rgba(255, 226, 168, 0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.ellipse(0, totalLift * this.scale - 4, 26, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // 2. 角色局部骨骼空间
       ctx.scale(this.scale * flipScale, this.scale);
       ctx.translate(-centerX, -footY);
 
-      // (a) 后层：左右短靴（藏于裙摆/裤脚后方摆动）
-      this._drawPart(ctx, parts.bootL, pose.pelvisX + pose.bootLX, pose.pelvisY + pose.bootLY, pose.bootLRot);
-      this._drawPart(ctx, parts.bootR, pose.pelvisX + pose.bootRX, pose.pelvisY + pose.bootRY, pose.bootRRot);
+      // (a) 后层：左右短靴（带 3D 旋转深度视差错位）
+      this._drawPart(ctx, parts.bootL, pose.pelvisX + pose.bootLX - turnDepthShift * 0.45, pose.pelvisY + turnHopY + pose.bootLY, pose.bootLRot);
+      this._drawPart(ctx, parts.bootR, pose.pelvisX + pose.bootRX + turnDepthShift * 0.45, pose.pelvisY + turnHopY + pose.bootRY, pose.bootRRot);
 
-      // (b) 躯干父节点空间（弹性挤压拉伸 + 柔软水平切变晃动 + 头部/眨眼/挥手/帽坠/魔杖协同）
+      // (b) 躯干父节点空间（弹性挤压拉伸 + 柔软水平切变晃动 + 头部/眨眼/挥手/帽坠/魔杖 3D 视差协同）
       ctx.save();
-      ctx.translate(parts.body.anchorX + pose.pelvisX, parts.body.anchorY + pose.pelvisY);
+      ctx.translate(parts.body.anchorX + pose.pelvisX, parts.body.anchorY + pose.pelvisY + turnHopY);
       ctx.rotate(pose.bodyRot);
       if (pose.shearX) {
         ctx.transform(1, 0, pose.shearX, 1, 0, 0);
@@ -514,12 +608,27 @@
       ctx.translate(-parts.body.anchorX, -parts.body.anchorY);
 
       if (parts.wave) {
-        this._drawPart(ctx, parts.wave, 0, 0, pose.waveRot);
+        this._drawPart(ctx, parts.wave, -turnDepthShift * 0.55, 0, pose.waveRot);
       }
       this._drawPart(ctx, parts.body, 0, 0, 0);
       this._drawEyesOverlay(ctx, pose);
-      this._drawPart(ctx, parts.charm, 0, 0, pose.charmRot);
-      this._drawPart(ctx, parts.staff, pose.staffX, pose.staffY, pose.staffRot);
+      this._drawPart(ctx, parts.charm, -turnDepthShift * 0.7, 0, pose.charmRot);
+      this._drawPart(ctx, parts.staff, pose.staffX + turnDepthShift * 0.9, pose.staffY, pose.staffRot);
+
+      // 3D 转身瞬间的圆柱体边缘暖光扫掠（增强人物立体轮廓体积感）
+      if (turnRimAlpha > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = turnRimAlpha;
+        const rimGrad = ctx.createLinearGradient(parts.body.anchorX - 45, 0, parts.body.anchorX + 45, 0);
+        rimGrad.addColorStop(0, 'rgba(255, 248, 220, 0)');
+        rimGrad.addColorStop(0.5, 'rgba(255, 248, 220, 0.75)');
+        rimGrad.addColorStop(1, 'rgba(255, 248, 220, 0)');
+        ctx.fillStyle = rimGrad;
+        ctx.beginPath();
+        ctx.ellipse(parts.body.anchorX, parts.body.anchorY - 12, 34, 72, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       // 挥杖爆发瞬间的手绘金色光弧拖尾 (Smear Arc)
       if (pose.castSmear > 0.08) {

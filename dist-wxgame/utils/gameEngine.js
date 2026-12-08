@@ -17,6 +17,7 @@
   const richExp = flaMods.richQuestionExpansion || require('../data/richQuestionExpansion');
   const megaBank = flaMods.megaQuestionBank || require('../data/megaQuestionBank');
   const lifeSciBank = flaMods.lifeAndScienceBank || require('../data/lifeAndScienceBank');
+  const importedBank = flaMods.importedCuratedBank || require('../data/importedCuratedBank');
   const storage = flaMods.storage || require('./storage');
 
   function shuffle(list) {
@@ -75,13 +76,18 @@
       pool = pool
         .concat(generalBank.QUIZ.filter((q) => q.ageTier === ageTier))
         .concat(richExp.GENERAL_EXTRA_CHOICE.filter((q) => q.ageTier === ageTier))
-        .concat(megaBank.getSubjectMegaPool('general', ageTier).choice);
+        .concat(megaBank.getSubjectMegaPool('general', ageTier).choice)
+        .concat(importedBank.getImportedBySubjectAndTier('general', ageTier));
     }
     if (subjects.indexOf('life') !== -1) {
-      pool = pool.concat(lifeSciBank.getLifeOrSciencePool('life', ageTier).choice);
+      pool = pool
+        .concat(lifeSciBank.getLifeOrSciencePool('life', ageTier).choice)
+        .concat(importedBank.getImportedBySubjectAndTier('life', ageTier));
     }
     if (subjects.indexOf('science') !== -1) {
-      pool = pool.concat(lifeSciBank.getLifeOrSciencePool('science', ageTier).choice);
+      pool = pool
+        .concat(lifeSciBank.getLifeOrSciencePool('science', ageTier).choice)
+        .concat(importedBank.getImportedBySubjectAndTier('science', ageTier));
     }
     return pool;
   }

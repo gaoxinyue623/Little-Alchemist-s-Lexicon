@@ -47,6 +47,9 @@
       this.bossBubbleTimer = 0;
       this.spiritBubble = '';
       this.spiritBubbleTimer = 0;
+      this.displayBossHp = 6;
+      this.optAnimTimer = 0;
+      this.optRects = [];
       this.time = 0;
       bridge.loadImage('assets/art/bamboo-stage.jpg');
       bridge.loadImage('assets/art/workshop-stage.jpg');
@@ -106,6 +109,9 @@
       this.correctCount = 0;
       this.bossMaxHp = this.questions.length;
       this.bossHp = this.bossMaxHp;
+      this.displayBossHp = this.bossMaxHp;
+      this.optAnimTimer = 0;
+      this.optRects = [];
       this.maxTime = this.questionStyle === 'judge' ? Math.max(10, (tierMeta.quizSeconds || 16) - 4) : (tierMeta.quizSeconds || 16);
       this.freeHints = 1;
       this.manaCharge = 0;
@@ -227,7 +233,10 @@
       this.answered = true;
       this.selectedIdx = optIdx;
       this.lastCorrect = ok;
+      this.optAnimTimer = 0.55;
       storage.recordAnswer({ question: q, isCorrect: ok, isReviewMode: this.reviewOnly });
+
+      const tappedRect = this.optRects[optIdx] || { cx: this.app.runtime.width * 0.5, cy: this.app.runtime.height * 0.72 };
 
       if (ok) {
         this.combo++;
@@ -251,6 +260,17 @@
 
         if (audio) audio.playCast();
         bridge.vibrate(true);
+
+        // 答题互动特效 1：选项符石原地迸发星尘，并向小法师魔杖飞射一道充能光束
+        vfx.spawnBurst(tappedRect.cx, tappedRect.cy, this.combo >= 3 ? 'cyan' : 'gold', 18);
+        const muzzle0 = this.mage.getMuzzleWorldPos();
+        vfx.spawnSpellProjectile({
+          sx: tappedRect.cx,
+          sy: tappedRect.cy,
+          tx: muzzle0.x,
+          ty: muzzle0.y,
+          theme: this.combo >= 3 ? 'cyan' : 'emerald'
+        });
 
         // 小法师蓄力挥杖 -> 在杖顶真实世界坐标发射追踪魔法飞弹
         this.mage.playCast((muzzleX, muzzleY) => {
@@ -284,9 +304,22 @@
         if (audio) audio.playWrong();
         bridge.vibrate(false);
         this.boss.playAttack();
+        // 答题互动特效 2：答错时选项抖动爆出墨雾，且 Boss 发射迷雾反击弹击中小法师！
+        vfx.spawnBurst(tappedRect.cx, tappedRect.cy, 'ink', 14);
+        vfx.spawnSpellProjectile({
+          sx: this.boss.x - 12,
+          sy: this.boss.y - 6,
+          tx: this.mage.x + 8,
+          ty: this.mage.y - 54,
+          theme: 'ink',
+          onImpact: () => {
+            this.mage.playHit();
+            camera.shake(6, 0.22);
+            vfx.spawnFloatText(this.mage.x, this.mage.y - 108, '吟唱受阻!', '#FF9E80', 16);
+          }
+        });
         this.mage.playHit();
-        camera.shake(5, 0.2);
-        vfx.spawnFloatText(this.mage.x, this.mage.y - 108, '吟唱受阻!', '#FF9E80', 16);
+        camera.shake(4, 0.16);
       }
     }
 
@@ -359,6 +392,8 @@
       if (this.spiritBounce > 0) this.spiritBounce = Math.max(0, this.spiritBounce - dt * 3.5);
       if (this.bossBubbleTimer > 0) this.bossBubbleTimer = Math.max(0, this.bossBubbleTimer - dt);
       if (this.spiritBubbleTimer > 0) this.spiritBubbleTimer = Math.max(0, this.spiritBubbleTimer - dt);
+      if (this.optAnimTimer > 0) this.optAnimTimer = Math.max(0, this.optAnimTimer - dt);
+      this.displayBossHp += (this.bossHp - this.displayBossHp) * Math.min(1, dt * 8);
 
       if (!this.answered && !this.app.modals.activeModal) {
         this.timeLeft = Math.max(0, this.timeLeft - dt);
@@ -505,11 +540,37 @@
       ui.roundRectPath(ctx, hpX + 7, hpY + 15, hpBarW - 14, 5.5, 3);
       ctx.fillStyle = '#3D2414';
       ctx.fill();
+      const dispRatio = this.displayBossHp / Math.max(1, this.bossMaxHp);
+      if (dispRatio > 0) {
+        ui.roundRectPath(ctx, hpX + 7, hpY + 15, Math.max(5, (hpBarW - 14) * dispRatio), 5.5, 3);
+        ctx.fillStyle = '#FFE4A8';
+        ctx.fill();
+      }
       const hpRatio = this.bossHp / Math.max(1, this.bossMaxHp);
       if (hpRatio > 0) {
         ui.roundRectPath(ctx, hpX + 7, hpY + 15, Math.max(5, (hpBarW - 14) * hpRatio), 5.5, 3);
         ctx.fillStyle = '#E66349';
         ctx.fill();
+      }
+
+      // 连击 2+ 舞台悬浮金色连击横幅
+      if (this.combo >= 2) {
+        const cPulse = 1 + Math.sin(this.time * 9) * 0.05;
+        ctx.save();
+        ctx.translate(W * 0.5, topY + 56);
+        ctx.scale(cPulse, cPulse);
+        ui.roundRectPath(ctx, -64, -12, 128, 24, 12);
+        ctx.fillStyle = 'rgba(229, 152, 38, 0.92)';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#FFF5C4';
+        ctx.stroke();
+        ctx.font = '900 12px "Songti SC", "PingFang SC", serif';
+        ctx.fillStyle = '#361E0A';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`星辉连击 x${this.combo}！`, 0, 0.5);
+        ctx.restore();
       }
 
       vfx.render(ctx);
@@ -542,12 +603,21 @@
       ctx.textBaseline = 'middle';
       ctx.fillText(`第 ${this.idx + 1}/${this.questions.length} 卷 · ${this.score}分`, 123, topY + 19);
 
-      // 沙漏倒计时 + 50/50 破障提示纽
+      // 沙漏倒计时（最后 5 秒心跳脉冲提醒）+ 50/50 破障提示纽
+      const urgent = !this.answered && this.timeLeft <= 5;
+      ctx.save();
+      if (urgent) {
+        const up = 1 + Math.sin(this.time * 14) * 0.06;
+        ctx.translate(W - 120, topY + 19);
+        ctx.scale(up, up);
+        ctx.translate(-(W - 120), -(topY + 19));
+      }
       ui.drawWoodPlaque(ctx, W - 156, topY + 3, 72, 32, 16, { dark: true });
       ui.drawIcon(ctx, 'assets/ui/hourglass.png', W - 148, topY + 10, 17, 17);
-      ctx.fillStyle = this.timeLeft <= 4 ? '#FF9A80' : '#FFE89E';
+      ctx.fillStyle = urgent ? '#FF9A80' : '#FFE89E';
       ctx.textAlign = 'left';
       ctx.fillText(`${Math.ceil(this.timeLeft)}s`, W - 127, topY + 19.5);
+      ctx.restore();
 
       const hintTxt = this.freeHints > 0 ? '破障(免)' : '破障(15)';
       ui.drawGoldButton(ctx, W - 78, topY + 3, 68, 32, hintTxt, {
@@ -611,6 +681,7 @@
       const optStartY = scrollY + scrollH + 12;
       const reserveBottom = this.answered ? 86 : 16;
       const availH = Math.max(168, H - optStartY - reserveBottom - runtime.safeBottom * 0.4);
+      this.optRects = [];
 
       if (q.qType === 'judge' && q.options.length === 2) {
         const cardGap = 14;
@@ -619,7 +690,11 @@
         const cardY = optStartY + Math.max(4, (availH - cardH) * 0.25);
 
         q.options.forEach((optText, i) => {
-          const ox = 16 + i * (cardW + cardGap);
+          let ox = 16 + i * (cardW + cardGap);
+          this.optRects[i] = { cx: ox + cardW * 0.5, cy: cardY + cardH * 0.5 };
+          if (this.answered && i === this.selectedIdx && !this.lastCorrect && this.optAnimTimer > 0) {
+            ox += Math.sin(this.optAnimTimer * 52) * 6 * (this.optAnimTimer / 0.55);
+          }
           const isTrueSeal = i === 0;
           let bgTop = isTrueSeal ? '#3E8A6E' : '#A94D3C';
           let bgBot = isTrueSeal ? '#28644E' : '#7C3224';
@@ -688,8 +763,16 @@
         q.options.forEach((optText, i) => {
           if (this.hiddenMap[i]) return;
           const oy = optStartY + i * (optH + gap);
-          const ox = 16;
+          let ox = 16;
           const ow = W - 32;
+          this.optRects[i] = { cx: ox + ow * 0.5, cy: oy + optH * 0.5 };
+          if (this.answered && i === this.selectedIdx && !this.lastCorrect && this.optAnimTimer > 0) {
+            ox += Math.sin(this.optAnimTimer * 52) * 6 * (this.optAnimTimer / 0.55);
+          }
+          const popScale =
+            this.answered && i === q.answerIndex && this.optAnimTimer > 0
+              ? 1 + Math.sin((this.optAnimTimer / 0.55) * Math.PI) * 0.035
+              : 1;
 
           let bgTop = '#7B7065';
           let bgBot = '#5D534A';
@@ -712,9 +795,19 @@
           const drawY = pressed ? oy + 2 : oy;
 
           ctx.save();
+          if (popScale !== 1) {
+            ctx.translate(ox + ow * 0.5, drawY + optH * 0.5);
+            ctx.scale(popScale, popScale);
+            ctx.translate(-(ox + ow * 0.5), -(drawY + optH * 0.5));
+          }
+          if (this.answered && i === q.answerIndex) {
+            ctx.shadowColor = 'rgba(138, 245, 148, 0.72)';
+            ctx.shadowBlur = 12;
+          }
           ui.roundRectPath(ctx, ox, oy + 3, ow, optH, 13);
           ctx.fillStyle = '#2B1B10';
           ctx.fill();
+          ctx.shadowBlur = 0;
 
           ui.roundRectPath(ctx, ox, drawY, ow, optH, 13);
           const og = ctx.createLinearGradient(ox, drawY, ox, drawY + optH);
@@ -765,6 +858,9 @@
         });
         hitZones.add('quiz-next', W - 98, expY + 17, 74, 40, () => this._nextOrFinish());
       }
+
+      // 跨层答题粒子与能量飞弹（确保下半屏选项飞向魔杖的星尘光束完整可见）
+      vfx.render(ctx);
     }
   }
 

@@ -83,6 +83,7 @@
       this.mage.scale = 0.38;
       this.currentWaypointId = 'n_center';
       this.pathQueue = [];
+      this.flightAnim = null; // { startRx, startRy, ctrlRx, ctrlRy, endRx, endRy, goalNodeId, t, duration }
 
       // 仅分布在天际与远山边缘的前景视差云朵（绝不糊在画面中央遮挡地图层次）
       this.clouds = [
@@ -167,12 +168,14 @@
       const biome = BIOME_NODES.find((b) => b.id === profile.selectedSubject) || BIOME_NODES[2];
       this.currentWaypointId = biome.standNode;
       this.pathQueue.length = 0;
+      this.flightAnim = null;
       const wp = WAYPOINTS[this.currentWaypointId];
       const mapRect = this._getMapRect();
       const wf = this._getWorldFrame(mapRect);
       const pos = this._normToWorld(wp.rx, wp.ry, wf);
       this.mage.x = pos.x;
       this.mage.y = pos.y;
+      this.mage.setFlying(false);
       this.mage.setWalking(false);
 
       // 初始将摄像机柔和对齐到当前所在秘境附近
@@ -202,22 +205,46 @@
       if (audio) audio.playTap();
       bridge.vibrate(true);
 
-      const targetBiome = BIOME_NODES.find((b) => b.id === subjectId) || BIOME_NODES[2];
-      if (prevSubj === subjectId && this.pathQueue.length === 0) {
+      const targetBiome = BIOME_NODES.find((b) => b.id === subjectId) || BIOME_NODES[3];
+      if (prevSubj === subjectId && !this.flightAnim && this.pathQueue.length === 0) {
         this.mage.playCast();
         this.app.openRegionMap(subjectId);
         return;
       }
 
-      const steps = findWaypointPath(this.currentWaypointId, targetBiome.standNode);
       const mapRect = this._getMapRect();
       const wf = this._getWorldFrame(mapRect);
-      this.pathQueue = steps.map((s) => ({
-        id: s.id,
-        rx: s.rx,
-        ry: s.ry,
-        ...this._normToWorld(s.rx, s.ry, wf)
-      }));
+      const startRx = (this.mage.x - wf.ox) / Math.max(1, wf.w);
+      const startRy = (this.mage.y - wf.oy) / Math.max(1, wf.h);
+      const goalWp = WAYPOINTS[targetBiome.standNode] || WAYPOINTS.n_center;
+      const dx = goalWp.rx - startRx;
+      const dy = goalWp.ry - startRy;
+      const distNorm = Math.hypot(dx, dy);
+
+      // 优美弧线御风飞行轨迹（向上/侧方自然拱起，彻底消除僵硬折线走格感）
+      const archLift = Math.min(0.14, 0.05 + distNorm * 0.16);
+      const ctrlRx = (startRx + goalWp.rx) * 0.5 + (dy >= 0 ? 0.06 : -0.06);
+      const ctrlRy = Math.min(startRy, goalWp.ry) - archLift;
+      const duration = Math.max(0.58, Math.min(1.18, 0.45 + distNorm * 1.15));
+
+      this.flightAnim = {
+        startRx,
+        startRy,
+        ctrlRx,
+        ctrlRy,
+        endRx: goalWp.rx,
+        endRy: goalWp.ry,
+        goalNodeId: targetBiome.standNode,
+        t: 0,
+        duration
+      };
+      this.pathQueue = [{ id: targetBiome.standNode, rx: goalWp.rx, ry: goalWp.ry }];
+
+      if (Math.abs(dx) > 0.01) {
+        this.mage.setFacing(dx < 0 ? -1 : 1);
+      }
+      this.mage.setFlying(true);
+      this.app.vfx.spawnBurst(this.mage.x, this.mage.y - 18, 'gold', 10);
 
       const targetPt = this._normToWorld(targetBiome.rx, targetBiome.ry, wf);
       this._focusCameraOnWorldPoint(
@@ -310,41 +337,40 @@
         if (sp.t >= 1) sp.t -= 1;
       }
 
-      // 沿山径折线移动小法师（实时根据当前 wf 重算目标点，兼容窗口动态缩放）
-      if (this.pathQueue.length > 0) {
-        const step = this.pathQueue[0];
-        const nextPt = this._normToWorld(step.rx, step.ry, wf);
-        const dx = nextPt.x - this.mage.x;
-        const dy = nextPt.y - this.mage.y;
-        const dist = Math.hypot(dx, dy);
-        const speed = 166;
-
-        if (Math.abs(dx) > 1.5) {
-          this.mage.setFacing(dx < 0 ? -1 : 1);
+      // 沿优美贝塞尔弧线御风飞向目标秘境（起飞柔和加速 -> 空中滑翔 -> 轻盈缓降落点）
+      if (this.flightAnim) {
+        const fa = this.flightAnim;
+        fa.t = Math.min(1, fa.t + dt / fa.duration);
+        // 平滑缓入缓出曲线 (Smoothstep)
+        const u = fa.t * fa.t * (3 - 2 * fa.t);
+        const inv = 1 - u;
+        const rx = inv * inv * fa.startRx + 2 * inv * u * fa.ctrlRx + u * u * fa.endRx;
+        const ry = inv * inv * fa.startRy + 2 * inv * u * fa.ctrlRy + u * u * fa.endRy;
+        const nextPt = this._normToWorld(rx, ry, wf);
+        const moveDx = nextPt.x - this.mage.x;
+        if (Math.abs(moveDx) > 0.8) {
+          this.mage.setFacing(moveDx < 0 ? -1 : 1);
         }
-        this.mage.setWalking(true);
+        this.mage.x = nextPt.x;
+        this.mage.y = nextPt.y;
+        this.mage.setFlying(true);
 
-        if (dist <= speed * dt) {
-          this.mage.x = nextPt.x;
-          this.mage.y = nextPt.y;
-          this.currentWaypointId = step.id;
-          this.pathQueue.shift();
-          if (this.pathQueue.length === 0) {
-            this.mage.setWalking(false);
-            this.app.vfx.spawnBurst(this.mage.x, this.mage.y - 24, 'gold', 12);
-          }
-        } else {
-          this.mage.x += (dx / dist) * speed * dt;
-          this.mage.y += (dy / dist) * speed * dt;
+        if (fa.t >= 1) {
+          this.currentWaypointId = fa.goalNodeId;
+          this.flightAnim = null;
+          this.pathQueue.length = 0;
+          this.mage.setFlying(false);
+          this.app.vfx.spawnBurst(this.mage.x, this.mage.y - 24, 'gold', 14);
         }
       } else {
-        // 静止时严格锚定在当前路径节点上，防止屏幕尺寸变化偏移
+        // 静止时严格锚定在当前秘境节点上，防止屏幕尺寸变化偏移
         const wp = WAYPOINTS[this.currentWaypointId];
         if (wp) {
           const anchor = this._normToWorld(wp.rx, wp.ry, wf);
           this.mage.x = anchor.x;
           this.mage.y = anchor.y;
         }
+        this.mage.setFlying(false);
         this.mage.setWalking(false);
       }
 
@@ -534,20 +560,22 @@
         ctx.restore();
       }
 
-      // 6. 正在寻路时的发光魔法足迹线
-      if (this.pathQueue.length > 0) {
+      // 6. 御风飞行时的发光星辉弧线航迹
+      if (this.flightAnim) {
+        const fa = this.flightAnim;
+        const sp = this._normToWorld(fa.startRx, fa.startRy, wf);
+        const cp = this._normToWorld(fa.ctrlRx, fa.ctrlRy, wf);
+        const ep = this._normToWorld(fa.endRx, fa.endRy, wf);
         ctx.save();
-        ctx.strokeStyle = 'rgba(255, 234, 138, 0.88)';
-        ctx.shadowColor = 'rgba(255, 196, 64, 0.8)';
-        ctx.shadowBlur = 8;
-        ctx.lineWidth = 3;
-        ctx.setLineDash([6, 5]);
+        ctx.strokeStyle = 'rgba(255, 236, 152, 0.78)';
+        ctx.shadowColor = 'rgba(255, 200, 72, 0.85)';
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([7, 6]);
+        ctx.lineDashOffset = -t * 36;
         ctx.beginPath();
-        ctx.moveTo(this.mage.x, this.mage.y - 3);
-        for (const step of this.pathQueue) {
-          const p = this._normToWorld(step.rx, step.ry, wf);
-          ctx.lineTo(p.x, p.y - 3);
-        }
+        ctx.moveTo(sp.x, sp.y - 16);
+        ctx.quadraticCurveTo(cp.x, cp.y - 22, ep.x, ep.y - 16);
         ctx.stroke();
         ctx.restore();
       }

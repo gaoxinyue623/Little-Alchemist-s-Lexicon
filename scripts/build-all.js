@@ -79,7 +79,7 @@ function buildWxGame() {
     },
     compileType: 'game',
     libVersion: '3.3.4',
-    appid: 'touristappid',
+    appid: 'wxe252266fdee7343b',
     projectname: '小法师炼词记'
   };
   fs.writeFileSync(

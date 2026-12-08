@@ -314,6 +314,7 @@
     playPour,
     playWrong,
     playVictory,
+    playWin: playVictory,
     playCreate
   };
 
