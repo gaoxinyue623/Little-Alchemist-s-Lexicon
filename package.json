@@ -1,10 +1,15 @@
 {
-  "name": "little-mage-lexicon",
-  "version": "1.0.0",
+  "name": "little-alchemists-lexicon",
+  "version": "2.0.0",
   "private": true,
-  "description": "小法师炼词记 - 微信小程序 + H5 双端同核手绘绘本边玩边学游戏",
+  "description": "小法师炼词记 - 60fps 微信小游戏 + H5 双端同源手绘绘本动态游戏",
   "scripts": {
+    "prepare:assets": "node scripts/prepare-assets.js",
     "dev:h5": "node serve-h5.js",
-    "build:h5": "node serve-h5.js --build"
+    "h5": "node serve-h5.js",
+    "build": "node scripts/build-all.js",
+    "build:wxgame": "node scripts/build-all.js --wxgame",
+    "build:h5": "node scripts/build-all.js --h5",
+    "test": "node scripts/verify-minigame.js"
   }
 }

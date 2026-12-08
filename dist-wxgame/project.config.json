@@ -1,0 +1,13 @@
+{
+  "description": "小法师炼词记 - 60fps 手绘绘本风多学科边玩边学微信小游戏",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "minified": true
+  },
+  "compileType": "game",
+  "libVersion": "3.3.4",
+  "appid": "touristappid",
+  "projectname": "小法师炼词记"
+}

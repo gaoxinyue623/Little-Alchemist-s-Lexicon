@@ -1,9 +1,9 @@
 /**
- * 零依赖 H5 开发服务器与独立静态站点打包工具
+ * 零依赖 H5 60fps 动态游戏本地开发服务器与打包入口
  * - 本地预览：node serve-h5.js  (或 npm run dev:h5)
- * - 独立打包：node serve-h5.js --build  (或 npm run build:h5 -> 输出到 dist-h5/)
+ * - 双端打包：node serve-h5.js --build
  */
-
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const http = require('http');
 const os = require('os');
@@ -17,45 +17,11 @@ const MIME = {
   '.js': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
-  '.svg': 'image/svg+xml'
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.wav': 'audio/wav'
 };
-
-function copyDir(srcDir, destDir) {
-  fs.mkdirSync(destDir, { recursive: true });
-  for (const entry of fs.readdirSync(srcDir)) {
-    const srcPath = path.join(srcDir, entry);
-    const destPath = path.join(destDir, entry);
-    if (fs.statSync(srcPath).isDirectory()) {
-      copyDir(srcPath, destPath);
-    } else {
-      fs.copyFileSync(srcPath, destPath);
-    }
-  }
-}
-
-function buildStandaloneH5() {
-  const outDir = path.join(ROOT, 'dist-h5');
-  fs.rmSync(outDir, { recursive: true, force: true });
-  fs.mkdirSync(outDir, { recursive: true });
-
-  // 复制共享核心题库、引擎与手绘美术资源
-  copyDir(path.join(ROOT, 'data'), path.join(outDir, 'data'));
-  copyDir(path.join(ROOT, 'utils'), path.join(outDir, 'utils'));
-  copyDir(path.join(ROOT, 'assets'), path.join(outDir, 'assets'));
-
-  // 复制 H5 静态资源并把 ../data、../utils、../assets 引用改写为当前目录 ./
-  fs.copyFileSync(path.join(ROOT, 'h5/styles.css'), path.join(outDir, 'styles.css'));
-  fs.copyFileSync(path.join(ROOT, 'h5/app.js'), path.join(outDir, 'app.js'));
-
-  const rawHtml = fs.readFileSync(path.join(ROOT, 'h5/index.html'), 'utf8');
-  const distHtml = rawHtml
-    .replace(/\.\.\/data\//g, './data/')
-    .replace(/\.\.\/utils\//g, './utils/')
-    .replace(/\.\.\/assets/g, './assets');
-  fs.writeFileSync(path.join(outDir, 'index.html'), distHtml, 'utf8');
-
-  console.log('[OK] 独立 H5 站点已打包至:', outDir);
-}
 
 function getLanIp() {
   const nets = os.networkInterfaces();
@@ -72,8 +38,8 @@ function getLanIp() {
 function startDevServer(port = Number(process.env.PORT) || 5173) {
   const server = http.createServer((req, res) => {
     const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-    if (urlPath === '/' || urlPath === '/h5' || urlPath === '/h5/') {
-      res.writeHead(302, { Location: '/h5/index.html' });
+    if (urlPath === '/' || urlPath === '/h5' || urlPath === '/h5/' || urlPath === '/web' || urlPath === '/web/') {
+      res.writeHead(302, { Location: '/web/index.html' });
       res.end();
       return;
     }
@@ -94,27 +60,20 @@ function startDevServer(port = Number(process.env.PORT) || 5173) {
     fs.createReadStream(filePath).pipe(res);
   });
 
-  server.on('error', (err) => {
-    if (err.code === 'EADDRINUSE') {
-      startDevServer(port + 1);
-    } else {
-      throw err;
-    }
-  });
-
   server.listen(port, '0.0.0.0', () => {
     const lan = getLanIp();
-    console.log('\n[H5] 小法师炼词记 H5 预览服务已启动:');
-    console.log(`   本地访问:   http://localhost:${port}/h5/index.html`);
+    console.log('\n================================================');
+    console.log('  小法师炼词记 (60fps 动态 2D 引擎) H5 预览已启动');
+    console.log(`  本机访问:   http://localhost:${port}/web/index.html`);
     if (lan) {
-      console.log(`   手机局域网: http://${lan}:${port}/h5/index.html`);
+      console.log(`  手机局域网: http://${lan}:${port}/web/index.html`);
     }
-    console.log('   按 Ctrl+C 停止服务\n');
+    console.log('================================================\n');
   });
 }
 
 if (process.argv.includes('--build')) {
-  buildStandaloneH5();
+  execFileSync(process.execPath, [path.join(ROOT, 'scripts/build-all.js')], { stdio: 'inherit' });
 } else {
   startDevServer();
 }

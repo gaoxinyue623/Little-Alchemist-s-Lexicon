@@ -1,0 +1,538 @@
+/* 全屏沉浸式山水大地图首页布局 */
+.home-stage-page {
+  height: 100vh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #DCE8D8;
+}
+
+.world-map-frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  background: #DCE8D8;
+}
+
+.world-map-bg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cloud-fog {
+  position: absolute;
+  background: radial-gradient(circle, rgba(255, 253, 246, 0.56) 0%, rgba(255, 253, 246, 0) 72%);
+  border-radius: 999rpx;
+  pointer-events: none;
+  animation: fogDrift 7.5s ease-in-out infinite alternate;
+}
+
+.fog-tl { width: 220rpx; height: 110rpx; left: -44rpx; top: 150rpx; }
+.fog-tr { width: 220rpx; height: 110rpx; right: -40rpx; top: 120rpx; animation-delay: -2.8s; }
+
+@keyframes fogDrift {
+  from { transform: translateX(-12rpx); }
+  to { transform: translateX(14rpx); }
+}
+
+/* 左上角悬浮木框头像与双槽木牌 */
+.map-hud-tl {
+  position: absolute;
+  left: 18rpx;
+  top: 16rpx;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.avatar-hud {
+  display: flex;
+  align-items: center;
+}
+
+.portrait-box {
+  width: 94rpx;
+  height: 94rpx;
+  background: linear-gradient(180deg, #E8CCA0 0%, #C79E6D 100%);
+  border: 4rpx solid #3B2516;
+  border-radius: 20rpx;
+  padding: 5rpx;
+  position: relative;
+  z-index: 2;
+  box-shadow: 0 6rpx 14rpx rgba(48, 30, 16, 0.28);
+  flex-shrink: 0;
+}
+
+.portrait-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 13rpx;
+  display: block;
+  background: #FAF3E3;
+}
+
+.lv-orb {
+  position: absolute;
+  left: -8rpx;
+  bottom: -8rpx;
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #8EE5D8 0%, #4BA99F 100%);
+  border: 3.5rpx solid #382417;
+  color: #FFFDF7;
+  font-size: 19rpx;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bars-plaque {
+  width: 248rpx;
+  margin-left: -12rpx;
+  padding: 9rpx 16rpx 11rpx 22rpx;
+  background: linear-gradient(180deg, #B58559 0%, #8D623C 100%);
+  border: 3.5rpx solid #3B2516;
+  border-radius: 18rpx;
+  box-shadow: inset 0 2rpx 0 rgba(255, 242, 214, 0.45), 0 6rpx 14rpx rgba(48, 30, 16, 0.24);
+}
+
+.hud-rank-name {
+  font-size: 19rpx;
+  font-weight: 900;
+  color: #FFF6E2;
+  margin-bottom: 5rpx;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 2rpx 0 rgba(42, 24, 10, 0.55);
+}
+
+.bar-slot {
+  height: 15rpx;
+  background: #472D1A;
+  border: 2.5rpx solid #2B1A0E;
+  border-radius: 999rpx;
+  overflow: hidden;
+  margin-top: 5rpx;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 999rpx;
+  transition: width 0.3s ease;
+}
+
+.hp-coral {
+  background: linear-gradient(90deg, #DC5B43, #F38D61);
+}
+
+.mp-cyan {
+  background: linear-gradient(90deg, #43ABC2, #7DE2EC);
+}
+
+.realm-mini-strip {
+  display: inline-flex;
+  align-self: flex-start;
+  background: rgba(114, 77, 45, 0.88);
+  border: 3rpx solid #3B2516;
+  border-radius: 999rpx;
+  padding: 4rpx;
+  gap: 4rpx;
+  box-shadow: 0 4rpx 10rpx rgba(46, 28, 14, 0.22);
+}
+
+.realm-mini-pill {
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  font-size: 19rpx;
+  font-weight: 800;
+  color: #F4E2C1;
+}
+
+.realm-mini-active {
+  background: linear-gradient(180deg, #FFF5DC 0%, #E7C88B 100%);
+  color: #382314;
+  box-shadow: 0 2rpx 0 #4B301B;
+}
+
+/* 右上角悬浮资源与圆形木纹音律按钮 */
+.map-hud-tr {
+  position: absolute;
+  right: 18rpx;
+  top: 16rpx;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.resource-chip {
+  background: rgba(138, 96, 58, 0.9);
+  border: 3.5rpx solid #3B2516;
+  border-radius: 999rpx;
+  padding: 8rpx 16rpx;
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  color: #FFF9EB;
+  box-shadow: inset 0 2rpx 0 rgba(255, 243, 214, 0.4), 0 6rpx 12rpx rgba(48, 30, 16, 0.22);
+}
+
+.res-item {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  font-size: 22rpx;
+  font-weight: 900;
+}
+
+.round-wood-btn {
+  width: 74rpx;
+  height: 74rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #D9B384 0%, #9E7146 100%);
+  border: 4rpx solid #3B2516;
+  box-shadow: inset 0 3rpx 0 rgba(255, 245, 222, 0.55), 0 6rpx 12rpx rgba(48, 30, 16, 0.26);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.round-wood-ico {
+  width: 40rpx;
+  height: 40rpx;
+}
+
+/* 精致不遮挡画面的秘境路标 */
+.biome-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 5;
+  animation: pinHover 3.2s ease-in-out infinite;
+}
+
+@keyframes pinHover {
+  0%, 100% { margin-top: 0; }
+  50% { margin-top: -7rpx; }
+}
+
+.biome-pin-active {
+  transform: translate(-50%, -55%) scale(1.08);
+  z-index: 7;
+}
+
+.pin-medallion {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  background: rgba(253, 245, 226, 0.94);
+  border: 3.5rpx solid #3B2516;
+  box-shadow: 0 5rpx 0 #5C3D22;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.biome-pin-active .pin-medallion {
+  background: #FFF4BE;
+  box-shadow: 0 0 22rpx rgba(255, 212, 84, 0.96), 0 5rpx 0 #5C3D22;
+}
+
+.pin-icon {
+  width: 42rpx;
+  height: 42rpx;
+}
+
+.pin-sign {
+  margin-top: -5rpx;
+  background: rgba(105, 68, 38, 0.94);
+  border: 3rpx solid #382417;
+  border-radius: 10rpx;
+  padding: 2rpx 12rpx;
+  text-align: center;
+  color: #FFF7E5;
+  box-shadow: 0 3rpx 0 rgba(36, 20, 10, 0.45);
+}
+
+.biome-pin-active .pin-sign {
+  background: linear-gradient(180deg, #F6CC64 0%, #DA992C 100%);
+  color: #321D0D;
+}
+
+.pin-title {
+  display: block;
+  font-size: 20rpx;
+  font-weight: 900;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+/* 地图上的男女小法师原画精灵 */
+.map-mage {
+  position: absolute;
+  width: 126rpx;
+  height: 176rpx;
+  transform: translate(-50%, -62%);
+  z-index: 8;
+  pointer-events: none;
+  transition: left 0.52s cubic-bezier(0.25, 0.9, 0.35, 1), top 0.52s cubic-bezier(0.25, 0.9, 0.35, 1);
+}
+
+.map-rig-scale {
+  width: 126rpx;
+  height: 176rpx;
+}
+
+.map-alert-scroll {
+  position: absolute;
+  left: 22rpx;
+  right: 22rpx;
+  bottom: 14rpx;
+  background: rgba(252, 243, 224, 0.94);
+  border: 3rpx solid #3B2516;
+  border-radius: 999rpx;
+  padding: 8rpx 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  font-size: 21rpx;
+  font-weight: 800;
+  color: #7A2E1D;
+  z-index: 9;
+  box-shadow: 0 5rpx 14rpx rgba(48, 28, 14, 0.2);
+}
+
+/* ====== 底部紧凑原木横匾 + 镶金发光符石按钮 ====== */
+.rune-wood-dock {
+  flex-shrink: 0;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 240, 212, 0.06) 0rpx,
+      rgba(255, 240, 212, 0.06) 7rpx,
+      rgba(56, 33, 16, 0.07) 7rpx,
+      rgba(56, 33, 16, 0.07) 14rpx
+    ),
+    linear-gradient(180deg, #B98A5C 0%, #92663E 100%);
+  border-top: 4rpx solid #3B2516;
+  box-shadow: inset 0 3rpx 0 rgba(255, 238, 198, 0.48), 0 -6rpx 18rpx rgba(48, 28, 14, 0.22);
+  padding: 10rpx 22rpx 14rpx;
+}
+
+.dock-biome-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10rpx;
+  padding: 0 4rpx;
+}
+
+.dock-biome-tag {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.dock-biome-ico {
+  width: 30rpx;
+  height: 30rpx;
+}
+
+.dock-biome-name {
+  font-size: 22rpx;
+  font-weight: 900;
+  color: #FFF6E3;
+  text-shadow: 0 2rpx 0 rgba(42, 24, 10, 0.55);
+}
+
+.dock-record-hint {
+  font-size: 19rpx;
+  font-weight: 700;
+  color: #F2DEC0;
+}
+
+.rune-stone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 16rpx;
+}
+
+.rune-stone-slot {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6rpx;
+}
+
+.rune-stone-slot:active .rune-stone-tile {
+  transform: translateY(4rpx);
+  box-shadow: 0 2rpx 0 #2F2015;
+}
+
+.rune-stone-tile {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 22rpx;
+  background: linear-gradient(180deg, #8B8075 0%, #675D54 100%);
+  border: 4rpx solid #2F1E12;
+  box-shadow:
+    inset 0 2rpx 0 rgba(255, 245, 215, 0.35),
+    0 7rpx 0 #332114,
+    0 10rpx 16rpx rgba(34, 20, 10, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease;
+}
+
+.rune-stone-glow {
+  background: linear-gradient(180deg, #988977 0%, #736556 100%);
+  box-shadow:
+    0 0 22rpx rgba(255, 219, 112, 0.92),
+    inset 0 0 10rpx rgba(255, 225, 132, 0.45),
+    0 7rpx 0 #332114;
+}
+
+.rune-glyph-img {
+  width: 76rpx;
+  height: 76rpx;
+}
+
+.rune-stone-label {
+  font-size: 21rpx;
+  font-weight: 900;
+  color: #FFF6E4;
+  text-shadow: 0 2rpx 0 rgba(38, 21, 9, 0.65);
+}
+
+/* 角色创建入学缔约古卷弹窗 */
+.creator-modal {
+  padding: 28rpx 26rpx 26rpx;
+}
+
+.creator-title {
+  font-size: 33rpx;
+  font-weight: 900;
+  color: #321F13;
+}
+
+.creator-sub {
+  font-size: 22rpx;
+  color: #6E543C;
+  margin: 6rpx 0 18rpx;
+}
+
+.gender-cards {
+  display: flex;
+  gap: 16rpx;
+  margin-bottom: 18rpx;
+}
+
+.gender-card {
+  flex: 1;
+  background: #F7EAD0;
+  border: 4rpx solid #8E6A45;
+  border-radius: 22rpx;
+  padding: 12rpx 10rpx 14rpx;
+  text-align: center;
+  transition: all 0.16s ease;
+}
+
+.gender-card-active {
+  background: linear-gradient(180deg, #FFF9E6 0%, #F7DF9E 100%);
+  border-color: #382417;
+  box-shadow: 0 0 20rpx rgba(246, 198, 72, 0.85), 0 6rpx 0 #5C3A18;
+  transform: translateY(-4rpx);
+}
+
+.creator-standee {
+  height: 204rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.creator-rig-scale {
+  width: 142rpx;
+  height: 196rpx;
+}
+
+.gender-name {
+  font-size: 24rpx;
+  font-weight: 900;
+  color: #321F13;
+  margin-top: 6rpx;
+}
+
+.gender-desc {
+  font-size: 19rpx;
+  color: #6B523B;
+  margin-top: 4rpx;
+  line-height: 1.3;
+}
+
+.name-field-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  background: #FBF3E2;
+  border: 3rpx solid #382417;
+  border-radius: 16rpx;
+  padding: 10rpx 18rpx;
+  margin-bottom: 18rpx;
+}
+
+.field-lbl {
+  font-size: 23rpx;
+  font-weight: 900;
+  color: #4E341E;
+  flex-shrink: 0;
+}
+
+.name-input {
+  flex: 1;
+  text-align: left;
+  font-size: 26rpx;
+  font-weight: 800;
+  color: #2E1B0E;
+}
+
+.creator-age-row {
+  display: flex;
+  gap: 10rpx;
+  margin-bottom: 22rpx;
+}
+
+.creator-age-pill {
+  flex: 1;
+  padding: 10rpx 6rpx;
+  border-radius: 14rpx;
+  background: #EAD8B7;
+  border: 3rpx solid #8E6A45;
+  font-size: 20rpx;
+  font-weight: 800;
+  color: #5C432C;
+}
+
+.creator-age-on {
+  background: #7A512D;
+  border-color: #382417;
+  color: #FFF6E3;
+}
+
+.creator-submit {
+  width: 100%;
+}

@@ -1,0 +1,515 @@
+/**
+ * 双端全链路无头仿真校验套件 (WeChat Mini Game wx.* 真机环境模拟 + Browser H5 沙箱模拟)
+ * 验证项：
+ * 1. 全项目零 Emoji 审计
+ * 2. 微信小游戏包体 (< 4096 KB) 与骨骼部件/UI纹理/音频完整性校验
+ * 3. dist-wxgame/game.js 在模拟微信小游戏 wx.* 运行时中完整跑通 60fps 主循环：
+ *    - 默认小女孩缔约创建 + wx.showKeyboard 改名
+ *    - 大地图折线山径寻路跑动 (Walk 骨骼状态 + 尘土粒子)
+ *    - 水墨吟唱战：蓄力挥杖 -> 杖顶发射追踪魔法弹 -> 命中 Boss 停顿震屏掉血 + 答错受挫后仰
+ *    - 星盘共鸣阵：棱晶配对闪电光弧 + 魔力光球充能
+ *    - 树屋炼金台：60fps 按住拖拽魔药瓶倾倒入坩埚 + 猫头鹰助教欢呼
+ *    - 手札与学徒营地男女小法师实时骨骼切换
+ * 4. web/index.html 与 dist-h5/index.html 在浏览器 VM 沙箱完整启动渲染校验
+ */
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.resolve(__dirname, '..');
+
+// ============ 1. 全项目零 Emoji 扫描 ============
+const emojiRe = /\p{Extended_Pictographic}/u;
+function walk(dir, out = []) {
+  for (const ent of fs.readdirSync(dir)) {
+    if (ent === '.DS_Store' || ent === '.git' || ent === 'node_modules') continue;
+    const full = path.join(dir, ent);
+    if (fs.statSync(full).isDirectory()) walk(full, out);
+    else out.push(full);
+  }
+  return out;
+}
+
+const textFiles = walk(ROOT).filter((f) => /\.(js|json|html|css|md|wxml|wxss|svg)$/i.test(f));
+for (const f of textFiles) {
+  const txt = fs.readFileSync(f, 'utf8');
+  const m = txt.match(emojiRe);
+  assert(!m, `Forbidden emoji "${m && m[0]}" found in ${path.relative(ROOT, f)}`);
+}
+console.log(`[OK] Zero-Emoji audit passed across all ${textFiles.length} project files.`);
+
+// ============ 2. 微信小游戏包体与核心资产校验 ============
+const wxDir = path.join(ROOT, 'dist-wxgame');
+assert(fs.existsSync(path.join(wxDir, 'game.js')), 'Missing dist-wxgame/game.js');
+assert(fs.existsSync(path.join(wxDir, 'game.json')), 'Missing dist-wxgame/game.json');
+const wxProj = JSON.parse(fs.readFileSync(path.join(wxDir, 'project.config.json'), 'utf8'));
+assert(wxProj.compileType === 'game', 'Expected compileType === "game"');
+
+const wxBytes = walk(wxDir).reduce((s, f) => s + fs.statSync(f).size, 0);
+const wxKB = Math.round(wxBytes / 1024);
+assert(wxKB < 4096, `WeChat Mini Game package exceeds 4MB: ${wxKB} KB`);
+console.log(`[OK] dist-wxgame package verified: ${wxKB} KB (< 4096 KB WeChat Mini Game limit).`);
+
+const requiredParts = [
+  'assets/rigs/parts/girl_body.png',
+  'assets/rigs/parts/girl_staff.png',
+  'assets/rigs/parts/girl_wave.png',
+  'assets/rigs/parts/girl_boot_l.png',
+  'assets/rigs/parts/girl_boot_r.png',
+  'assets/rigs/parts/girl_charm.png',
+  'assets/rigs/parts/boy_body.png',
+  'assets/rigs/parts/boy_staff.png',
+  'assets/rigs/parts/boy_boot_l.png',
+  'assets/rigs/parts/boy_boot_r.png',
+  'assets/rigs/parts/boy_charm.png'
+];
+for (const rel of requiredParts) {
+  const p = path.join(wxDir, rel);
+  assert(fs.existsSync(p) && fs.statSync(p).size > 150, `Missing skeletal part: ${rel}`);
+}
+console.log(`[OK] All ${requiredParts.length} Boy & Girl articulated skeletal PNG parts verified.`);
+
+// ============ Mock 2D Context ============
+function createMockCtx() {
+  let drawCalls = 0;
+  const grad = { addColorStop() {} };
+  return {
+    get drawCalls() { return drawCalls; },
+    save() {},
+    restore() {},
+    setTransform() {},
+    transform() {},
+    translate() {},
+    rotate() {},
+    scale() {},
+    clearRect() {},
+    fillRect() { drawCalls++; },
+    strokeRect() {},
+    beginPath() {},
+    closePath() {},
+    moveTo() {},
+    lineTo() {},
+    arc() {},
+    arcTo() {},
+    ellipse() {},
+    quadraticCurveTo() {},
+    bezierCurveTo() {},
+    rect() {},
+    clip() {},
+    fill() { drawCalls++; },
+    stroke() { drawCalls++; },
+    setLineDash() {},
+    drawImage() { drawCalls++; },
+    fillText() { drawCalls++; },
+    strokeText() {},
+    measureText(s) { return { width: String(s).length * 12 }; },
+    createLinearGradient() { return grad; },
+    createRadialGradient() { return grad; }
+  };
+}
+
+// ============ 3. 微信小游戏运行时全场景 60fps 仿真 ============
+function testWxMiniGameRuntime() {
+  const mockCtx = createMockCtx();
+  const mainCanvas = {
+    width: 780,
+    height: 1688,
+    getContext: () => mockCtx
+  };
+  const kvStore = new Map();
+  const touchHandlers = {};
+  let rafCallback = null;
+  let keyboardConfirmCb = null;
+
+  const wxMock = {
+    createCanvas: () => mainCanvas,
+    getSystemInfoSync: () => ({
+      windowWidth: 390,
+      windowHeight: 844,
+      pixelRatio: 2,
+      safeArea: { top: 14, bottom: 830 }
+    }),
+    createImage: () => {
+      const img = { width: 128, height: 128, onload: null, onerror: null };
+      Object.defineProperty(img, 'src', {
+        set(v) {
+          const full = path.join(wxDir, v);
+          assert(fs.existsSync(full), `WeChat Mini Game tried to load missing asset: ${v}`);
+          if (img.onload) img.onload();
+        }
+      });
+      return img;
+    },
+    createInnerAudioContext: () => {
+      const a = { loop: false, volume: 1, play() {}, pause() {}, stop() {}, destroy() {}, onEnded() {}, onError() {} };
+      Object.defineProperty(a, 'src', {
+        set(v) {
+          const full = path.join(wxDir, v);
+          assert(fs.existsSync(full), `WeChat Mini Game tried to load missing audio: ${v}`);
+        }
+      });
+      return a;
+    },
+    getStorageSync: (k) => kvStore.get(k),
+    setStorageSync: (k, v) => kvStore.set(k, v),
+    onTouchStart: (fn) => { touchHandlers.start = fn; },
+    onTouchMove: (fn) => { touchHandlers.move = fn; },
+    onTouchEnd: (fn) => { touchHandlers.end = fn; },
+    onTouchCancel: (fn) => { touchHandlers.cancel = fn; },
+    onShow: () => {},
+    onHide: () => {},
+    vibrateShort: () => {},
+    onKeyboardConfirm: (fn) => { keyboardConfirmCb = fn; },
+    offKeyboardConfirm: () => {},
+    onKeyboardComplete: () => {},
+    offKeyboardComplete: () => {},
+    hideKeyboard: () => {},
+    showKeyboard: () => {
+      if (keyboardConfirmCb) keyboardConfirmCb({ value: '星露小法' });
+    }
+  };
+
+  // 使用真实 require 在隔离上下文测试 dist-wxgame
+  const savedGlobal = {
+    wx: global.wx,
+    GameGlobal: global.GameGlobal,
+    requestAnimationFrame: global.requestAnimationFrame,
+    FLA_MODULES: global.FLA_MODULES
+  };
+
+  global.wx = wxMock;
+  global.GameGlobal = global;
+  delete global.__MAIN_CANVAS__;
+  delete global.FLA_MODULES;
+  global.requestAnimationFrame = (cb) => {
+    rafCallback = cb;
+    return 1;
+  };
+
+  let liveApp = null;
+  const stepFrames = (n) => {
+    for (let i = 0; i < n; i++) {
+      if (liveApp) {
+        liveApp.tick(0.016, mockCtx);
+      } else {
+        assert(typeof rafCallback === 'function', 'RAF loop stopped unexpectedly');
+        rafCallback();
+      }
+    }
+  };
+
+  const tapZone = (app, idPrefix) => {
+    const z = app.hitZones.zones.find((item) => item.id === idPrefix || item.id.startsWith(idPrefix));
+    assert(z, `HitZone "${idPrefix}" not found among: ${app.hitZones.zones.map((x) => x.id).join(', ')}`);
+    const cx = z.x + z.w * 0.5;
+    const cy = z.y + z.h * 0.5;
+    touchHandlers.start({ touches: [{ clientX: cx, clientY: cy }] });
+    touchHandlers.end({ changedTouches: [{ clientX: cx, clientY: cy }] });
+  };
+
+  try {
+    // 拦截 GameApp 实例引用以便精细断言内部骨骼状态
+    const gameAppMod = require(path.join(wxDir, 'src/core/gameApp.js'));
+    const OrigGameApp = gameAppMod.GameApp;
+    gameAppMod.GameApp = class extends OrigGameApp {
+      constructor(opts) {
+        super(opts);
+        liveApp = this;
+      }
+    };
+
+    require(path.join(wxDir, 'game.js'));
+    assert(liveApp, 'GameApp did not instantiate in dist-wxgame/game.js');
+    stepFrames(3);
+    assert(mockCtx.drawCalls > 40, 'Canvas did not render frames');
+
+    // (a) 校验首次进入默认打开缔约弹窗，且默认选中图2小女孩
+    assert(liveApp.modals.activeModal === 'creator', 'Expected creator modal on first boot');
+    assert(liveApp.modals.draftGender === 'girl', 'Expected default gender to be girl');
+    tapZone(liveApp, 'edit-nickname');
+    assert(liveApp.modals.draftNickname === '星露小法', 'wx.showKeyboard nickname bridge failed');
+    tapZone(liveApp, 'confirm-creator');
+    stepFrames(2);
+    assert(liveApp.modals.activeModal === null, 'Creator modal should close after confirm');
+
+    // (b) 校验大地图山径折线寻路跑动（点击云梦竹林 -> Walk 骨骼动画 + 路径推进）
+    const startX = liveApp.worldScene.mage.x;
+    liveApp.worldScene.walkToSubject('general');
+    assert(liveApp.worldScene.pathQueue.length >= 1, 'Expected waypoint path queue');
+    stepFrames(12);
+    assert(liveApp.worldScene.mage.state === 'walk', 'Expected mage puppet in walk state');
+    assert(Math.abs(liveApp.worldScene.mage.x - startX) > 5, 'Mage did not move along mountain path');
+    stepFrames(90);
+    assert(liveApp.worldScene.mage.state === 'idle', 'Mage should return to idle upon reaching biome');
+
+    // (c) 校验首页不再堆砌全部关卡入口 -> 踏入【云梦竹林】专属独立关卡地图 -> 启动 3-1 关卡
+    assert(!liveApp.hitZones.zones.some((z) => z.id === 'mode-quiz'), 'Home hub should not expose all mode buttons directly');
+    tapZone(liveApp, 'enter-region-map');
+    stepFrames(3);
+    assert(liveApp.currentSceneKey === 'region', 'Failed to enter dedicated RegionMapScene');
+    assert(liveApp.regionScene.regionId === 'general', 'Expected general (云梦竹林) region map');
+    assert(liveApp.regionScene.campaign.stages.length === 6, 'Expected 6 progressive stages per region');
+
+    tapZone(liveApp, 'region-start-stage');
+    stepFrames(3);
+    assert(liveApp.currentSceneKey === 'quiz', 'Failed to enter InkBattleScene from RegionMapScene');
+    const q0 = liveApp.quizScene.questions[0];
+    assert(q0 && q0.prompt && q0.prompt.length > 3, 'Question prompt missing in InkBattleScene');
+    const startBossHp = liveApp.quizScene.bossHp;
+    tapZone(liveApp, `opt-${q0.answerIndex}`);
+    assert(liveApp.quizScene.mage.state === 'cast', 'Expected mage in cast state on right answer');
+    // 推进帧跨过 0.22s 挥杖发射点与 0.44s 飞弹飞行时间
+    for (let i = 0; i < 65; i++) {
+      liveApp.tick(0.016, mockCtx);
+    }
+    assert(liveApp.quizScene.bossHp === startBossHp - 1, 'Spell projectile did not damage Boss');
+    tapZone(liveApp, 'quiz-next');
+    liveApp.tick(0.016, mockCtx);
+    // 测试答错受挫反馈
+    const q1 = liveApp.quizScene.questions[1];
+    const wrongIdx = (q1.answerIndex + 1) % q1.options.length;
+    tapZone(liveApp, `opt-${wrongIdx}`);
+    assert(liveApp.quizScene.mage.state === 'hit', 'Expected mage hit reaction on wrong answer');
+
+    // 校验多元题型：闪电真伪辨识 (judge) + 情景秘卷填空 (cloze) + Boss 混合试炼 (boss_gauntlet) + 关卡递进解锁
+    liveApp.startCampaignStage({ regionId: 'english', stageIndex: 4 });
+    stepFrames(2);
+    assert(liveApp.quizScene.questions[0].qType === 'judge', 'Stage 4 should serve judge (真伪辨识) questions');
+    assert(liveApp.quizScene.questions[0].options.length === 2, 'Judge question should render 2 seals');
+
+    liveApp.startCampaignStage({ regionId: 'math', stageIndex: 5 });
+    stepFrames(2);
+    assert(liveApp.quizScene.questions[0].qType === 'cloze', 'Stage 5 should serve cloze (情景填空) questions');
+
+    liveApp.startCampaignStage({ regionId: 'english', stageIndex: 6 });
+    stepFrames(2);
+    const bossTypes = new Set(liveApp.quizScene.questions.map((q) => q.qType));
+    assert(bossTypes.size >= 2, 'Stage 6 Boss gauntlet should mix multiple question types');
+
+    // 校验趣味互动：点击伴飞云朵精灵加时 + 蓄满3格释放【星辉奥义】必杀技
+    const tBefore = liveApp.quizScene.timeLeft;
+    tapZone(liveApp, 'battle-cloud-spirit');
+    assert(liveApp.quizScene.timeLeft > tBefore, 'Tapping Cloud Spirit should grant +3s bonus time');
+    liveApp.quizScene.manaCharge = 3;
+    liveApp.tick(0.016, mockCtx);
+    tapZone(liveApp, 'battle-ultimate');
+    assert(liveApp.quizScene.doubleScoreNext === true, 'Ultimate skill should activate doubleScoreNext');
+
+    // 校验连续重进同一秘境关卡不重样（防重复记忆 + 海量题库）
+    const r1 = liveApp.gameEngine.getQuizRound({ subject: 'english', ageTier: 'junior', count: 5, questionStyle: 'choice' });
+    const r2 = liveApp.gameEngine.getQuizRound({ subject: 'english', ageTier: 'junior', count: 5, questionStyle: 'choice' });
+    const r1Ids = new Set(r1.map((q) => q.id));
+    const overlapChoice = r2.filter((q) => r1Ids.has(q.id));
+    assert(overlapChoice.length === 0, `Expected 0 repeated choice questions between consecutive runs, got ${overlapChoice.length}`);
+
+    const j1 = liveApp.gameEngine.getQuizRound({ subject: 'general', ageTier: 'middle', count: 5, questionStyle: 'judge' });
+    const j2 = liveApp.gameEngine.getQuizRound({ subject: 'general', ageTier: 'middle', count: 5, questionStyle: 'judge' });
+    const j1Ids = new Set(j1.map((q) => q.id));
+    assert(j2.filter((q) => j1Ids.has(q.id)).length === 0, 'Expected 0 repeated judge questions between consecutive runs');
+
+    const m1 = liveApp.gameEngine.getMatchBoard({ subject: 'english', ageTier: 'junior' });
+    const m2 = liveApp.gameEngine.getMatchBoard({ subject: 'english', ageTier: 'junior' });
+    const m1Ids = new Set(m1.pairs.map((p) => p.id));
+    assert(m2.pairs.filter((p) => m1Ids.has(p.id)).length === 0, 'Expected 0 repeated match pairs between consecutive runs');
+
+    // 校验新增两大常识秘境（生活百科镇 life / 星海博物湾 science）独立地图与多元题库
+    const lifeQ = liveApp.gameEngine.getQuizRound({ subject: 'life', ageTier: 'junior', count: 5, questionStyle: 'choice' });
+    const sciQ = liveApp.gameEngine.getQuizRound({ subject: 'science', ageTier: 'middle', count: 5, questionStyle: 'judge' });
+    assert(lifeQ.length === 5 && lifeQ[0].subject === 'life', 'Life Encyclopedia Town quiz generation failed');
+    assert(sciQ.length === 5 && sciQ[0].subject === 'science', 'Starlight Science Bay judge generation failed');
+    liveApp.openRegionMap('life');
+    stepFrames(2);
+    assert(liveApp.regionScene.regionId === 'life' && liveApp.regionScene.campaign.stages.length === 6, 'Life region map failed');
+    liveApp.openRegionMap('science');
+    stepFrames(2);
+    assert(liveApp.regionScene.regionId === 'science' && liveApp.regionScene.campaign.stages.length === 6, 'Science region map failed');
+
+    // 校验通关第 1 关后自动解锁第 2 关
+    const sRes = liveApp.storage.settleGameSession({
+      mode: 'quiz',
+      ageTier: 'junior',
+      score: 180,
+      stars: 3,
+      correctCount: 5,
+      maxCombo: 5,
+      regionId: 'general',
+      stageIndex: 1
+    });
+    assert(sRes.newlyUnlockedStage === 2, 'Clearing Stage 1 should unlock Stage 2');
+    assert(liveApp.storage.getRegionProgressSummary(sRes.profile, 'general').unlockedStage === 2, 'Stage 2 unlock should persist');
+
+    // (d) 校验星盘共鸣阵：配对成功触发闪电光弧
+    liveApp.switchScene('match');
+    liveApp.tick(0.016, mockCtx);
+    const c0 = liveApp.matchScene.cards[0];
+    const partnerIdx = liveApp.matchScene.cards.findIndex((c, i) => i > 0 && c.pairId === c0.pairId);
+    tapZone(liveApp, 'card-0');
+    liveApp.tick(0.016, mockCtx);
+    tapZone(liveApp, `card-${partnerIdx}`);
+    assert(liveApp.matchScene.matchedPairs === 1, 'Astrolabe pair failed to match');
+    assert(liveApp.vfx.arcs.length > 0, 'Expected resonance lightning arc VFX');
+
+    // (e) 校验树屋炼金台：60fps 物理跟手拖拽魔药瓶倾倒入坩埚
+    liveApp.switchScene('spell');
+    liveApp.tick(0.016, mockCtx);
+    const pz = liveApp.spellScene.puzzles[0];
+    for (const wantedChar of pz.tokens) {
+      liveApp.tick(0.016, mockCtx);
+      const bItem = liveApp.spellScene.pool.find((p) => !p.used && p.char === wantedChar);
+      const rect = liveApp.spellScene.bottleRects[bItem.index];
+      const cz = liveApp.spellScene.cauldronZone;
+      touchHandlers.start({ touches: [{ clientX: rect.cx, clientY: rect.cy }] });
+      touchHandlers.move({ touches: [{ clientX: (rect.cx + cz.x) * 0.5, clientY: (rect.cy + cz.y) * 0.5 }] });
+      touchHandlers.end({ changedTouches: [{ clientX: cz.x, clientY: cz.y }] });
+    }
+    assert(liveApp.spellScene.status === 'solved', '60fps drag-and-pour alchemy failed to solve puzzle');
+    assert(liveApp.spellScene.owl.cheerTimer > 0, 'Owl scholar did not cheer upon brewing potion');
+
+    // (f) 校验学徒营地一键切换为图1小男孩骨骼
+    liveApp.switchScene('world');
+    liveApp.openCampModal();
+    liveApp.tick(0.016, mockCtx);
+    tapZone(liveApp, 'camp-switch-gender');
+    liveApp.tick(0.016, mockCtx);
+    assert(liveApp.worldScene.mage.genderId === 'boy', 'Failed to switch skeletal rig to Boy');
+
+    console.log('[OK] WeChat Mini Game 60fps simulation passed (Creator + Pathfinding Walk + Cast Projectile + Match Arc + Drag Alchemy + Boy/Girl Rig Switch)!');
+  } finally {
+    global.wx = savedGlobal.wx;
+    global.GameGlobal = savedGlobal.GameGlobal;
+    global.requestAnimationFrame = savedGlobal.requestAnimationFrame;
+    global.FLA_MODULES = savedGlobal.FLA_MODULES;
+  }
+}
+
+// ============ 4. 浏览器 H5 VM 沙箱启动与渲染校验 ============
+function testH5Html(htmlFile) {
+  const dir = path.dirname(htmlFile);
+  const html = fs.readFileSync(htmlFile, 'utf8');
+  const scripts = [];
+  const re = /<script(?:\s+src="([^"]+)")?>([\s\S]*?)<\/script>/g;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    if (m[1]) {
+      const fp = path.resolve(dir, m[1]);
+      assert(fs.existsSync(fp), `Missing H5 script: ${fp}`);
+      scripts.push({ name: fp, code: fs.readFileSync(fp, 'utf8') });
+    } else if (m[2].trim()) {
+      scripts.push({ name: htmlFile + '#inline', code: m[2] });
+    }
+  }
+
+  const mockCtx = createMockCtx();
+  const canvasEl = {
+    width: 780,
+    height: 1640,
+    style: {},
+    parentElement: { clientWidth: 390, clientHeight: 820 },
+    getContext: () => mockCtx,
+    addEventListener() {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 820 })
+  };
+
+  let rafCb = null;
+  const store = new Map();
+  const sandbox = {
+    console,
+    Math,
+    Date,
+    JSON,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Object,
+    Set,
+    Map,
+    Promise,
+    devicePixelRatio: 2,
+    innerWidth: 390,
+    innerHeight: 820,
+    setTimeout: (fn) => { return 1; },
+    clearTimeout: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {},
+    requestAnimationFrame: (cb) => { rafCb = cb; return 1; },
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v))
+    },
+    Image: function () {
+      const img = { width: 128, height: 128, onload: null };
+      Object.defineProperty(img, 'src', {
+        set(v) {
+          const clean = v.split('?')[0];
+          const fp = path.resolve(dir, clean);
+          assert(fs.existsSync(fp), `H5 tried to load missing texture: ${fp} (from ${htmlFile})`);
+          if (img.onload) img.onload();
+        }
+      });
+      return img;
+    },
+    addEventListener() {},
+    document: {
+      hidden: false,
+      body: { appendChild() {} },
+      addEventListener() {},
+      getElementById: (id) => (id === 'game-canvas' ? canvasEl : null),
+      createElement: () => canvasEl
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+
+  const ctx = vm.createContext(sandbox);
+  for (const s of scripts) {
+    vm.runInContext(s.code, ctx, { filename: s.name });
+  }
+  assert(sandbox.__FLA_APP__, `H5 app failed to mount in ${htmlFile}`);
+  if (rafCb) rafCb();
+  assert(mockCtx.drawCalls > 30, `H5 canvas draw calls too low in ${htmlFile}`);
+}
+
+testWxMiniGameRuntime();
+testH5Html(path.join(ROOT, 'web/index.html'));
+testH5Html(path.join(ROOT, 'dist-h5/index.html'));
+
+// 5. 多分辨率 1:1 零拉伸压缩几何比例断言（涵盖窄长全面屏、短笔记本窗口与平板）
+(function testZeroAspectDistortion() {
+  const bridge = require(path.join(wxDir, 'src/platform/bridge.js'));
+  const { WorldMapScene } = require(path.join(wxDir, 'src/scenes/worldMapScene.js'));
+  const testViewports = [
+    [375, 667],
+    [390, 844],
+    [440, 610], // 曾导致纵向压扁 20% 的短高笔记本窗口
+    [768, 1024], // 4:3 平板
+    [412, 915]
+  ];
+  for (const [vw, vh] of testViewports) {
+    const fakeCanvas = {
+      width: 0,
+      height: 0,
+      style: {},
+      parentElement: { clientWidth: vw, clientHeight: vh },
+      getContext: () => createMockCtx()
+    };
+    const rt = bridge.createStageRuntime({ canvas: fakeCanvas });
+    const sx = fakeCanvas.width / rt.width;
+    const sy = fakeCanvas.height / rt.height;
+    assert(
+      Math.abs(sx - sy) < 1e-4,
+      `Aspect distortion detected on ${vw}x${vh}: scaleX=${sx}, scaleY=${sy}`
+    );
+    const dummyScene = new WorldMapScene({ runtime: rt });
+    const mr = dummyScene._getMapRect();
+    const wf = dummyScene._getWorldFrame(mr);
+    assert(
+      Math.abs(wf.w / wf.h - 768 / 1376) < 1e-4,
+      `Map world frame aspect mismatch on ${vw}x${vh}`
+    );
+  }
+  console.log('[OK] Zero aspect-ratio compression verified across all 5 phone/laptop/tablet viewports (1.0000:1.0000)!');
+})();
+
+console.log('[OK] Both web/index.html and dist-h5/index.html passed H5 Canvas 2D boot & asset verification!');

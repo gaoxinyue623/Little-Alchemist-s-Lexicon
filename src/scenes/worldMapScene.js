@@ -1,0 +1,1033 @@
+/**
+ * 全景 60fps 2.5D 立体吉卜力山水大世界探索场景 (WorldMapScene)
+ * - 1:1 原画等比世界坐标系 (_getWorldFrame)：严格锁定 768:1376 原画纵横比，任何屏幕尺寸下 0 拉伸、0 压扁
+ * - 多层立体微缩沙盘景深 (2.5D Diorama Depth)：
+ *   1. 远景与地形层：精修高反差立体光影山水原画
+ *   2. 地表立体细节层：透视缩扁石板踏步阶梯、中心自转鎏金星盘日晷、溪谷闪烁水波、竹林飘叶萤火、木屋袅袅炊烟与暖灯呼吸光晕、浮空岛飞瀑光尘
+ *   3. Y 轴深度遮挡排序层 (Y-Sorted Entities)：带地面投影悬浮高度感的 3D 秘境图腾柱 + 9 部件骨骼小法师沿山径真实跑动
+ *   4. 前景空气透视层：左上丁达尔暖阳斜射光束 + 1.26x 视差速率边缘云朵（拖动地图即呈现真实三维视差！）
+ */
+(function () {
+  const mods = (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES) || {};
+  const bridge = mods.bridge || require('../platform/bridge');
+  const ui = mods.storybookUi || require('../ui/storybookUi');
+  const { MagePuppetRig } = mods.actors || require('../actors/magePuppet');
+
+  const MAP_NATIVE_ASPECT = 768 / 1376;
+
+  // 六大秘境路标（锁定在 768:1376 原画归一化坐标，均匀分布全岛，涵盖语数外、诗词、生活常识与星海博物）
+  const BIOME_NODES = [
+    { id: 'math', rx: 0.48, ry: 0.19, standNode: 'n_math', label: '数理浮岛', icon: 'assets/ui/biome-math.png' },
+    { id: 'science', rx: 0.78, ry: 0.31, standNode: 'n_science', label: '星海博物湾', icon: 'assets/ui/star-gem.png' },
+    { id: 'general', rx: 0.22, ry: 0.43, standNode: 'n_general', label: '云梦竹林', icon: 'assets/ui/biome-general.png' },
+    { id: 'all', rx: 0.53, ry: 0.49, standNode: 'n_center', label: '万象星坛', icon: 'assets/ui/biome-all.png' },
+    { id: 'life', rx: 0.24, ry: 0.71, standNode: 'n_life', label: '生活百科镇', icon: 'assets/ui/mode-cauldron.png' },
+    { id: 'english', rx: 0.74, ry: 0.73, standNode: 'n_english', label: '语灵溪谷', icon: 'assets/ui/biome-english.png' }
+  ];
+
+  // 石板山径与木桥折线寻路拓扑图
+  const WAYPOINTS = {
+    n_math: { rx: 0.45, ry: 0.23, edges: ['n_upper_stair', 'n_science'] },
+    n_science: { rx: 0.70, ry: 0.35, edges: ['n_math', 'n_center'] },
+    n_upper_stair: { rx: 0.48, ry: 0.36, edges: ['n_math', 'n_center'] },
+    n_general: { rx: 0.30, ry: 0.47, edges: ['n_bamboo_bridge', 'n_life_bridge'] },
+    n_bamboo_bridge: { rx: 0.39, ry: 0.49, edges: ['n_general', 'n_center'] },
+    n_center: { rx: 0.46, ry: 0.52, edges: ['n_upper_stair', 'n_bamboo_bridge', 'n_river_bend', 'n_science'] },
+    n_life_bridge: { rx: 0.34, ry: 0.62, edges: ['n_general', 'n_life', 'n_center'] },
+    n_life: { rx: 0.30, ry: 0.73, edges: ['n_life_bridge', 'n_river_bend'] },
+    n_river_bend: { rx: 0.55, ry: 0.64, edges: ['n_center', 'n_english', 'n_life'] },
+    n_english: { rx: 0.65, ry: 0.75, edges: ['n_river_bend'] }
+  };
+
+  // 用于在地面绘制 2.5D 立体砂岩踏步石的边列表
+  const PATH_SEGMENTS = [
+    ['n_math', 'n_upper_stair', 5],
+    ['n_upper_stair', 'n_center', 5],
+    ['n_math', 'n_science', 5],
+    ['n_science', 'n_center', 5],
+    ['n_general', 'n_bamboo_bridge', 4],
+    ['n_bamboo_bridge', 'n_center', 3],
+    ['n_general', 'n_life_bridge', 4],
+    ['n_life_bridge', 'n_life', 4],
+    ['n_life', 'n_river_bend', 5],
+    ['n_center', 'n_river_bend', 5],
+    ['n_river_bend', 'n_english', 5]
+  ];
+
+  function findWaypointPath(startId, goalId) {
+    if (startId === goalId) return [WAYPOINTS[goalId]];
+    const queue = [[startId]];
+    const visited = new Set([startId]);
+    while (queue.length > 0) {
+      const path = queue.shift();
+      const last = path[path.length - 1];
+      const node = WAYPOINTS[last];
+      if (!node) continue;
+      for (const next of node.edges) {
+        if (visited.has(next)) continue;
+        const nextPath = path.concat(next);
+        if (next === goalId) {
+          return nextPath.slice(1).map((id) => ({ id, ...WAYPOINTS[id] }));
+        }
+        visited.add(next);
+        queue.push(nextPath);
+      }
+    }
+    return [{ id: goalId, ...WAYPOINTS[goalId] }];
+  }
+
+  class WorldMapScene {
+    constructor(app) {
+      this.app = app;
+      this.mage = new MagePuppetRig('girl');
+      this.mage.scale = 0.38;
+      this.currentWaypointId = 'n_center';
+      this.pathQueue = [];
+
+      // 仅分布在天际与远山边缘的前景视差云朵（绝不糊在画面中央遮挡地图层次）
+      this.clouds = [
+        { rx: 0.16, ry: 0.08, w: 155, h: 52, spd: 8.5, alpha: 0.42 },
+        { rx: 0.84, ry: 0.13, w: 165, h: 54, spd: -7.0, alpha: 0.38 },
+        { rx: 0.10, ry: 0.89, w: 148, h: 48, spd: 6.2, alpha: 0.28 }
+      ];
+
+      // 动态环境微粒子：竹叶、溪谷萤火、木屋炊烟、浮岛飞瀑水珠
+      this.leaves = Array.from({ length: 9 }, (_, i) => ({
+        phase: i * 1.3,
+        rx: 0.12 + (i % 5) * 0.05,
+        ry: 0.34 + (i % 4) * 0.05,
+        spdY: 0.018 + (i % 3) * 0.006
+      }));
+      this.smokePuffs = Array.from({ length: 5 }, (_, i) => ({
+        t: i / 5
+      }));
+
+      this.time = 0;
+      this.dragging = false;
+      this.dragMoved = false;
+      this.dragStartX = 0;
+      this.dragStartY = 0;
+      this.camStartX = 0;
+      this.camStartY = 0;
+      this.zoomedIn = false;
+    }
+
+    _getDockHeight() {
+      return 78 + this.app.runtime.safeBottom * 0.45;
+    }
+
+    _getMapRect() {
+      const W = this.app.runtime.width;
+      const H = this.app.runtime.height;
+      const dockH = this._getDockHeight();
+      return { x: 0, y: 0, w: W, h: Math.max(420, H - dockH) };
+    }
+
+    /**
+     * 计算严格保持 768:1376 原画等比的世界平面矩形（默认留出 8% 四周探索余量供手指平移俯瞰，绝不拉伸变形）
+     */
+    _getWorldFrame(mapRect) {
+      const boxAspect = mapRect.w / Math.max(1, mapRect.h);
+      let baseW = mapRect.w;
+      let baseH = mapRect.h;
+      if (MAP_NATIVE_ASPECT > boxAspect) {
+        baseH = mapRect.h;
+        baseW = baseH * MAP_NATIVE_ASPECT;
+      } else {
+        baseW = mapRect.w;
+        baseH = baseW / MAP_NATIVE_ASPECT;
+      }
+      const bleed = 1.06;
+      const w = baseW * bleed;
+      const h = baseH * bleed;
+      return {
+        ox: mapRect.x + (mapRect.w - w) * 0.5,
+        oy: mapRect.y + (mapRect.h - h) * 0.5,
+        w,
+        h
+      };
+    }
+
+    _normToWorld(rx, ry, wf) {
+      return {
+        x: wf.ox + rx * wf.w,
+        y: wf.oy + ry * wf.h
+      };
+    }
+
+    enter() {
+      const { storage, audio, camera } = this.app;
+      const profile = storage.touchDailyStreak();
+      this.mage.setGender(profile.gender);
+      camera.reset();
+      camera.targetZoom = 1.0;
+      camera.zoom = 1.0;
+      this.zoomedIn = false;
+
+      const biome = BIOME_NODES.find((b) => b.id === profile.selectedSubject) || BIOME_NODES[2];
+      this.currentWaypointId = biome.standNode;
+      this.pathQueue.length = 0;
+      const wp = WAYPOINTS[this.currentWaypointId];
+      const mapRect = this._getMapRect();
+      const wf = this._getWorldFrame(mapRect);
+      const pos = this._normToWorld(wp.rx, wp.ry, wf);
+      this.mage.x = pos.x;
+      this.mage.y = pos.y;
+      this.mage.setWalking(false);
+
+      // 初始将摄像机柔和对齐到当前所在秘境附近
+      this._focusCameraOnWorldPoint(pos.x, pos.y, mapRect, wf, 1.0);
+
+      if (audio) audio.playBgm('world');
+
+      if (!profile.characterCreated) {
+        this.app.openCreatorModal();
+      }
+    }
+
+    _focusCameraOnWorldPoint(wx, wy, mapRect, wf, zoom) {
+      const { camera } = this.app;
+      camera.targetZoom = zoom;
+      const cx = mapRect.w * 0.5;
+      const cy = mapRect.h * 0.5;
+      camera.targetX = (cx - wx) * 0.45;
+      camera.targetY = (cy - wy) * 0.45;
+      camera.clampToBounds(mapRect.w, mapRect.h, wf.w, wf.h);
+    }
+
+    walkToSubject(subjectId) {
+      const { storage, audio } = this.app;
+      const prevSubj = storage.loadProfile().selectedSubject;
+      storage.setSelectedSubject(subjectId);
+      if (audio) audio.playTap();
+      bridge.vibrate(true);
+
+      const targetBiome = BIOME_NODES.find((b) => b.id === subjectId) || BIOME_NODES[2];
+      if (prevSubj === subjectId && this.pathQueue.length === 0) {
+        this.mage.playCast();
+        this.app.openRegionMap(subjectId);
+        return;
+      }
+
+      const steps = findWaypointPath(this.currentWaypointId, targetBiome.standNode);
+      const mapRect = this._getMapRect();
+      const wf = this._getWorldFrame(mapRect);
+      this.pathQueue = steps.map((s) => ({
+        id: s.id,
+        rx: s.rx,
+        ry: s.ry,
+        ...this._normToWorld(s.rx, s.ry, wf)
+      }));
+
+      const targetPt = this._normToWorld(targetBiome.rx, targetBiome.ry, wf);
+      this._focusCameraOnWorldPoint(
+        targetPt.x,
+        targetPt.y,
+        mapRect,
+        wf,
+        this.zoomedIn ? 1.26 : 1.06
+      );
+    }
+
+    onPointerDown(x, y) {
+      const mapRect = this._getMapRect();
+      if (y < mapRect.h) {
+        this.dragging = true;
+        this.dragMoved = false;
+        this.dragStartX = x;
+        this.dragStartY = y;
+        this.camStartX = this.app.camera.targetX;
+        this.camStartY = this.app.camera.targetY;
+      }
+    }
+
+    onPointerMove(x, y) {
+      if (!this.dragging) return;
+      const dx = x - this.dragStartX;
+      const dy = y - this.dragStartY;
+      if (Math.hypot(dx, dy) > 6) {
+        this.dragMoved = true;
+      }
+      if (this.dragMoved) {
+        const mapRect = this._getMapRect();
+        const wf = this._getWorldFrame(mapRect);
+        this.app.camera.targetX = this.camStartX + dx;
+        this.app.camera.targetY = this.camStartY + dy;
+        this.app.camera.clampToBounds(mapRect.w, mapRect.h, wf.w, wf.h);
+      }
+    }
+
+    onPointerUp(x, y) {
+      const wasDrag = this.dragMoved;
+      this.dragging = false;
+      this.dragMoved = false;
+      if (wasDrag) return false;
+
+      const mapRect = this._getMapRect();
+      const wf = this._getWorldFrame(mapRect);
+      if (y <= mapRect.h) {
+        const worldPt = this.app.camera.screenToWorld(x, y, mapRect.w * 0.5, mapRect.h * 0.5);
+        for (const b of BIOME_NODES) {
+          const bp = this._normToWorld(b.rx, b.ry, wf);
+          // 同时覆盖悬浮图腾与地面底座点击区
+          if (Math.hypot(worldPt.x - bp.x, worldPt.y - (bp.y - 10)) <= 42) {
+            this.walkToSubject(b.id);
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    onWheel(deltaY) {
+      const mapRect = this._getMapRect();
+      const wf = this._getWorldFrame(mapRect);
+      const nextZ = this.app.camera.targetZoom - deltaY * 0.0012;
+      this.app.camera.targetZoom = Math.max(1.0, Math.min(1.4, nextZ));
+      this.app.camera.clampToBounds(mapRect.w, mapRect.h, wf.w, wf.h);
+    }
+
+    update(dt) {
+      this.time += dt;
+      const mapRect = this._getMapRect();
+      const wf = this._getWorldFrame(mapRect);
+
+      for (const c of this.clouds) {
+        c.rx += (c.spd * dt) / Math.max(320, wf.w);
+        if (c.rx > 1.2) c.rx = -0.2;
+        if (c.rx < -0.2) c.rx = 1.2;
+      }
+
+      for (const lf of this.leaves) {
+        lf.ry += lf.spdY * dt;
+        if (lf.ry > 0.56) {
+          lf.ry = 0.32;
+        }
+      }
+
+      for (const sp of this.smokePuffs) {
+        sp.t += dt * 0.26;
+        if (sp.t >= 1) sp.t -= 1;
+      }
+
+      // 沿山径折线移动小法师（实时根据当前 wf 重算目标点，兼容窗口动态缩放）
+      if (this.pathQueue.length > 0) {
+        const step = this.pathQueue[0];
+        const nextPt = this._normToWorld(step.rx, step.ry, wf);
+        const dx = nextPt.x - this.mage.x;
+        const dy = nextPt.y - this.mage.y;
+        const dist = Math.hypot(dx, dy);
+        const speed = 166;
+
+        if (Math.abs(dx) > 1.5) {
+          this.mage.setFacing(dx < 0 ? -1 : 1);
+        }
+        this.mage.setWalking(true);
+
+        if (dist <= speed * dt) {
+          this.mage.x = nextPt.x;
+          this.mage.y = nextPt.y;
+          this.currentWaypointId = step.id;
+          this.pathQueue.shift();
+          if (this.pathQueue.length === 0) {
+            this.mage.setWalking(false);
+            this.app.vfx.spawnBurst(this.mage.x, this.mage.y - 24, 'gold', 12);
+          }
+        } else {
+          this.mage.x += (dx / dist) * speed * dt;
+          this.mage.y += (dy / dist) * speed * dt;
+        }
+      } else {
+        // 静止时严格锚定在当前路径节点上，防止屏幕尺寸变化偏移
+        const wp = WAYPOINTS[this.currentWaypointId];
+        if (wp) {
+          const anchor = this._normToWorld(wp.rx, wp.ry, wf);
+          this.mage.x = anchor.x;
+          this.mage.y = anchor.y;
+        }
+        this.mage.setWalking(false);
+      }
+
+      this.mage.update(dt, this.app.vfx);
+    }
+
+    /**
+     * 绘制地表 2.5D 立体动态环境细节（赋予原画鲜活微缩沙盘立体感）
+     */
+    _renderLivingDioramaDetails(ctx, wf, activeSubject) {
+      const t = this.time;
+
+      // 1. 山径 2.5D 透视砂岩踏步石（带暗褐立体厚度底边）
+      for (const [idA, idB, count] of PATH_SEGMENTS) {
+        const a = this._normToWorld(WAYPOINTS[idA].rx, WAYPOINTS[idA].ry, wf);
+        const b = this._normToWorld(WAYPOINTS[idB].rx, WAYPOINTS[idB].ry, wf);
+        for (let i = 1; i < count; i++) {
+          const k = i / count;
+          const sx = a.x + (b.x - a.x) * k;
+          const sy = a.y + (b.y - a.y) * k;
+          ctx.save();
+          ctx.translate(sx, sy);
+          // 石块立体阴影底沿
+          ctx.fillStyle = 'rgba(58, 36, 18, 0.45)';
+          ctx.beginPath();
+          ctx.ellipse(0, 1.8, 4.8, 2.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // 受光暖砂岩石面
+          ctx.fillStyle = 'rgba(246, 224, 178, 0.72)';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 4.5, 2.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // 2. 中心万象星坛：镶嵌在地面的 2.5D 透视自转鎏金星盘环
+      const altar = this._normToWorld(0.51, 0.505, wf);
+      ctx.save();
+      ctx.translate(altar.x, altar.y);
+      ctx.scale(1, 0.52);
+      ctx.rotate(t * 0.45);
+      ctx.strokeStyle = 'rgba(255, 220, 112, 0.62)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 24, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // 3. 顶部数理浮岛：动态倾泻飞瀑水流 + 底部水雾 + 上升金色符文微尘
+      const skyPos = this._normToWorld(0.54, 0.21, wf);
+      for (let s = 0; s < 3; s++) {
+        const wx = skyPos.x - 10 + s * 9;
+        ctx.save();
+        ctx.strokeStyle = s === 1 ? 'rgba(235, 252, 255, 0.78)' : 'rgba(165, 234, 248, 0.56)';
+        ctx.lineWidth = s === 1 ? 2.8 : 1.9;
+        ctx.lineCap = 'round';
+        ctx.setLineDash([7, 7]);
+        ctx.lineDashOffset = -t * (38 + s * 8);
+        ctx.beginPath();
+        ctx.moveTo(wx, skyPos.y + 6);
+        ctx.quadraticCurveTo(wx + Math.sin(t * 2 + s) * 2, skyPos.y + 30, wx - 2, skyPos.y + 54);
+        ctx.stroke();
+        ctx.restore();
+      }
+      // 瀑布落水雾气呼吸扩散
+      for (let m = 0; m < 3; m++) {
+        const mt = (t * 0.55 + m * 0.33) % 1;
+        ctx.save();
+        ctx.globalAlpha = Math.sin(mt * Math.PI) * 0.38;
+        ctx.fillStyle = '#F0FCFF';
+        ctx.beginPath();
+        ctx.arc(skyPos.x - 2 + (m - 1) * 8, skyPos.y + 54 - mt * 6, 4 + mt * 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 3.5 天际翱翔的远景飞鸟（吉卜力清新自然动感）
+      for (let b = 0; b < 3; b++) {
+        const bt = (t * 0.045 + b * 0.31) % 1;
+        const bx = wf.ox + (0.08 + bt * 0.84) * wf.w;
+        const by = wf.oy + (0.09 + b * 0.032 + Math.sin(t * 2.2 + b * 2) * 0.008) * wf.h;
+        const wing = Math.sin(t * 9.5 + b * 1.9) * 3.2;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(62, 52, 42, 0.62)';
+        ctx.lineWidth = 1.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(bx - 5.5, by + wing);
+        ctx.quadraticCurveTo(bx - 2.5, by - 2.5, bx, by);
+        ctx.quadraticCurveTo(bx + 2.5, by - 2.5, bx + 5.5, by + wing);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4. 中左云梦竹林与山谷：微风风丝 + 随风翻滚飘落的翠竹细叶
+      const windGust = Math.sin(t * 0.9) * 0.65 + Math.sin(t * 2.1) * 0.35;
+      for (let wIdx = 0; wIdx < 2; wIdx++) {
+        const wt = (t * 0.24 + wIdx * 0.5) % 1;
+        const wx0 = wf.ox + (0.08 + wt * 0.52) * wf.w;
+        const wy0 = wf.oy + (0.36 + wIdx * 0.26) * wf.h;
+        ctx.save();
+        ctx.globalAlpha = Math.sin(wt * Math.PI) * 0.34;
+        ctx.strokeStyle = '#FFFDF2';
+        ctx.lineWidth = 1.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(wx0, wy0);
+        ctx.bezierCurveTo(wx0 + 26, wy0 - 10, wx0 + 52, wy0 + 10, wx0 + 78, wy0 - 4);
+        ctx.stroke();
+        ctx.restore();
+      }
+      for (const lf of this.leaves) {
+        const lx = wf.ox + (lf.rx + Math.sin(t * 1.8 + lf.phase) * 0.028 + windGust * 0.022) * wf.w;
+        const ly = wf.oy + lf.ry * wf.h;
+        const flutter = Math.sin(t * 3.4 + lf.phase);
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(flutter * 0.85 + 0.55);
+        ctx.scale(1, 0.55 + Math.abs(flutter) * 0.45);
+        ctx.fillStyle = lf.phase % 2 > 1 ? 'rgba(92, 174, 104, 0.84)' : 'rgba(134, 198, 118, 0.78)';
+        ctx.beginPath();
+        ctx.moveTo(-5.5, 0);
+        ctx.quadraticCurveTo(0, -2.6, 5.5, 0);
+        ctx.quadraticCurveTo(0, 2.6, -5.5, 0);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 5. 右下语灵溪谷：灯笼木屋暖橙呼吸灯晕 + 袅袅炊烟 + 溪流波光
+      const cottage = this._normToWorld(0.74, 0.71, wf);
+      const lanternPulse = 0.34 + Math.sin(t * 3.4) * 0.1;
+      const lg = ctx.createRadialGradient(cottage.x, cottage.y, 3, cottage.x, cottage.y, 46);
+      lg.addColorStop(0, `rgba(255, 214, 110, ${lanternPulse})`);
+      lg.addColorStop(1, 'rgba(255, 185, 70, 0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(cottage.x, cottage.y, 46, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 屋顶袅袅白烟
+      for (const sp of this.smokePuffs) {
+        const sx = cottage.x + 8 + Math.sin(sp.t * 5 + t) * 5;
+        const sy = cottage.y - 34 - sp.t * 36;
+        const sr = 4 + sp.t * 9;
+        ctx.save();
+        ctx.globalAlpha = Math.sin(sp.t * Math.PI) * 0.36;
+        ctx.fillStyle = '#FFFDF7';
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 溪水流动波带与涟漪波光
+      const streamStart = this._normToWorld(0.32, 0.72, wf);
+      const streamMid = this._normToWorld(0.52, 0.81, wf);
+      const streamEnd = this._normToWorld(0.76, 0.86, wf);
+      for (let f = 0; f < 2; f++) {
+        ctx.save();
+        ctx.strokeStyle = f === 0 ? 'rgba(225, 252, 255, 0.62)' : 'rgba(148, 224, 238, 0.45)';
+        ctx.lineWidth = f === 0 ? 2.2 : 1.5;
+        ctx.lineCap = 'round';
+        ctx.setLineDash([12, 14]);
+        ctx.lineDashOffset = -t * (22 + f * 7);
+        ctx.beginPath();
+        ctx.moveTo(streamStart.x, streamStart.y + f * 5);
+        ctx.quadraticCurveTo(streamMid.x, streamMid.y + f * 5, streamEnd.x, streamEnd.y + f * 4);
+        ctx.stroke();
+        ctx.restore();
+      }
+      for (let r = 0; r < 3; r++) {
+        const rt = (t * 0.45 + r * 0.33) % 1;
+        const rx = streamStart.x + (streamEnd.x - streamStart.x) * (0.25 + r * 0.25);
+        const ry = streamStart.y + (streamEnd.y - streamStart.y) * (0.25 + r * 0.25);
+        ctx.save();
+        ctx.globalAlpha = (1 - rt) * 0.48;
+        ctx.strokeStyle = '#F2FDFF';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(rx, ry, 4 + rt * 12, 2 + rt * 5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 6. 正在寻路时的发光魔法足迹线
+      if (this.pathQueue.length > 0) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 234, 138, 0.88)';
+        ctx.shadowColor = 'rgba(255, 196, 64, 0.8)';
+        ctx.shadowBlur = 8;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.moveTo(this.mage.x, this.mage.y - 3);
+        for (const step of this.pathQueue) {
+          const p = this._normToWorld(step.rx, step.ry, wf);
+          ctx.lineTo(p.x, p.y - 3);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 7. 当前选中秘境地面的 2.5D 透视旋转法阵底座
+      const activeNode = BIOME_NODES.find((b) => b.id === activeSubject);
+      if (activeNode) {
+        const gp = this._normToWorld(activeNode.rx, activeNode.ry, wf);
+        ctx.save();
+        ctx.translate(gp.x, gp.y + 18);
+        ctx.scale(1, 0.45);
+        ctx.rotate(-t * 1.5);
+        ctx.strokeStyle = 'rgba(255, 224, 102, 0.85)';
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([8, 5]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 28, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    /**
+     * 绘制带真实地面落影与立体木石厚度的 2.5D 悬浮秘境图腾
+     */
+    _renderBiomeTotem(ctx, b, wf, active) {
+      const groundPt = this._normToWorld(b.rx, b.ry, wf);
+      const bob = Math.sin(this.time * 2.7 + b.rx * 9) * 4.2;
+      const hoverHeight = 18 - bob; // 离地面高度
+
+      // 1. 地面真实接触椭圆投影（悬浮越高投影越柔和，立刻呈现三维离地高度感！）
+      const shadowScale = 1 - (hoverHeight - 14) * 0.025;
+      ctx.save();
+      ctx.translate(groundPt.x, groundPt.y + 18);
+      ctx.scale(shadowScale, shadowScale * 0.42);
+      const sg = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
+      sg.addColorStop(0, 'rgba(38, 22, 10, 0.46)');
+      sg.addColorStop(1, 'rgba(38, 22, 10, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(0, 0, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 2. 悬浮立体徽章主体
+      ctx.save();
+      ctx.translate(groundPt.x, groundPt.y - 8 + bob);
+      if (active) {
+        ctx.scale(1.1, 1.1);
+      }
+
+      // 徽章立体暗金底座厚度环
+      ctx.fillStyle = active ? '#9E6818' : '#4E331D';
+      ctx.beginPath();
+      ctx.arc(0, 3, 20, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (active) {
+        ctx.shadowColor = 'rgba(255, 214, 88, 0.96)';
+        ctx.shadowBlur = 15;
+      }
+      const medGrad = ctx.createLinearGradient(0, -20, 0, 20);
+      if (active) {
+        medGrad.addColorStop(0, '#FFFDF0');
+        medGrad.addColorStop(1, '#F8D878');
+      } else {
+        medGrad.addColorStop(0, '#FFFDF7');
+        medGrad.addColorStop(1, '#EAD7B3');
+      }
+      ctx.fillStyle = medGrad;
+      ctx.strokeStyle = '#3B2516';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 19.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      ui.drawIcon(ctx, b.icon, -13, -13, 26, 26);
+
+      // 3D 斜面木刻路牌（带底部厚度立体棱边）
+      ui.roundRectPath(ctx, -33, 17.5, 66, 18, 6);
+      ctx.fillStyle = '#2B1A0E';
+      ctx.fill();
+
+      ui.roundRectPath(ctx, -33, 15, 66, 18, 6);
+      const signGrad = ctx.createLinearGradient(0, 15, 0, 33);
+      if (active) {
+        signGrad.addColorStop(0, '#FFE38E');
+        signGrad.addColorStop(1, '#DDA032');
+      } else {
+        signGrad.addColorStop(0, '#8A5C36');
+        signGrad.addColorStop(1, '#633F22');
+      }
+      ctx.fillStyle = signGrad;
+      ctx.fill();
+      ctx.lineWidth = 1.9;
+      ctx.strokeStyle = '#382314';
+      ctx.stroke();
+
+      ctx.font = '900 10.5px "Songti SC", "PingFang SC", serif';
+      ctx.fillStyle = active ? '#321D0D' : '#FFF7E5';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(b.label, 0, 24.5);
+
+      // 秘境独立地图星级进度徽章
+      const profile = this.app.storage.loadProfile();
+      const summary = this.app.storage.getRegionProgressSummary(profile, b.id);
+      const progW = 54;
+      ui.roundRectPath(ctx, -progW * 0.5, 35.5, progW, 13.5, 6.5);
+      ctx.fillStyle = active ? 'rgba(58, 36, 18, 0.92)' : 'rgba(42, 28, 16, 0.78)';
+      ctx.fill();
+      ctx.font = '800 9px "PingFang SC", sans-serif';
+      ctx.fillStyle = '#FFE484';
+      ctx.fillText(`${summary.clearedCount}/${summary.totalStages}关`, 0, 42.5);
+      ctx.restore();
+    }
+
+    render(ctx, hitZones) {
+      const { storage, camera, vfx, runtime } = this.app;
+      const profile = storage.loadProfile();
+      const gMeta = storage.getGenderMeta(profile.gender);
+      const rank = storage.getRankInfo(profile.xp);
+      const tierMeta = storage.getAgeTierMeta(profile.ageTier);
+      const subjMeta = storage.SUBJECT_META[profile.selectedSubject] || storage.SUBJECT_META.all;
+      const dailyPct = Math.min(1, profile.todayCorrect / (profile.dailyGoalCorrect || 12));
+
+      const W = runtime.width;
+      const H = runtime.height;
+      const mapRect = this._getMapRect();
+      const wf = this._getWorldFrame(mapRect);
+
+      // ====== 1. 世界地图 2.5D 摄像机视口 ======
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(mapRect.x, mapRect.y, mapRect.w, mapRect.h);
+      ctx.clip();
+
+      camera.applyTransform(ctx, mapRect.w * 0.5, mapRect.h * 0.5);
+
+      // (a) 1:1 零畸变高清精修山水原画底图
+      const bgTex = bridge.getTexture('assets/art/world-map.jpg');
+      if (bgTex && bgTex.loaded) {
+        ctx.drawImage(bgTex.img, wf.ox, wf.oy, wf.w, wf.h);
+      } else {
+        ctx.fillStyle = '#CFE2CA';
+        ctx.fillRect(wf.ox, wf.oy, wf.w, wf.h);
+      }
+
+      // (b) 地表 2.5D 动态环境细节（踏步石、自转星盘、飞瀑、飘叶、暖灯炊烟、波光）
+      this._renderLivingDioramaDetails(ctx, wf, profile.selectedSubject);
+
+      // (c) Y 轴深度遮挡排序层：秘境立体图腾与行走小法师按脚底 Y 坐标前后遮挡绘制
+      const renderables = BIOME_NODES.map((b) => {
+        const gp = this._normToWorld(b.rx, b.ry, wf);
+        return {
+          y: gp.y + 18,
+          draw: () => this._renderBiomeTotem(ctx, b, wf, profile.selectedSubject === b.id)
+        };
+      });
+      renderables.push({
+        y: this.mage.y,
+        draw: () => this.mage.render(ctx)
+      });
+      renderables.sort((a, b) => a.y - b.y);
+      for (const item of renderables) {
+        item.draw();
+      }
+
+      // 世界空间粒子
+      vfx.render(ctx);
+      ctx.restore();
+
+      // ====== 1.5 前景空气透视层（丁达尔暖阳斜射光束 + 1.26x 高视差边缘云朵） ======
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(mapRect.x, mapRect.y, mapRect.w, mapRect.h);
+      ctx.clip();
+
+      // 左上角柔和丁达尔金色阳光斜射（增强画面空气纵深感）
+      const sunGrad = ctx.createLinearGradient(0, 0, W * 0.72, mapRect.h * 0.55);
+      sunGrad.addColorStop(0, 'rgba(255, 244, 196, 0.22)');
+      sunGrad.addColorStop(0.5, 'rgba(255, 238, 178, 0.07)');
+      sunGrad.addColorStop(1, 'rgba(255, 238, 178, 0)');
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(W * 0.65, 0);
+      ctx.lineTo(W * 0.95, mapRect.h * 0.62);
+      ctx.lineTo(0, mapRect.h * 0.36);
+      ctx.closePath();
+      ctx.fill();
+
+      // 1.26x 前景视差云朵（仅在顶部天际与最下沿轻盈掠过）
+      for (const c of this.clouds) {
+        const cx = c.rx * W + camera.x * 1.26;
+        const cy = c.ry * mapRect.h + camera.y * 1.26;
+        const cg = ctx.createRadialGradient(cx, cy, 6, cx, cy, c.w * 0.5);
+        cg.addColorStop(0, `rgba(255, 253, 246, ${c.alpha})`);
+        cg.addColorStop(1, 'rgba(255, 253, 246, 0)');
+        ctx.fillStyle = cg;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(1, c.h / c.w);
+        ctx.beginPath();
+        ctx.arc(0, 0, c.w * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // ====== 2. 左上角悬浮原木头像框 + 双槽木牌 + 迷你分龄条 ======
+      const topY = runtime.safeTop;
+      ui.drawWoodPlaque(ctx, 52, topY + 5, 138, 42, 11, { dark: true });
+
+      ctx.font = '900 10.5px "Songti SC", "PingFang SC", serif';
+      ctx.fillStyle = '#FFF6E2';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      const titleStr = `${profile.nickname} · ${rank.title}`;
+      ctx.fillText(titleStr.slice(0, 11), 65, topY + 9);
+
+      const drawBar = (by, ratio, c0, c1) => {
+        ui.roundRectPath(ctx, 65, by, 115, 7.5, 4);
+        ctx.fillStyle = '#432A18';
+        ctx.fill();
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = '#29180C';
+        ctx.stroke();
+        if (ratio > 0.02) {
+          const bw = Math.max(6, 113 * Math.min(1, ratio));
+          ui.roundRectPath(ctx, 66, by + 1, bw, 5.5, 3);
+          const bg = ctx.createLinearGradient(66, by, 66 + bw, by);
+          bg.addColorStop(0, c0);
+          bg.addColorStop(1, c1);
+          ctx.fillStyle = bg;
+          ctx.fill();
+        }
+      };
+      drawBar(topY + 24, dailyPct, '#DC5B43', '#F49264');
+      drawBar(topY + 34.5, (rank.progressPercent || 0) / 100, '#41AAC1', '#7EE3EC');
+
+      ui.drawWoodPlaque(ctx, 10, topY + 1, 50, 50, 12);
+      ui.drawIcon(ctx, `assets/sprites/${gMeta.portraitFile}`, 13.5, topY + 4.5, 43, 43, 9);
+
+      ctx.save();
+      ctx.fillStyle = '#57B8AE';
+      ctx.strokeStyle = '#382314';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(14, topY + 47, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 10px "Songti SC", "PingFang SC", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(rank.level), 14, topY + 47.5);
+      ctx.restore();
+
+      hitZones.add('open-creator', 10, topY, 180, 52, () => {
+        if (this.app.audio) this.app.audio.playTap();
+        this.app.openCreatorModal();
+      });
+
+      const stripY = topY + 57;
+      ui.roundRectPath(ctx, 10, stripY, 156, 24, 12);
+      ctx.fillStyle = 'rgba(110, 74, 43, 0.9)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#3B2516';
+      ctx.stroke();
+
+      storage.AGE_TIERS.forEach((tier, idx) => {
+        const px = 12 + idx * 51;
+        const active = profile.ageTier === tier.id;
+        if (active) {
+          ui.roundRectPath(ctx, px, stripY + 2, 50, 20, 10);
+          ctx.fillStyle = '#FAEAC9';
+          ctx.fill();
+        }
+        ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
+        ctx.fillStyle = active ? '#382314' : '#F3E0BE';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tier.label, px + 25, stripY + 12.5);
+
+        hitZones.add(`age-${tier.id}`, px, stripY, 50, 24, () => {
+          storage.setAgeTier(tier.id);
+          if (this.app.audio) this.app.audio.playTap();
+          bridge.vibrate(true);
+        });
+      });
+
+      // ====== 3. 右上角悬浮资源木签 + 圆形木纹音效按钮 + 侧边挂牌 ======
+      const resW = 104;
+      const resX = W - 10 - 38 - 6 - resW;
+      ui.roundRectPath(ctx, resX, topY + 6, resW, 30, 15);
+      ctx.fillStyle = 'rgba(132, 91, 54, 0.92)';
+      ctx.fill();
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = '#3B2516';
+      ctx.stroke();
+
+      ui.drawIcon(ctx, 'assets/ui/star-wood-on.png', resX + 8, topY + 13, 16, 16);
+      ctx.font = '900 12px "Songti SC", "PingFang SC", serif';
+      ctx.fillStyle = '#FFF9EC';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(profile.stars), resX + 27, topY + 21.5);
+
+      ui.drawIcon(ctx, 'assets/ui/mana-crystal.png', resX + 54, topY + 13, 16, 16);
+      ctx.fillText(String(profile.coins), resX + 73, topY + 21.5);
+
+      const sndX = W - 10 - 19;
+      const sndY = topY + 21;
+      ctx.save();
+      ctx.fillStyle = '#C4986B';
+      ctx.strokeStyle = '#3B2516';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(sndX, sndY, 19, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ui.drawIcon(
+        ctx,
+        profile.soundEnabled ? 'assets/ui/sound-on.png' : 'assets/ui/sound-off.png',
+        sndX - 10,
+        sndY - 10,
+        20,
+        20
+      );
+      ctx.restore();
+
+      hitZones.add('toggle-sound', sndX - 20, sndY - 20, 40, 40, () => {
+        const on = this.app.audio ? this.app.audio.toggleSound() : false;
+        this.app.showToast(on ? '秘境音律已开启' : '秘境音律已静音');
+      });
+
+      const sideButtons = [
+        {
+          id: 'open-notebook',
+          y: topY + 52,
+          icon: 'assets/ui/quill-scroll.png',
+          label: '手札',
+          badge: profile.mistakes.length,
+          fn: () => this.app.openNotebookModal()
+        },
+        {
+          id: 'open-camp',
+          y: topY + 106,
+          icon: `assets/sprites/${gMeta.portraitFile}`,
+          round: 8,
+          label: '营地',
+          badge: 0,
+          fn: () => this.app.openCampModal()
+        },
+        {
+          id: 'toggle-zoom',
+          y: topY + 160,
+          icon: 'assets/ui/biome-all.png',
+          label: this.zoomedIn ? '全览' : '近景',
+          badge: 0,
+          fn: () => {
+            this.zoomedIn = !this.zoomedIn;
+            camera.targetZoom = this.zoomedIn ? 1.28 : 1.0;
+            if (!this.zoomedIn) {
+              camera.targetX = 0;
+              camera.targetY = 0;
+            } else {
+              this._focusCameraOnWorldPoint(this.mage.x, this.mage.y, mapRect, wf, 1.28);
+            }
+            camera.clampToBounds(mapRect.w, mapRect.h, wf.w, wf.h);
+            if (this.app.audio) this.app.audio.playTap();
+          }
+        }
+      ];
+
+      for (const sb of sideButtons) {
+        const bx = W - 52;
+        ui.drawWoodPlaque(ctx, bx, sb.y, 42, 46, 11, {
+          pressed: hitZones.isPressed(sb.id)
+        });
+        ui.drawIcon(ctx, sb.icon, bx + 10, sb.y + 5, 22, 22, sb.round || 0);
+        ctx.font = '900 10px "Songti SC", "PingFang SC", serif';
+        ctx.fillStyle = '#FFF6E3';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(sb.label, bx + 21, sb.y + 29);
+
+        if (sb.badge > 0) {
+          ctx.fillStyle = '#D84832';
+          ctx.strokeStyle = '#382314';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(bx + 4, sb.y + 6, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '900 9.5px "PingFang SC", sans-serif';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(Math.min(99, sb.badge)), bx + 4, sb.y + 6.5);
+        }
+
+        hitZones.add(sb.id, bx, sb.y, 42, 46, () => {
+          if (this.app.audio) this.app.audio.playTap();
+          sb.fn();
+        });
+      }
+
+      // ====== 4. 底部极简秘境传送木匾（首页不再堆砌全部关卡，点击进入该秘境专属独立地图） ======
+      const dockY = mapRect.h;
+      const dockH = H - dockY;
+      const regionSummary = storage.getRegionProgressSummary(profile, profile.selectedSubject);
+      ctx.save();
+      const dockGrad = ctx.createLinearGradient(0, dockY, 0, H);
+      dockGrad.addColorStop(0, '#BC8D5F');
+      dockGrad.addColorStop(1, '#8F623B');
+      ctx.fillStyle = dockGrad;
+      ctx.fillRect(0, dockY, W, dockH);
+
+      ctx.strokeStyle = '#3B2516';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, dockY + 1.5);
+      ctx.lineTo(W, dockY + 1.5);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 239, 202, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, dockY + 4);
+      ctx.lineTo(W, dockY + 4);
+      ctx.stroke();
+
+      ui.drawWoodPlaque(ctx, 12, dockY + 12, 46, 46, 12, { dark: true });
+      ui.drawIcon(ctx, `assets/ui/${subjMeta.iconKey}.png`, 20, dockY + 20, 30, 30);
+
+      ctx.font = '900 14.5px "Songti SC", "PingFang SC", serif';
+      ctx.fillStyle = '#FFF8E8';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(subjMeta.name, 68, dockY + 15);
+
+      ctx.font = '800 11px "Songti SC", "PingFang SC", serif';
+      ctx.fillStyle = '#FFE499';
+      ctx.fillText(
+        `已通关 ${regionSummary.clearedCount}/${regionSummary.totalStages} 关 · 集星 ${regionSummary.earnedStars}/${regionSummary.maxStars}`,
+        68,
+        dockY + 34
+      );
+
+      ctx.font = '700 10px "Songti SC", "PingFang SC", serif';
+      ctx.fillStyle = '#F2DEC0';
+      ctx.fillText(`${tierMeta.badge} · 再次点击路标或按钮进入秘境地图`, 68, dockY + 50);
+      ctx.restore();
+
+      const enterBtnW = 114;
+      const enterBtnH = 46;
+      const enterBtnX = W - enterBtnW - 12;
+      const enterBtnY = dockY + 14;
+      ui.drawGoldButton(ctx, enterBtnX, enterBtnY, enterBtnW, enterBtnH, '进入秘境地图', {
+        fontSize: 13.5,
+        pressed: hitZones.isPressed('enter-region-map')
+      });
+      hitZones.add('enter-region-map', enterBtnX, enterBtnY, enterBtnW, enterBtnH, () => {
+        if (this.app.audio) this.app.audio.playTap();
+        bridge.vibrate(true);
+        this.app.openRegionMap(profile.selectedSubject || 'all');
+      });
+    }
+  }
+
+  const exported = { WorldMapScene, BIOME_NODES };
+  if (typeof globalThis !== 'undefined') {
+    globalThis.FLA_MODULES = globalThis.FLA_MODULES || {};
+    globalThis.FLA_MODULES.worldMapScene = exported;
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = exported;
+  }
+})();

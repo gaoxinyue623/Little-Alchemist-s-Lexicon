@@ -14,8 +14,8 @@ const GENDERS = [
     defaultName: '星露',
     portraitFile: 'girl-portrait.jpg',
     idleSprite: 'girl-idle.png',
-    castSprite: 'girl-cast.png',
-    desc: '星花宽檐帽与双麻花辫，擅长温润星露魔法'
+    castSprite: 'girl-idle.png',
+    desc: '星坠紫檐帽与晶石魔杖，擅长温润星露魔法'
   },
   {
     id: 'boy',
@@ -25,7 +25,7 @@ const GENDERS = [
     portraitFile: 'boy-portrait.jpg',
     idleSprite: 'boy-idle.png',
     castSprite: 'boy-idle.png',
-    desc: '灰紫尖顶帽与水墨旅袍，擅长凌厉破障笔法'
+    desc: '提灯魔杖与秘卷行囊，擅长博学破障魔法'
   }
 ];
 
@@ -95,12 +95,30 @@ const SUBJECT_META = {
   },
   english: {
     id: 'english',
-    name: '语灵沼泽',
-    biomeName: '紫晶炼金沼泽',
-    biomeDesc: '冒泡的魔药烧瓶与晶石树屋，封印着异域真言词咒',
+    name: '语灵溪谷',
+    biomeName: '灯火语灵溪谷',
+    biomeDesc: '溪畔灯笼木屋与琥珀晶石，封印着异域真言词咒',
     shortName: '语灵',
     iconKey: 'biome-english',
     tagClass: 'tag-english'
+  },
+  life: {
+    id: 'life',
+    name: '生活百科镇',
+    biomeName: '暖阳生活百科镇',
+    biomeDesc: '烟火小镇集市与健康工坊，藏满安全急救、节气与生活妙招',
+    shortName: '生活',
+    iconKey: 'mode-cauldron',
+    tagClass: 'tag-life'
+  },
+  science: {
+    id: 'science',
+    name: '星海博物湾',
+    biomeName: '星海奇观博物湾',
+    biomeDesc: '观星灯塔与深海奇观之湾，探索宇宙天文、世界地理与奇妙自然',
+    shortName: '博物',
+    iconKey: 'star-gem',
+    tagClass: 'tag-science'
   }
 };
 
@@ -210,10 +228,21 @@ function createDefaultProfile() {
     subjectStats: {
       english: { answered: 0, correct: 0 },
       math: { answered: 0, correct: 0 },
-      general: { answered: 0, correct: 0 }
+      general: { answered: 0, correct: 0 },
+      life: { answered: 0, correct: 0 },
+      science: { answered: 0, correct: 0 }
+    },
+    stageProgress: {
+      english: { unlockedStage: 1, stars: {} },
+      math: { unlockedStage: 1, stars: {} },
+      general: { unlockedStage: 1, stars: {} },
+      life: { unlockedStage: 1, stars: {} },
+      science: { unlockedStage: 1, stars: {} },
+      all: { unlockedStage: 1, stars: {} }
     },
     unlockedAchievements: [],
-    mistakes: []
+    mistakes: [],
+    recentQuestionIds: []
   };
 }
 
@@ -237,10 +266,39 @@ function loadProfile() {
     subjectStats: {
       english: { ...defaults.subjectStats.english, ...(raw.subjectStats && raw.subjectStats.english) },
       math: { ...defaults.subjectStats.math, ...(raw.subjectStats && raw.subjectStats.math) },
-      general: { ...defaults.subjectStats.general, ...(raw.subjectStats && raw.subjectStats.general) }
+      general: { ...defaults.subjectStats.general, ...(raw.subjectStats && raw.subjectStats.general) },
+      life: { ...defaults.subjectStats.life, ...(raw.subjectStats && raw.subjectStats.life) },
+      science: { ...defaults.subjectStats.science, ...(raw.subjectStats && raw.subjectStats.science) }
+    },
+    stageProgress: {
+      english: {
+        unlockedStage: Math.max(1, Number(raw.stageProgress && raw.stageProgress.english && raw.stageProgress.english.unlockedStage) || 1),
+        stars: { ...((raw.stageProgress && raw.stageProgress.english && raw.stageProgress.english.stars) || {}) }
+      },
+      math: {
+        unlockedStage: Math.max(1, Number(raw.stageProgress && raw.stageProgress.math && raw.stageProgress.math.unlockedStage) || 1),
+        stars: { ...((raw.stageProgress && raw.stageProgress.math && raw.stageProgress.math.stars) || {}) }
+      },
+      general: {
+        unlockedStage: Math.max(1, Number(raw.stageProgress && raw.stageProgress.general && raw.stageProgress.general.unlockedStage) || 1),
+        stars: { ...((raw.stageProgress && raw.stageProgress.general && raw.stageProgress.general.stars) || {}) }
+      },
+      life: {
+        unlockedStage: Math.max(1, Number(raw.stageProgress && raw.stageProgress.life && raw.stageProgress.life.unlockedStage) || 1),
+        stars: { ...((raw.stageProgress && raw.stageProgress.life && raw.stageProgress.life.stars) || {}) }
+      },
+      science: {
+        unlockedStage: Math.max(1, Number(raw.stageProgress && raw.stageProgress.science && raw.stageProgress.science.unlockedStage) || 1),
+        stars: { ...((raw.stageProgress && raw.stageProgress.science && raw.stageProgress.science.stars) || {}) }
+      },
+      all: {
+        unlockedStage: Math.max(1, Number(raw.stageProgress && raw.stageProgress.all && raw.stageProgress.all.unlockedStage) || 1),
+        stars: { ...((raw.stageProgress && raw.stageProgress.all && raw.stageProgress.all.stars) || {}) }
+      }
     },
     unlockedAchievements: Array.isArray(raw.unlockedAchievements) ? raw.unlockedAchievements : [],
-    mistakes: Array.isArray(raw.mistakes) ? raw.mistakes : []
+    mistakes: Array.isArray(raw.mistakes) ? raw.mistakes : [],
+    recentQuestionIds: Array.isArray(raw.recentQuestionIds) ? raw.recentQuestionIds.slice(0, 120) : []
   };
 }
 
@@ -454,8 +512,49 @@ function evaluateAchievements(profile, sessionContext) {
   return newlyUnlocked;
 }
 
+function markQuestionsSeen(ids) {
+  if (!Array.isArray(ids) || ids.length === 0) return;
+  const profile = loadProfile();
+  const prev = Array.isArray(profile.recentQuestionIds) ? profile.recentQuestionIds : [];
+  const merged = [];
+  const seen = new Set();
+  for (const id of ids.concat(prev)) {
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    merged.push(id);
+    if (merged.length >= 100) break;
+  }
+  profile.recentQuestionIds = merged;
+  saveProfile(profile);
+}
+
+function getRegionProgressSummary(profile, regionId) {
+  const sp = (profile && profile.stageProgress && profile.stageProgress[regionId]) || {
+    unlockedStage: 1,
+    stars: {}
+  };
+  const starsMap = sp.stars || {};
+  let earnedStars = 0;
+  let clearedCount = 0;
+  for (let i = 1; i <= 6; i++) {
+    const s = Number(starsMap[String(i)] || 0);
+    if (s > 0) {
+      earnedStars += Math.min(3, s);
+      clearedCount += 1;
+    }
+  }
+  return {
+    unlockedStage: Math.max(1, Math.min(6, Number(sp.unlockedStage) || 1)),
+    starsMap,
+    earnedStars,
+    maxStars: 18,
+    clearedCount,
+    totalStages: 6
+  };
+}
+
 /**
- * 结算任意一局小游戏，发放金币、星星、经验并检查段位晋升与成就解锁
+ * 结算任意一局小游戏，发放金币、星星、经验并检查段位晋升、关卡解锁与成就解锁
  */
 function settleGameSession({
   mode,
@@ -463,7 +562,9 @@ function settleGameSession({
   score = 0,
   stars = 1,
   correctCount = 0,
-  maxCombo = 0
+  maxCombo = 0,
+  regionId = null,
+  stageIndex = null
 }) {
   const profile = touchDailyStreak();
   const prevRank = getRankInfo(profile.xp);
@@ -484,6 +585,21 @@ function settleGameSession({
     profile.bestScores[mode] = Math.max(profile.bestScores[mode], score);
   }
 
+  let newlyUnlockedStage = null;
+  if (regionId && profile.stageProgress && profile.stageProgress[regionId] && stageIndex >= 1) {
+    const rp = profile.stageProgress[regionId];
+    const key = String(stageIndex);
+    const clampedStars = Math.max(0, Math.min(3, stars));
+    const prevBest = Number(rp.stars[key] || 0);
+    if (clampedStars > prevBest) {
+      rp.stars[key] = clampedStars;
+    }
+    if (clampedStars >= 1 && stageIndex < 6 && rp.unlockedStage <= stageIndex) {
+      rp.unlockedStage = stageIndex + 1;
+      newlyUnlockedStage = stageIndex + 1;
+    }
+  }
+
   const newlyUnlockedBadges = evaluateAchievements(profile, { ageTier, stars });
   const currentRank = getRankInfo(profile.xp);
   const rankUp = currentRank.level > prevRank.level ? currentRank : null;
@@ -493,9 +609,12 @@ function settleGameSession({
     profile,
     earnedCoins,
     earnedXp,
+    xpGain: earnedXp,
+    coinsGain: earnedCoins,
     currentRank,
     rankUp,
-    newlyUnlockedBadges
+    newlyUnlockedBadges,
+    newlyUnlockedStage
   };
 }
 
@@ -520,6 +639,8 @@ const storageExport = {
   recordAnswer,
   removeMistake,
   spendCoins,
+  markQuestionsSeen,
+  getRegionProgressSummary,
   settleGameSession
 };
 

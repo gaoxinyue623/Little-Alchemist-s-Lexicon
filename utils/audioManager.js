@@ -24,16 +24,16 @@
   let wxBgmSrc = '';
 
   const WX_BGM_MAP = {
-    world: '/assets/audio/bgm-world.wav',
-    battle: '/assets/audio/bgm-battle.wav',
-    workshop: '/assets/audio/bgm-workshop.wav'
+    world: 'assets/audio/bgm-world.wav',
+    battle: 'assets/audio/bgm-battle.wav',
+    workshop: 'assets/audio/bgm-workshop.wav'
   };
 
   const WX_SFX_MAP = {
-    tap: '/assets/audio/sfx-tap.wav',
-    magic: '/assets/audio/sfx-magic.wav',
-    wrong: '/assets/audio/sfx-wrong.wav',
-    win: '/assets/audio/sfx-win.wav'
+    tap: 'assets/audio/sfx-tap.wav',
+    magic: 'assets/audio/sfx-magic.wav',
+    wrong: 'assets/audio/sfx-wrong.wav',
+    win: 'assets/audio/sfx-win.wav'
   };
 
   function ensureWxBgm() {
