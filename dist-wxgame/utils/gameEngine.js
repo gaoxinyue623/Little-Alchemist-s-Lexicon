@@ -18,6 +18,7 @@
   const megaBank = flaMods.megaQuestionBank || require('../data/megaQuestionBank');
   const lifeSciBank = flaMods.lifeAndScienceBank || require('../data/lifeAndScienceBank');
   const importedBank = flaMods.importedCuratedBank || require('../data/importedCuratedBank');
+  const bossPhaseCfg = flaMods.bossPhaseConfig || require('../data/bossPhaseConfig');
   const storage = flaMods.storage || require('./storage');
 
   function shuffle(list) {
@@ -57,8 +58,44 @@
     };
   }
 
+  // 精准学科归类纠偏：将历史遗留在 general 中属于自然/天文/地理/物理/动物的题目统一归位到 science（星海博物湾），
+  // 确保云梦竹林(general) 100% 专注诗词文学、历史典故、成语与传统文化！
+  const SCIENCE_KEYWORD_RE = /(行星|木星|太阳系|月球|月亮|地球|公转|自转|光合作用|氧气|氮气|水蒸气|结冰|彩虹|企鹅|鲸鱼|蜘蛛|毛毛虫|蝴蝶|大熊猫|蜜蜂|变色龙|向日葵|啄木鸟|声音|真空|光速|青藏高原|地震|臭氧|惯性|反常膨胀|化学|物理|天文|海洋|生物)/;
+  function classifySubject(q) {
+    if (!q) return 'general';
+    if (q.subject !== 'general') return q.subject;
+    const text = `${q.prompt || q.title || q.left || ''} ${q.subPrompt || ''} ${q.explain || ''}`;
+    return SCIENCE_KEYWORD_RE.test(text) ? 'science' : 'general';
+  }
+
+  // 生成去重语义指纹（屏蔽题库不同文件中同题不同 ID 的重复题！）
+  function makePromptKey(q) {
+    const raw = String(q.prompt || q.stem || q.title || `${q.left || ''}=${q.right || ''}`);
+    const clean = raw
+      .replace(/【[^】]*】/g, '')
+      .replace(/[？?！!。，,、：“”"'《》\s()（）\[\]_]/g, '')
+      .toLowerCase();
+    const ans = String(q.answerText || q.right || (Array.isArray(q.tokens) ? q.tokens.join('') : ''))
+      .replace(/\s+/g, '')
+      .toLowerCase();
+    return `${clean.slice(0, 26)}|${ans.slice(0, 12)}`;
+  }
+
+  function filterByExactSubject(list, wantedSubject) {
+    return list
+      .map((q) => {
+        const realSubj = classifySubject(q);
+        return realSubj === q.subject ? q : { ...q, subject: realSubj };
+      })
+      .filter((q) => q.subject === wantedSubject);
+  }
+
   function collectChoicePool(subjects, ageTier) {
     let pool = [];
+    const rawGeneralAndSci = generalBank.QUIZ.filter((q) => q.ageTier === ageTier)
+      .concat(richExp.GENERAL_EXTRA_CHOICE.filter((q) => q.ageTier === ageTier))
+      .concat(megaBank.getSubjectMegaPool('general', ageTier).choice);
+
     if (subjects.indexOf('english') !== -1) {
       pool = pool
         .concat(englishBank.QUIZ.filter((q) => q.ageTier === ageTier))
@@ -69,14 +106,12 @@
       pool = pool
         .concat(mathBank.QUIZ.filter((q) => q.ageTier === ageTier))
         .concat(richExp.MATH_EXTRA_CHOICE.filter((q) => q.ageTier === ageTier))
-        .concat(mathBank.generateDynamicMathQuiz(ageTier, 4))
+        .concat(mathBank.generateDynamicMathQuiz(ageTier, 5))
         .concat(megaBank.getSubjectMegaPool('math', ageTier).choice);
     }
     if (subjects.indexOf('general') !== -1) {
       pool = pool
-        .concat(generalBank.QUIZ.filter((q) => q.ageTier === ageTier))
-        .concat(richExp.GENERAL_EXTRA_CHOICE.filter((q) => q.ageTier === ageTier))
-        .concat(megaBank.getSubjectMegaPool('general', ageTier).choice)
+        .concat(filterByExactSubject(rawGeneralAndSci, 'general'))
         .concat(importedBank.getImportedBySubjectAndTier('general', ageTier));
     }
     if (subjects.indexOf('life') !== -1) {
@@ -86,6 +121,7 @@
     }
     if (subjects.indexOf('science') !== -1) {
       pool = pool
+        .concat(filterByExactSubject(rawGeneralAndSci, 'science'))
         .concat(lifeSciBank.getLifeOrSciencePool('science', ageTier).choice)
         .concat(importedBank.getImportedBySubjectAndTier('science', ageTier));
     }
@@ -94,6 +130,9 @@
 
   function collectJudgePool(subjects, ageTier) {
     let pool = [];
+    const rawGeneralAndSci = richExp.GENERAL_JUDGE.filter((q) => q.ageTier === ageTier)
+      .concat(megaBank.getSubjectMegaPool('general', ageTier).judge);
+
     if (subjects.indexOf('english') !== -1) {
       pool = pool
         .concat(richExp.ENGLISH_JUDGE.filter((q) => q.ageTier === ageTier))
@@ -102,24 +141,27 @@
     if (subjects.indexOf('math') !== -1) {
       pool = pool
         .concat(richExp.MATH_JUDGE.filter((q) => q.ageTier === ageTier))
-        .concat(richExp.generateDynamicMathJudge(ageTier, 6));
+        .concat(richExp.generateDynamicMathJudge(ageTier, 8));
     }
     if (subjects.indexOf('general') !== -1) {
-      pool = pool
-        .concat(richExp.GENERAL_JUDGE.filter((q) => q.ageTier === ageTier))
-        .concat(megaBank.getSubjectMegaPool('general', ageTier).judge);
+      pool = pool.concat(filterByExactSubject(rawGeneralAndSci, 'general'));
     }
     if (subjects.indexOf('life') !== -1) {
       pool = pool.concat(lifeSciBank.getLifeOrSciencePool('life', ageTier).judge);
     }
     if (subjects.indexOf('science') !== -1) {
-      pool = pool.concat(lifeSciBank.getLifeOrSciencePool('science', ageTier).judge);
+      pool = pool
+        .concat(filterByExactSubject(rawGeneralAndSci, 'science'))
+        .concat(lifeSciBank.getLifeOrSciencePool('science', ageTier).judge);
     }
     return pool;
   }
 
   function collectClozePool(subjects, ageTier) {
     let pool = [];
+    const rawGeneralAndSci = richExp.GENERAL_CLOZE.filter((q) => q.ageTier === ageTier)
+      .concat(megaBank.getSubjectMegaPool('general', ageTier).cloze);
+
     if (subjects.indexOf('english') !== -1) {
       pool = pool
         .concat(richExp.ENGLISH_CLOZE.filter((q) => q.ageTier === ageTier))
@@ -128,36 +170,43 @@
     if (subjects.indexOf('math') !== -1) {
       pool = pool
         .concat(richExp.MATH_CLOZE.filter((q) => q.ageTier === ageTier))
-        .concat(richExp.generateDynamicMathCloze(ageTier, 6));
+        .concat(richExp.generateDynamicMathCloze(ageTier, 8));
     }
     if (subjects.indexOf('general') !== -1) {
-      pool = pool
-        .concat(richExp.GENERAL_CLOZE.filter((q) => q.ageTier === ageTier))
-        .concat(megaBank.getSubjectMegaPool('general', ageTier).cloze);
+      pool = pool.concat(filterByExactSubject(rawGeneralAndSci, 'general'));
     }
     if (subjects.indexOf('life') !== -1) {
       pool = pool.concat(lifeSciBank.getLifeOrSciencePool('life', ageTier).cloze);
     }
     if (subjects.indexOf('science') !== -1) {
-      pool = pool.concat(lifeSciBank.getLifeOrSciencePool('science', ageTier).cloze);
+      pool = pool
+        .concat(filterByExactSubject(rawGeneralAndSci, 'science'))
+        .concat(lifeSciBank.getLifeOrSciencePool('science', ageTier).cloze);
     }
     return pool;
   }
 
-  function pickUnique(pool, limit, usedIds, recentSet) {
+  function pickUnique(pool, limit, usedIds, recentSet, usedKeys, recentKeySet) {
     const out = [];
     const fresh = [];
     const stale = [];
+    const localKeys = usedKeys || new Set();
     for (const item of pool) {
-      if (recentSet && recentSet.has(item.id)) stale.push(item);
-      else fresh.push(item);
+      const pk = makePromptKey(item);
+      if ((recentSet && recentSet.has(item.id)) || (recentKeySet && recentKeySet.has(pk))) {
+        stale.push(item);
+      } else {
+        fresh.push(item);
+      }
     }
-    // 严格优先抽选玩家近期未做过的全新题目，确保每次进入内容不重样
+    // 严格优先抽选玩家近期未做过的全新题目，同时按语义指纹去重杜绝同义重复题！
     const ordered = shuffle(fresh).concat(shuffle(stale));
     for (const item of ordered) {
       if (out.length >= limit) break;
-      if (!usedIds.has(item.id)) {
+      const pk = makePromptKey(item);
+      if (!usedIds.has(item.id) && !localKeys.has(pk)) {
         usedIds.add(item.id);
+        localKeys.add(pk);
         out.push(item);
       }
     }
@@ -186,35 +235,57 @@
     }
 
     const usedIds = new Set();
+    const usedKeys = new Set();
     const recentSet = new Set(Array.isArray(profile.recentQuestionIds) ? profile.recentQuestionIds : []);
+    const recentKeySet = new Set(Array.isArray(profile.recentPromptKeys) ? profile.recentPromptKeys : []);
     let selected = [];
 
     if (questionStyle === 'judge') {
       const judgePool = collectJudgePool(subjects, ageTier);
-      selected = pickUnique(judgePool, count, usedIds, recentSet);
+      selected = pickUnique(judgePool, count, usedIds, recentSet, usedKeys, recentKeySet);
       if (selected.length < count) {
-        selected = selected.concat(pickUnique(collectChoicePool(subjects, ageTier), count - selected.length, usedIds, recentSet));
+        selected = selected.concat(pickUnique(collectChoicePool(subjects, ageTier), count - selected.length, usedIds, recentSet, usedKeys, recentKeySet));
       }
     } else if (questionStyle === 'cloze') {
       const clozePool = collectClozePool(subjects, ageTier);
-      selected = pickUnique(clozePool, count, usedIds, recentSet);
+      selected = pickUnique(clozePool, count, usedIds, recentSet, usedKeys, recentKeySet);
       if (selected.length < count) {
-        selected = selected.concat(pickUnique(collectChoicePool(subjects, ageTier), count - selected.length, usedIds, recentSet));
+        selected = selected.concat(pickUnique(collectChoicePool(subjects, ageTier), count - selected.length, usedIds, recentSet, usedKeys, recentKeySet));
       }
     } else if (questionStyle === 'boss_gauntlet') {
-      // 守关 Boss 多阶段混合试炼：四选一 + 真伪辨识 + 情景填空交错编排！
-      const nChoice = Math.max(2, Math.ceil(count * 0.4));
-      const nJudge = Math.max(2, Math.floor(count * 0.3));
-      const nCloze = Math.max(1, count - nChoice - nJudge);
-      const partChoice = pickUnique(collectChoicePool(subjects, ageTier), nChoice, usedIds, recentSet);
-      const partJudge = pickUnique(collectJudgePool(subjects, ageTier), nJudge, usedIds, recentSet);
-      const partCloze = pickUnique(collectClozePool(subjects, ageTier), nCloze, usedIds, recentSet);
-      selected = shuffle(partChoice.concat(partJudge, partCloze));
+      // 守关 Boss 三阶段编排：第一阶段「破盾」(judge) -> 第二阶段「封印」(cloze) -> 第三阶段「合击」(choice+judge+cloze 混合)
+      const [n1, n2, n3] = bossPhaseCfg.splitBossPhaseCounts(count);
+      const tagPhase = (list, phase, phaseId) => list.map((q) => ({ ...q, bossPhase: phase, bossPhaseId: phaseId }));
+
+      let p1 = pickUnique(collectJudgePool(subjects, ageTier), n1, usedIds, recentSet, usedKeys, recentKeySet);
+      if (p1.length < n1) {
+        p1 = p1.concat(pickUnique(collectChoicePool(subjects, ageTier), n1 - p1.length, usedIds, recentSet, usedKeys, recentKeySet));
+      }
+
+      let p2 = pickUnique(collectClozePool(subjects, ageTier), n2, usedIds, recentSet, usedKeys, recentKeySet);
+      if (p2.length < n2) {
+        p2 = p2.concat(pickUnique(collectChoicePool(subjects, ageTier), n2 - p2.length, usedIds, recentSet, usedKeys, recentKeySet));
+      }
+
+      const n3Judge = n3 >= 3 ? 1 : 0;
+      const n3Cloze = n3 >= 3 ? 1 : 0;
+      const n3Choice = Math.max(1, n3 - n3Judge - n3Cloze);
+      let p3 = pickUnique(collectChoicePool(subjects, ageTier), n3Choice, usedIds, recentSet, usedKeys, recentKeySet)
+        .concat(n3Judge ? pickUnique(collectJudgePool(subjects, ageTier), n3Judge, usedIds, recentSet, usedKeys, recentKeySet) : [])
+        .concat(n3Cloze ? pickUnique(collectClozePool(subjects, ageTier), n3Cloze, usedIds, recentSet, usedKeys, recentKeySet) : []);
+      if (p3.length < n3) {
+        p3 = p3.concat(pickUnique(collectChoicePool(subjects, ageTier), n3 - p3.length, usedIds, recentSet, usedKeys, recentKeySet));
+      }
+      p3 = shuffle(p3);
+
+      selected = tagPhase(p1, 1, 'shield')
+        .concat(tagPhase(p2, 2, 'seal'))
+        .concat(tagPhase(p3, 3, 'combo'));
       if (selected.length < count) {
-        selected = selected.concat(pickUnique(collectChoicePool(subjects, ageTier), count - selected.length, usedIds, recentSet));
+        const extra = pickUnique(collectChoicePool(subjects, ageTier), count - selected.length, usedIds, recentSet, usedKeys, recentKeySet);
+        selected = selected.concat(tagPhase(extra, 3, 'combo'));
       }
     } else {
-      // 默认 choice 关卡：温故知新错题 + 四选一主池 + 穿插 1 道填空或真伪增加新鲜感
       const dueMistakes = profile.mistakes.filter(
         (m) =>
           Array.isArray(m.options) &&
@@ -222,28 +293,31 @@
           subjects.indexOf(m.subject) !== -1 &&
           (!m.ageTier || m.ageTier === ageTier)
       );
-      if (dueMistakes.length > 0) {
+      if (dueMistakes.length > 0 && !recentKeySet.has(makePromptKey(dueMistakes[0]))) {
         const reviewItem = { ...dueMistakes[0], isReviewInsert: true };
         selected.push(reviewItem);
         usedIds.add(reviewItem.id);
+        usedKeys.add(makePromptKey(reviewItem));
       }
 
-      const mainChoices = pickUnique(collectChoicePool(subjects, ageTier), Math.max(1, count - selected.length - 1), usedIds, recentSet);
+      const mainChoices = pickUnique(collectChoicePool(subjects, ageTier), Math.max(1, count - selected.length - 1), usedIds, recentSet, usedKeys, recentKeySet);
       selected = selected.concat(mainChoices);
 
-      // 穿插 1 道情景填空或真伪题让每关都有变化感
       if (selected.length < count) {
         const spicePool = collectClozePool(subjects, ageTier).concat(collectJudgePool(subjects, ageTier));
-        selected = selected.concat(pickUnique(spicePool, count - selected.length, usedIds, recentSet));
+        selected = selected.concat(pickUnique(spicePool, count - selected.length, usedIds, recentSet, usedKeys, recentKeySet));
       }
       if (selected.length < count) {
-        selected = selected.concat(pickUnique(collectChoicePool(subjects, ageTier), count - selected.length, usedIds, recentSet));
+        selected = selected.concat(pickUnique(collectChoicePool(subjects, ageTier), count - selected.length, usedIds, recentSet, usedKeys, recentKeySet));
       }
       selected = shuffle(selected);
     }
 
     if (typeof storage.markQuestionsSeen === 'function') {
-      storage.markQuestionsSeen(selected.map((q) => q.id));
+      storage.markQuestionsSeen(
+        selected.map((q) => q.id),
+        selected.map((q) => makePromptKey(q))
+      );
     }
     return selected.map(prepareQuizQuestion);
   }

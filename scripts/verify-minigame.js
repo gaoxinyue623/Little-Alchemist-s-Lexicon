@@ -249,7 +249,7 @@ function testWxMiniGameRuntime() {
     stepFrames(3);
     assert(liveApp.currentSceneKey === 'region', 'Failed to enter dedicated RegionMapScene');
     assert(liveApp.regionScene.regionId === 'general', 'Expected general (云梦竹林) region map');
-    assert(liveApp.regionScene.campaign.stages.length === 6, 'Expected 6 progressive stages per region');
+    assert(liveApp.regionScene.campaign.stages.length === 10, 'Expected 10 progressive stages per region');
 
     tapZone(liveApp, 'region-start-stage');
     stepFrames(3);
@@ -278,14 +278,15 @@ function testWxMiniGameRuntime() {
     assert(liveApp.quizScene.questions[0].qType === 'judge', 'Stage 4 should serve judge (真伪辨识) questions');
     assert(liveApp.quizScene.questions[0].options.length === 2, 'Judge question should render 2 seals');
 
-    liveApp.startCampaignStage({ regionId: 'math', stageIndex: 5 });
+    liveApp.startCampaignStage({ regionId: 'math', stageIndex: 6 });
     stepFrames(2);
-    assert(liveApp.quizScene.questions[0].qType === 'cloze', 'Stage 5 should serve cloze (情景填空) questions');
+    assert(liveApp.quizScene.questions[0].qType === 'cloze', 'Stage 6 should serve cloze (情景填空) questions');
 
-    liveApp.startCampaignStage({ regionId: 'english', stageIndex: 6 });
+    liveApp.startCampaignStage({ regionId: 'english', stageIndex: 10 });
     stepFrames(2);
     const bossTypes = new Set(liveApp.quizScene.questions.map((q) => q.qType));
-    assert(bossTypes.size >= 2, 'Stage 6 Boss gauntlet should mix multiple question types');
+    assert(bossTypes.size >= 2, 'Stage 10 Boss gauntlet should mix multiple question types');
+    assert(liveApp.quizScene.boss.kind === 'crystal_drake', 'Stage 10 Boss should use differentiated crystal_drake archetype');
 
     // 校验趣味互动：点击伴飞云朵精灵加时 + 蓄满3格释放【星辉奥义】必杀技
     const tBefore = liveApp.quizScene.timeLeft;
@@ -328,12 +329,37 @@ function testWxMiniGameRuntime() {
     const sciQ = liveApp.gameEngine.getQuizRound({ subject: 'science', ageTier: 'middle', count: 5, questionStyle: 'judge' });
     assert(lifeQ.length === 5 && lifeQ[0].subject === 'life', 'Life Encyclopedia Town quiz generation failed');
     assert(sciQ.length === 5 && sciQ[0].subject === 'science', 'Starlight Science Bay judge generation failed');
+    // 校验答题超时：直接扣分扣生命、禁止重答并 2.4 秒后自动跳转下一题
+    liveApp.startCampaignStage({ regionId: 'english', stageIndex: 1 });
+    stepFrames(2);
+    const hpBeforeTimeout = liveApp.quizScene.playerHp;
+    liveApp.quizScene.timeLeft = 0.01;
+    stepFrames(3);
+    assert(liveApp.quizScene.timedOut === true && liveApp.quizScene.answered === true, 'Timeout should lock question');
+    assert(liveApp.quizScene.playerHp === hpBeforeTimeout - 1, 'Timeout should deduct 1 HP');
+    assert(liveApp.quizScene.autoNextTimer > 0, 'Timeout should schedule auto-next timer');
+
+    // 校验魔法道具坊兑换、每日宝箱、怪兽图鉴、光尾外观、家长护眼设置与英语朗读安全调用
+    liveApp.storage.saveProfile({ ...liveApp.storage.loadProfile(), coins: 300, stars: 15, todayCorrect: 12, dailyChestClaimed: false });
+    const buyRes = liveApp.storage.buyShopItem('max_hp_upgrade');
+    assert(buyRes.ok && buyRes.profile.playerMaxHp === 4, 'Magic shop max HP upgrade failed');
+    const shopPotionRes = liveApp.storage.buyShopItem('potion_hp');
+    assert(shopPotionRes.ok, 'Magic shop potion purchase failed');
+    const trailRes = liveApp.storage.buyShopItem('trail_cyan');
+    assert(trailRes.ok && trailRes.profile.equippedTrail === 'cyan', 'Wand trail purchase/equip failed');
+    const chestRes = liveApp.storage.claimDailyChest();
+    assert(chestRes.ok && chestRes.profile.dailyChestClaimed === true, 'Daily chest claim failed');
+    assert(liveApp.storage.recordMonsterDefeated('crystal_drake') === true, 'Bestiary unlock failed');
+    liveApp.storage.setDailyLimitMinutes(45);
+    assert(liveApp.storage.getAntiAddictionStatus().dailyLimitMinutes === 45, 'Parent daily limit update failed');
+    liveApp.audio.speakEnglish('Hello little mage');
+
     liveApp.openRegionMap('life');
     stepFrames(2);
-    assert(liveApp.regionScene.regionId === 'life' && liveApp.regionScene.campaign.stages.length === 6, 'Life region map failed');
+    assert(liveApp.regionScene.regionId === 'life' && liveApp.regionScene.campaign.stages.length === 10, 'Life region map failed');
     liveApp.openRegionMap('science');
     stepFrames(2);
-    assert(liveApp.regionScene.regionId === 'science' && liveApp.regionScene.campaign.stages.length === 6, 'Science region map failed');
+    assert(liveApp.regionScene.regionId === 'science' && liveApp.regionScene.campaign.stages.length === 10, 'Science region map failed');
 
     // 校验答完最后一题点击【查看战果】正常弹出结算古卷并支持返回秘境地图/挑战下一关
     liveApp.startCampaignStage({ regionId: 'general', stageIndex: 1 });

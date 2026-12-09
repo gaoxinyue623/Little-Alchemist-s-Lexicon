@@ -9,6 +9,7 @@
   const bridge = mods.bridge || require('../platform/bridge');
   const ui = mods.storybookUi || require('../ui/storybookUi');
   const stageCampaign = mods.stageCampaign || require('../../utils/stageCampaign');
+  const stageEventCfg = mods.stageEventConfig || require('../../data/stageEventConfig');
   const { MagePuppetRig } = mods.actors || require('../actors/magePuppet');
 
   class RegionMapScene {
@@ -16,12 +17,14 @@
       this.app = app;
       this.regionId = 'english';
       this.campaign = stageCampaign.getRegionCampaign('english');
+      this.chapterPage = 0; // 0: 1~5关, 1: 6~10关
       this.selectedStageIdx = 1;
       this.currentNodeIdx = 1;
       this.pathQueue = [];
       this.mage = new MagePuppetRig('girl');
       this.mage.scale = 0.37;
       this.time = 0;
+      this.lanternEvent = null; // 迷路灯笼精 1 题绕路面板状态
 
       this.particles = Array.from({ length: 16 }, (_, i) => ({
         rx: (i * 0.17 + 0.08) % 0.92 + 0.04,
@@ -59,13 +62,17 @@
     }
 
     _stageToPoint(stage, mapRect) {
-      const topPad = this.app.runtime.safeTop + 58;
+      const topPad = this.app.runtime.safeTop + 86;
       const botPad = 30;
-      const usableH = Math.max(260, mapRect.h - topPad - botPad);
+      const usableH = Math.max(240, mapRect.h - topPad - botPad);
       return {
         x: mapRect.x + stage.rx * mapRect.w,
         y: topPad + stage.ry * usableH
       };
+    }
+
+    _getVisibleStages() {
+      return this.campaign.stages.filter((s) => (s.page || 0) === this.chapterPage);
     }
 
     enter(params = {}) {
@@ -81,8 +88,9 @@
         : summary.unlockedStage;
 
       this.selectedStageIdx = targetIdx;
+      this.chapterPage = targetIdx > 5 ? 1 : 0;
       this.currentNodeIdx = params.walkFromStage && params.walkFromStage !== targetIdx
-        ? Math.max(1, Math.min(6, params.walkFromStage))
+        ? Math.max(1, Math.min(this.campaign.stages.length, params.walkFromStage))
         : targetIdx;
 
       this.mage.setGender(profile.gender);
@@ -96,6 +104,7 @@
       this.mage.y = startPt.y + 8;
       this.mage.setWalking(false);
       this.pathQueue = [];
+      this.lanternEvent = null;
 
       if (this.currentNodeIdx !== this.selectedStageIdx) {
         this._queueWalkToStage(this.selectedStageIdx);
@@ -118,6 +127,155 @@
         q.push(cur);
       }
       this.pathQueue = q;
+    }
+
+    _getStageEvent(stageIndex) {
+      const { storage } = this.app;
+      return stageEventCfg.getStageEvent({
+        dateKey: storage.getTodayKey(),
+        regionId: this.regionId,
+        stageIndex,
+        stageModes: this.campaign.stages.map((s) => s.mode)
+      });
+    }
+
+    _openLostLantern(stageIndex) {
+      const { storage, gameEngine, audio } = this.app;
+      if (storage.isLanternClaimed(this.regionId, stageIndex)) {
+        this.app.showToast('已经帮这只小灯笼精指过路啦！');
+        if (audio) audio.playTap();
+        return;
+      }
+      const profile = storage.loadProfile();
+      const dateKey = storage.getTodayKey();
+      const rng = stageEventCfg.mulberry32(stageEventCfg.hashString(`${dateKey}|lantern_q|${this.regionId}|${stageIndex}|${profile.ageTier}`));
+      const origRandom = Math.random;
+      let list = [];
+      try {
+        Math.random = rng;
+        list = gameEngine.getQuizRound({ subject: this.regionId, ageTier: profile.ageTier, count: 1, questionStyle: 'choice' });
+      } finally {
+        Math.random = origRandom;
+      }
+      const q = list && list[0];
+      if (!q) {
+        this.app.showToast('小灯笼精自己找到路飞走啦~');
+        return;
+      }
+      this.lanternEvent = { stageIndex, q, picked: -1, result: null };
+      if (audio) {
+        audio.playTap();
+        const ev = this._getStageEvent(stageIndex);
+        const ep = stageEventCfg.getEventPresentation(ev, profile.ageTier);
+        if (ep && ep.isJunior && ep.voice && audio.speakPraise) audio.speakPraise(ep.voice);
+      }
+    }
+
+    _answerLostLantern(optIdx) {
+      const le = this.lanternEvent;
+      if (!le || le.result) return;
+      const { storage, audio } = this.app;
+      const ok = optIdx === le.q.answerIndex;
+      const rew = stageEventCfg.STAGE_EVENTS.lanternReward;
+      const coins = ok ? rew.correctCoins : rew.tryCoins;
+      const res = storage.claimLanternReward({ regionId: this.regionId, stageIndex: le.stageIndex, coins });
+      le.picked = optIdx;
+      le.result = {
+        ok,
+        coins: res.coins,
+        line: ok ? `灯笼精找到路啦！送你 +${res.coins} 魔力水晶` : `谢谢陪伴！灯笼精送你 +${res.coins} 魔力水晶`
+      };
+      if (audio) {
+        if (ok) audio.playMatch();
+        else audio.playTap();
+      }
+    }
+
+    _renderLostLanternPanel(ctx, hitZones, W, H) {
+      const le = this.lanternEvent;
+      if (!le) return;
+      const q = le.q;
+      const profile = this.app.storage.loadProfile();
+      const isJunior = profile.ageTier === 'junior';
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(26, 18, 12, 0.6)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+      hitZones.add('lantern-blocker', 0, 0, W, H, () => {});
+
+      const pw = W - 40;
+      const px = 20;
+      const optH = 38;
+      const optGap = 8;
+      const ph = 136 + q.options.length * (optH + optGap) + (le.result ? 62 : 42);
+      const py = Math.max(24, (H - ph) * 0.5);
+
+      ui.drawParchmentPanel(ctx, px, py, pw, ph, 20);
+      ui.drawIcon(ctx, 'assets/ui/mana-crystal.png', px + 18, py + 14, 24, 24);
+      ctx.font = '900 16px "Songti SC", "PingFang SC", serif';
+      ctx.fillStyle = '#5A3410';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('迷路灯笼精 · 绕路小事件', px + 46, py + 16);
+
+      ctx.font = '700 10.5px "PingFang SC", sans-serif';
+      ctx.fillStyle = '#7A5A3A';
+      ctx.fillText('答 1 题送魔力水晶 · 不消耗体力 · 可随时直行闯关', px + 20, py + 44);
+
+      ui.drawWrappedText(ctx, q.prompt || q.stem || '', px + 20, py + 66, pw - 40, 18, {
+        font: '800 13px "Songti SC", "PingFang SC", serif',
+        color: '#2E1E12',
+        maxLines: 3
+      });
+
+      let oy = py + 124;
+      q.options.forEach((opt, i) => {
+        const ox = px + 18;
+        const ow = pw - 36;
+        let label = String(opt);
+        ctx.font = '800 12.5px "Songti SC", "PingFang SC", serif';
+        while (label.length > 2 && ctx.measureText(label).width > ow - 28) label = label.slice(0, -2) + '…';
+        if (!le.result) {
+          ui.drawGoldButton(ctx, ox, oy, ow, optH, label, { secondary: true, fontSize: 12.5 });
+          hitZones.add(`lantern-opt-${i}`, ox, oy, ow, optH, () => this._answerLostLantern(i));
+        } else {
+          const isAns = i === q.answerIndex;
+          const isPicked = i === le.picked;
+          ui.roundRectPath(ctx, ox, oy, ow, optH, 12);
+          ctx.fillStyle = isAns ? 'rgba(120, 200, 140, 0.9)' : isPicked ? 'rgba(220, 170, 150, 0.85)' : 'rgba(230, 216, 190, 0.7)';
+          ctx.fill();
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = '#4B321C';
+          ctx.stroke();
+          ctx.fillStyle = '#2E1E12';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, ox + ow * 0.5, oy + optH * 0.5);
+        }
+        oy += optH + optGap;
+      });
+
+      if (!le.result) {
+        const bw = 128;
+        ui.drawGoldButton(ctx, W * 0.5 - bw * 0.5, oy + 4, bw, 34, '直行不绕路', { secondary: true, fontSize: 12 });
+        hitZones.add('lantern-skip', W * 0.5 - bw * 0.5, oy + 4, bw, 34, () => {
+          if (this.app.audio) this.app.audio.playTap();
+          this.lanternEvent = null;
+        });
+      } else {
+        ctx.font = '900 12.5px "Songti SC", "PingFang SC", serif';
+        ctx.fillStyle = le.result.ok ? '#2F7A45' : '#7A4A1A';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(le.result.line, W * 0.5, oy + 4);
+        const bw = 126;
+        ui.drawGoldButton(ctx, W * 0.5 - bw * 0.5, oy + 26, bw, 34, isJunior ? '收下金币' : '收下并返回', { fontSize: 12.5 });
+        hitZones.add('lantern-close', W * 0.5 - bw * 0.5, oy + 26, bw, 34, () => {
+          if (this.app.audio) this.app.audio.playTap();
+          this.lanternEvent = null;
+        });
+      }
     }
 
     _launchSelectedStage() {
@@ -149,13 +307,15 @@
       const profile = storage.loadProfile();
       const summary = storage.getRegionProgressSummary(profile, this.regionId);
 
-      for (const st of this.campaign.stages) {
+      const visibleStages = this._getVisibleStages();
+      for (const st of visibleStages) {
         const pt = this._stageToPoint(st, mapRect);
         const radius = st.isBoss ? 34 : 28;
         if (Math.hypot(x - pt.x, y - pt.y) <= radius) {
           if (st.index > summary.unlockedStage) {
             if (audio) audio.playWrong();
-            this.app.showToast(`通关 ${this.campaign.stages[st.index - 2].code} 后解锁【${st.name}】`);
+            const prevStage = this.campaign.stages[st.index - 2];
+            this.app.showToast(`通关 ${prevStage ? prevStage.code : '前序关卡'} 后解锁【${st.name}】`);
             return true;
           }
           if (audio) audio.playTap();
@@ -567,7 +727,7 @@
     }
 
     _renderTrail(ctx, mapRect, unlockedStage) {
-      const stages = this.campaign.stages;
+      const stages = this._getVisibleStages();
       const pal = this.campaign.themePalette;
 
       for (let i = 0; i < stages.length - 1; i++) {
@@ -728,8 +888,9 @@
       this._renderAmbientBiome(ctx, mapRect);
       this._renderTrail(ctx, mapRect, summary.unlockedStage);
 
-      // Y 轴深度排序绘制 6 个关卡节点与小法师
-      const renderables = this.campaign.stages.map((st) => {
+      // Y 轴深度排序绘制当前章节 5 个关卡节点与小法师
+      const visibleStages = this._getVisibleStages();
+      const renderables = visibleStages.map((st) => {
         const pt = this._stageToPoint(st, mapRect);
         const earned = Number(summary.starsMap[String(st.index)] || 0);
         return {
@@ -745,17 +906,56 @@
             )
         };
       });
-      renderables.push({
-        y: this.mage.y + 4,
-        draw: () => this.mage.render(ctx)
-      });
+      const mageStage = this.campaign.stages[this.currentNodeIdx - 1];
+      if (!mageStage || (mageStage.page || 0) === this.chapterPage) {
+        renderables.push({
+          y: this.mage.y + 4,
+          draw: () => this.mage.render(ctx)
+        });
+      }
       renderables.sort((a, b) => a.y - b.y);
       for (const item of renderables) item.draw();
+
+      // 秘境地图上的「迷路灯笼精」轻遭遇（可点击绕路答 1 题送金币，也可直接开始闯关直行）
+      for (const st of visibleStages) {
+        if (st.index > summary.unlockedStage) continue;
+        const ev = this._getStageEvent(st.index);
+        if (!ev || ev.id !== 'lost_lantern') continue;
+        const pt = this._stageToPoint(st, mapRect);
+        const claimed = storage.isLanternClaimed(this.regionId, st.index);
+        const side = pt.x > W * 0.55 ? -56 : 56;
+        const lx = Math.max(30, Math.min(W - 30, pt.x + side));
+        const ly = pt.y - 8 + Math.sin(this.time * 3.4 + st.index) * 4;
+        ctx.save();
+        ctx.globalAlpha = claimed ? 0.5 : 1;
+        const lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, 24);
+        lg.addColorStop(0, 'rgba(255, 224, 120, 0.85)');
+        lg.addColorStop(1, 'rgba(255, 200, 80, 0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.arc(lx, ly, 24, 0, Math.PI * 2);
+        ctx.fill();
+        ui.drawIcon(ctx, 'assets/ui/mana-crystal.png', lx - 12, ly - 12, 24, 24);
+        const tag = claimed ? '已引路' : '迷路灯笼精';
+        ctx.font = '900 9px "Songti SC", "PingFang SC", serif';
+        const tw = ctx.measureText(tag).width + 10;
+        ui.roundRectPath(ctx, lx - tw * 0.5, ly + 12, tw, 15, 7);
+        ctx.fillStyle = claimed ? 'rgba(80, 68, 56, 0.8)' : 'rgba(176, 98, 22, 0.94)';
+        ctx.fill();
+        ctx.fillStyle = '#FFF9E8';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tag, lx, ly + 19.5);
+        ctx.restore();
+        hitZones.add(`region-lantern-${st.index}`, lx - 24, ly - 22, 48, 52, () => {
+          this._openLostLantern(st.index);
+        });
+      }
 
       vfx.render(ctx);
       ctx.restore();
 
-      // ====== 2. 顶部悬浮返回大陆按钮 + 秘境星辉总览牌 ======
+      // ====== 2. 顶部悬浮返回大陆按钮 + 秘境星辉总览牌 + 前/后章切换条 ======
       ui.drawWoodPlaque(ctx, 10, topY, 40, 40, 20);
       ui.drawIcon(ctx, 'assets/ui/wood-back.png', 19, topY + 9, 22, 22);
       hitZones.add('region-back-world', 8, topY - 2, 46, 46, () => {
@@ -764,18 +964,60 @@
       });
 
       ui.drawWoodPlaque(ctx, 58, topY + 2, W - 156, 36, 16, { dark: true });
-      ctx.font = '900 13.5px "Songti SC", "PingFang SC", serif';
+      ctx.font = '900 13px "Songti SC", "PingFang SC", serif';
       ctx.fillStyle = '#FFF8E8';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`${this.campaign.name} · 专属地图`, 72, topY + 20.5);
+      ctx.fillText(`${this.campaign.name} (${summary.clearedCount}/10关)`, 70, topY + 20.5);
 
       ui.drawWoodPlaque(ctx, W - 92, topY + 2, 82, 36, 16, { dark: true });
       ui.drawIcon(ctx, 'assets/ui/star-wood-on.png', W - 82, topY + 11, 18, 18);
-      ctx.font = '900 12.5px "Songti SC", "PingFang SC", serif';
+      ctx.font = '900 12px "Songti SC", "PingFang SC", serif';
       ctx.fillStyle = '#FFE58A';
       ctx.textAlign = 'left';
       ctx.fillText(`${summary.earnedStars}/${summary.maxStars}`, W - 59, topY + 20.5);
+
+      // 第二行：前章(1~5关) / 进阶(6~10关) 切换药丸 + 魔法道具坊入口
+      const tabY = topY + 44;
+      const tabW = 92;
+      [
+        { p: 0, label: '前章 1~5关' },
+        { p: 1, label: '进阶 6~10关' }
+      ].forEach((tab, idx) => {
+        const tx = 14 + idx * (tabW + 8);
+        const active = this.chapterPage === tab.p;
+        ui.roundRectPath(ctx, tx, tabY, tabW, 26, 13);
+        ctx.fillStyle = active ? '#FFF2C6' : 'rgba(64, 42, 24, 0.84)';
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = '#3B2516';
+        ctx.stroke();
+        ctx.font = '900 11px "Songti SC", "PingFang SC", serif';
+        ctx.fillStyle = active ? '#321D0E' : '#F3DFBE';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tab.label, tx + tabW * 0.5, tabY + 13.5);
+        hitZones.add(`region-page-${tab.p}`, tx, tabY, tabW, 26, () => {
+          if (this.app.audio) this.app.audio.playTap();
+          this.chapterPage = tab.p;
+          const firstInPage = tab.p === 0 ? 1 : 6;
+          if (this.selectedStageIdx < firstInPage || this.selectedStageIdx > firstInPage + 4) {
+            this.selectedStageIdx = Math.min(summary.unlockedStage, firstInPage);
+            if (this.selectedStageIdx < firstInPage) this.selectedStageIdx = firstInPage;
+          }
+        });
+      });
+
+      // 右侧体力与道具坊快捷钮
+      const anti = storage.getAntiAddictionStatus();
+      ui.drawGoldButton(ctx, W - 92, tabY, 82, 26, `道具坊 · 体力${anti.energy}`, {
+        fontSize: 10,
+        r: 12
+      });
+      hitZones.add('region-open-shop', W - 92, tabY, 82, 26, () => {
+        if (this.app.audio) this.app.audio.playTap();
+        this.app.openShopModal();
+      });
 
       // ====== 3. 底部紧凑当前关卡详情与【开始闯关】木匾 ======
       const drawerY = mapRect.h;
@@ -823,11 +1065,22 @@
       ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
       ctx.fillStyle = '#7A542E';
       ctx.textAlign = 'left';
-      ctx.fillText(`${tierMeta.label} · 已获 ${selStars}/3 星`, 24 + pillW + 8, drawerY + 54.5);
+      const seniorChallengeTag =
+        profile.ageTier === 'senior'
+          ? selStage.isBoss
+            ? ' · 贤者三阶段挑战'
+            : selStage.mode === 'match'
+            ? ' · 速配共鸣挑战'
+            : ' · 无伤三星挑战'
+          : '';
+      ctx.fillText(`${tierMeta.label} · ${selStars}/3星${seniorChallengeTag}`, 24 + pillW + 8, drawerY + 54.5);
 
-      ui.drawWrappedText(ctx, selStage.desc, 24, drawerY + 70, infoW - 24, 14, {
+      const selEvent = this._getStageEvent(selStage.index);
+      const selEvPres = selEvent ? stageEventCfg.getEventPresentation(selEvent, profile.ageTier) : null;
+      const descLine = selEvPres ? `今日奇遇：${selEvPres.text}` : selStage.desc;
+      ui.drawWrappedText(ctx, descLine, 24, drawerY + 70, infoW - 24, 14, {
         font: '700 11px "Songti SC", "PingFang SC", serif',
-        color: '#5C3C24',
+        color: selEvPres ? '#9C5418' : '#5C3C24',
         maxLines: 2
       });
 
@@ -843,6 +1096,9 @@
       hitZones.add('region-start-stage', btnX, btnY, btnW, btnH, () => {
         this._launchSelectedStage();
       });
+
+      // 迷路灯笼精 1 题绕路面板（最顶层）
+      this._renderLostLanternPanel(ctx, hitZones, W, H);
     }
   }
 

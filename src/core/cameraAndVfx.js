@@ -347,8 +347,36 @@
     /**
      * 连击旋转金色魔导法阵（绘于小法师脚下）
      */
-    drawComboAura(ctx, x, y, combo) {
+    drawComboAura(ctx, x, y, combo, opts = {}) {
       if (combo < 2) return;
+      // 法阵等级：2 连击 Lv1，3 连击点亮第二环 Lv2，5 连击点亮第三环 Lv3
+      const level = opts.level || (combo >= 5 ? 3 : combo >= 3 ? 2 : 1);
+      const flash = Math.max(0, Math.min(1, opts.flash || 0));
+      if (level >= 2) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(1, 0.38);
+        for (let lv = 2; lv <= level; lv++) {
+          ctx.save();
+          ctx.rotate(-this.time * (1.2 + lv * 0.4));
+          const rr = 44 + Math.min(14, combo * 2) + (lv - 1) * 14 + flash * 10;
+          ctx.strokeStyle = lv >= 3 ? `rgba(140, 244, 255, ${0.7 + flash * 0.3})` : `rgba(255, 236, 150, ${0.66 + flash * 0.34})`;
+          ctx.lineWidth = 2.2 + flash * 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, rr, 0, Math.PI * 2);
+          ctx.stroke();
+          // 环上符文刻点
+          ctx.fillStyle = ctx.strokeStyle;
+          for (let k = 0; k < 8; k++) {
+            const a = (Math.PI * 2 * k) / 8;
+            ctx.beginPath();
+            ctx.arc(Math.cos(a) * rr, Math.sin(a) * rr, 2.6 + flash * 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+        ctx.restore();
+      }
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(1, 0.38);

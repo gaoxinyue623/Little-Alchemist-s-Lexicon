@@ -9,6 +9,12 @@
  */
 (function () {
   const mods = (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES) || {};
+  // 「魔杖光效」装扮配色：[内芯, 中圈, 外沿]
+  const STAFF_FX_COLORS = {
+    staff_aurora: ['rgba(232, 255, 246, 0.96)', 'rgba(124, 245, 200, 0.58)', 'rgba(80, 220, 180, 0)'],
+    staff_rose: ['rgba(255, 242, 248, 0.96)', 'rgba(255, 143, 184, 0.58)', 'rgba(255, 110, 160, 0)'],
+    staff_moon: ['rgba(250, 252, 255, 0.98)', 'rgba(200, 220, 255, 0.62)', 'rgba(170, 200, 255, 0)']
+  };
   const bridge = mods.bridge || require('../platform/bridge');
   const rigManifest = mods.rigManifest || require('./rigManifest');
 
@@ -51,6 +57,9 @@
 
       // 当前计算出的杖顶世界坐标
       this.muzzleWorld = { x: this.x, y: this.y - 60 };
+      // 帽尖吊坠发光强度（0~1，阶位晋升时使用）与吊坠世界坐标
+      this.charmGlow = 0;
+      this.charmWorld = { x: this.x, y: this.y - 100 };
 
       this.setGender(genderId);
     }
@@ -194,10 +203,13 @@
         this.flightTrailTimer -= dt;
         if (this.flightTrailTimer <= 0 && vfx) {
           this.flightTrailTimer = 0.055;
+          const stMod = mods.storage || null;
+          const trail = stMod ? stMod.loadProfile().equippedTrail : 'gold';
+          const burstTheme = trail === 'cyan' ? 'cyan' : trail === 'sakura' ? 'emerald' : 'gold';
           vfx.spawnBurst(
             this.x - this.renderFacing * 10,
             this.y - 26 + Math.sin(this.animTime * 5) * 4,
-            this.genderId === 'girl' ? 'gold' : 'cyan',
+            burstTheme,
             2
           );
         }
@@ -518,12 +530,63 @@
       drawSingleEye(eyes.right);
     }
 
+    _drawHatOrnament(ctx, id, x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#5A3410';
+      if (id === 'hat_star') {
+        ctx.fillStyle = '#FFD54F';
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const r = i % 2 === 0 ? 20 : 8.5;
+          const a = -Math.PI / 2 + (Math.PI * i) / 5;
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (id === 'hat_feather') {
+        ctx.rotate(-0.7);
+        ctx.fillStyle = '#4FC3D9';
+        ctx.beginPath();
+        ctx.ellipse(0, -18, 9, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, 6);
+        ctx.lineTo(0, -38);
+        ctx.stroke();
+      } else if (id === 'hat_flower') {
+        ctx.fillStyle = '#F48FB1';
+        for (let i = 0; i < 5; i++) {
+          const a = (Math.PI * 2 * i) / 5;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * 10, Math.sin(a) * 10, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#FFE07A';
+        ctx.beginPath();
+        ctx.arc(0, 0, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     render(ctx) {
       const rig = this.rig;
       const parts = rig.parts;
       const pose = this.smoothPose || this._computePose();
       const centerX = rig.canvasW * 0.5;
       const footY = rig.footY;
+      const stMods = (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES) || {};
+      const cosmetics = this.cosmeticsOverride !== undefined
+        ? this.cosmeticsOverride
+        : stMods.storage && stMods.storage.getEquippedCosmetics
+        ? stMods.storage.getEquippedCosmetics()
+        : null;
 
       // 立体 3D 转身：绝不将宽度压到 0（告别纸片人），改为圆柱体最小宽度 0.62 + 前后部件深度视差错位 + 轻盈垫步起跳
       let turnScaleX = 1;
@@ -613,6 +676,34 @@
       this._drawPart(ctx, parts.body, 0, 0, 0);
       this._drawEyesOverlay(ctx, pose);
       this._drawPart(ctx, parts.charm, -turnDepthShift * 0.7, 0, pose.charmRot);
+      // 帽尖吊坠：计算坠尖位置（供外部擒星辉），晋升时叠加呼吸金光
+      if (parts.charm) {
+        const cp = parts.charm;
+        const lx = cp.w * 0.5 - cp.pivotX;
+        const ly = (cp.h - cp.pivotY) * 0.85;
+        const cc = Math.cos(pose.charmRot);
+        const ss = Math.sin(pose.charmRot);
+        const gx = cp.anchorX - turnDepthShift * 0.7 + lx * cc - ly * ss;
+        const gy = cp.anchorY + lx * ss + ly * cc;
+        this.charmWorld.x = this.x + (gx + pose.pelvisX - centerX) * this.scale * (this.renderFacing >= 0 ? 1 : -1);
+        this.charmWorld.y = this.y + (gy + pose.pelvisY + turnHopY - footY) * this.scale;
+        if (this.charmGlow > 0.02) {
+          const pulse = 1 + Math.sin(this.animTime * 8) * 0.18;
+          const cr = 52 * this.charmGlow * pulse;
+          const cg = ctx.createRadialGradient(gx, gy, 2, gx, gy, cr);
+          cg.addColorStop(0, `rgba(255, 252, 214, ${0.95 * this.charmGlow})`);
+          cg.addColorStop(0.4, `rgba(255, 220, 110, ${0.55 * this.charmGlow})`);
+          cg.addColorStop(1, 'rgba(255, 210, 90, 0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.arc(gx, gy, cr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // 帽饰（真言碎片兑换 / 试穿券）：绘制在帽尖吊坠挂点
+        if (cosmetics && cosmetics.hat) {
+          this._drawHatOrnament(ctx, cosmetics.hat, cp.anchorX - turnDepthShift * 0.7, cp.anchorY);
+        }
+      }
       this._drawPart(ctx, parts.staff, pose.staffX + turnDepthShift * 0.9, pose.staffY, pose.staffRot);
 
       // 3D 转身瞬间的圆柱体边缘暖光扫掠（增强人物立体轮廓体积感）
@@ -643,10 +734,15 @@
         ctx.restore();
       }
 
-      // 魔杖顶端晶石/提灯实时呼吸辉光
-      const glowR = 24 * pose.staffGlow;
+      // 魔杖顶端晶石/提灯实时呼吸辉光（可被「魔杖光效」装扮替换配色）
+      const staffFx = cosmetics && cosmetics.staff ? STAFF_FX_COLORS[cosmetics.staff] : null;
+      const glowR = 24 * pose.staffGlow * (staffFx ? 1.2 : 1);
       const gGrad = ctx.createRadialGradient(localStaffX, localStaffY, 2, localStaffX, localStaffY, glowR);
-      if (this.genderId === 'girl') {
+      if (staffFx) {
+        gGrad.addColorStop(0, staffFx[0]);
+        gGrad.addColorStop(0.45, staffFx[1]);
+        gGrad.addColorStop(1, staffFx[2]);
+      } else if (this.genderId === 'girl') {
         gGrad.addColorStop(0, 'rgba(255, 252, 235, 0.92)');
         gGrad.addColorStop(0.45, 'rgba(255, 206, 158, 0.48)');
         gGrad.addColorStop(1, 'rgba(255, 190, 140, 0)');
@@ -680,29 +776,58 @@
 
     setTier(ageTier) {
       this.ageTier = ageTier;
+      this.state = 'idle';
+      this.stateTime = 0;
+      bridge.loadImage('assets/sprites/boss-lantern.png');
+      bridge.loadImage('assets/sprites/boss-golem.png');
+      bridge.loadImage('assets/ui/prism-core.png');
+      bridge.loadImage('assets/ui/prism-ring.png');
       if (ageTier === 'middle') {
-        this.kind = 'prism';
+        this.kind = 'crystal_drake';
         this.name = '星环虹晶兽';
-        bridge.loadImage('assets/ui/prism-core.png');
-        bridge.loadImage('assets/ui/prism-ring.png');
       } else if (ageTier === 'senior') {
         this.kind = 'golem';
         this.name = '古林岩巨像';
-        bridge.loadImage('assets/sprites/boss-golem.png');
       } else {
         this.kind = 'lantern';
         this.name = '迷雾灯笼精';
-        bridge.loadImage('assets/sprites/boss-lantern.png');
       }
     }
 
+    setAppearance(bossType, bossName) {
+      this.state = 'idle';
+      this.stateTime = 0;
+      this.mistTint = null;
+      this.kind = bossType || 'lantern';
+      if (bossName) this.name = bossName;
+    }
+
+    /** 迷雾幻灵按学科染色（净化小远征中的迷雾小精灵） */
+    setMistTint(tint) {
+      this.mistTint = tint || null;
+    }
+
     playHit() {
+      if (this.state === 'defeated') return;
       this.state = 'hit';
       this.stateTime = 0;
     }
 
     playAttack() {
+      if (this.state === 'defeated') return;
       this.state = 'attack';
+      this.stateTime = 0;
+    }
+
+    playDefeated() {
+      this.state = 'defeated';
+      this.stateTime = 0;
+    }
+
+    /** 超时做鬼脸（左右摇头 + 吐舌，俏皮不嘲讽） */
+    playGrimace() {
+      if (this.state === 'defeated') return;
+      this.state = 'grimace';
       this.stateTime = 0;
     }
 
@@ -713,6 +838,8 @@
         this.state = 'idle';
       } else if (this.state === 'attack' && this.stateTime > 0.52) {
         this.state = 'idle';
+      } else if (this.state === 'grimace' && this.stateTime > 1.1) {
+        this.state = 'idle';
       }
     }
 
@@ -722,8 +849,17 @@
       let sx = 1;
       let sy = 1 + Math.sin(this.time * 3.1) * 0.025;
       let rot = Math.sin(this.time * 1.9) * 0.04;
+      let alpha = 1;
 
-      if (this.state === 'hit') {
+      if (this.state === 'defeated') {
+        const p = Math.min(1, this.stateTime / 0.75);
+        oy -= p * 26;
+        sx = Math.max(0.05, 1 - p * 0.85);
+        sy = Math.max(0.05, 1 - p * 0.85);
+        rot = p * 2.4;
+        alpha = Math.max(0, 1 - p);
+        if (alpha <= 0.02) return;
+      } else if (this.state === 'hit') {
         const k = 1 - this.stateTime / 0.44;
         ox = 14 * k + Math.sin(this.stateTime * 55) * 6 * k;
         sx = 1 - 0.16 * Math.sin(k * Math.PI);
@@ -735,9 +871,15 @@
         sx = 1 + 0.1 * lunge;
         sy = 1 + 0.1 * lunge;
         rot = -0.14 * lunge;
+      } else if (this.state === 'grimace') {
+        const g = Math.min(1, this.stateTime / 1.1);
+        rot = Math.sin(this.stateTime * 16) * 0.16 * (1 - g * 0.5);
+        sx = 1 + Math.sin(this.stateTime * 12) * 0.06;
+        sy = 1 - Math.sin(this.stateTime * 12) * 0.05;
       }
 
       ctx.save();
+      ctx.globalAlpha = alpha;
       ctx.translate(this.x + ox, this.y + oy);
 
       // 地面投影
@@ -756,26 +898,167 @@
       ctx.rotate(rot);
       ctx.scale(sx, sy);
 
-      if (this.kind === 'prism') {
+      if (this.kind === 'crystal_drake' || this.kind === 'prism') {
+        // 虹晶飞龙：旋转星环 + 棱晶核 + 拍打青色晶翼
+        const flap = Math.sin(this.time * 6) * 0.25;
+        ctx.save();
+        ctx.fillStyle = 'rgba(116, 236, 255, 0.62)';
+        ctx.strokeStyle = '#2B5B78';
+        ctx.lineWidth = 2;
+        [-1, 1].forEach((side) => {
+          ctx.save();
+          ctx.scale(side, 1);
+          ctx.rotate(flap);
+          ctx.beginPath();
+          ctx.moveTo(16, -4);
+          ctx.quadraticCurveTo(56, -34, 62, -4);
+          ctx.quadraticCurveTo(44, 14, 18, 10);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        });
+        ctx.restore();
         const ringTex = bridge.getTexture('assets/ui/prism-ring.png');
         const coreTex = bridge.getTexture('assets/ui/prism-core.png');
         if (ringTex && ringTex.loaded) {
           ctx.save();
           ctx.rotate(this.time * 0.9);
-          ctx.drawImage(ringTex.img, -58, -58, 116, 116);
+          ctx.drawImage(ringTex.img, -54, -54, 108, 108);
           ctx.restore();
         }
         if (coreTex && coreTex.loaded) {
-          ctx.drawImage(coreTex.img, -44, -44, 88, 88);
+          ctx.drawImage(coreTex.img, -42, -42, 84, 84);
+        }
+      } else if (this.kind === 'mist_wisp') {
+        // 迷雾幻灵：紫青水彩幽雾团 + 俏皮发光金眼 + 飘荡触须
+        const tint = this.mistTint;
+        const g = ctx.createRadialGradient(0, -6, 8, 0, 0, 52);
+        g.addColorStop(0, tint ? tint.light : '#E8DCFF');
+        g.addColorStop(0.55, tint ? tint.mid : '#8A74C8');
+        g.addColorStop(1, 'rgba(72, 54, 128, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, 52, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = tint ? tint.body : '#6B58A6';
+        ctx.strokeStyle = tint ? tint.line : '#2D1E4A';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, -6, 30, Math.PI, 0);
+        ctx.quadraticCurveTo(32, 24, 18, 34 + Math.sin(this.time * 5) * 4);
+        ctx.quadraticCurveTo(4, 22, 0, 36 - Math.sin(this.time * 5) * 4);
+        ctx.quadraticCurveTo(-8, 22, -20, 34 + Math.sin(this.time * 5) * 4);
+        ctx.quadraticCurveTo(-32, 24, -30, -6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 狡黠发光金眼
+        ctx.fillStyle = '#FFE87A';
+        ctx.beginPath();
+        ctx.ellipse(-10, -4, 5.5, 4, -0.2, 0, Math.PI * 2);
+        ctx.ellipse(10, -4, 5.5, 4, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (this.kind === 'flame_imp') {
+        // 烟火小精：跃动暖橙火焰身躯 + 炽热火冠 + 俏皮表情
+        const fg = ctx.createRadialGradient(0, 0, 6, 0, 0, 54);
+        fg.addColorStop(0, 'rgba(255, 242, 168, 0.92)');
+        fg.addColorStop(0.55, 'rgba(245, 126, 56, 0.65)');
+        fg.addColorStop(1, 'rgba(220, 64, 32, 0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(0, 0, 54, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#F27D38';
+        ctx.strokeStyle = '#4A2010';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(0, -44 + Math.sin(this.time * 8) * 3);
+        ctx.quadraticCurveTo(32, -16, 28, 14);
+        ctx.quadraticCurveTo(22, 34, 0, 34);
+        ctx.quadraticCurveTo(-22, 34, -28, 14);
+        ctx.quadraticCurveTo(-32, -16, 0, -44 + Math.sin(this.time * 8) * 3);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#FFF5B8';
+        ctx.beginPath();
+        ctx.arc(-9, 4, 5, 0, Math.PI * 2);
+        ctx.arc(9, 4, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#3D1C0E';
+        ctx.beginPath();
+        ctx.arc(-9, 4, 2.3, 0, Math.PI * 2);
+        ctx.arc(9, 4, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (this.kind === 'star_whale') {
+        // 深海星鲸：青靛星辰飞鲸 + 摆动星尾 + 身上闪烁星座光点
+        const tailSwing = Math.sin(this.time * 4.2) * 8;
+        ctx.fillStyle = '#3B7EA8';
+        ctx.strokeStyle = '#1B3852';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(-6, 0, 38, 25, -0.06, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 星鲸尾鳍
+        ctx.beginPath();
+        ctx.moveTo(28, 0);
+        ctx.quadraticCurveTo(46, -18 + tailSwing, 52, -12 + tailSwing);
+        ctx.quadraticCurveTo(42, 4, 50, 18 + tailSwing);
+        ctx.quadraticCurveTo(36, 12, 26, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 腹部浅白与星座光点
+        ctx.fillStyle = '#D9F4FF';
+        ctx.beginPath();
+        ctx.ellipse(-10, 12, 24, 9, 0, 0, Math.PI);
+        ctx.fill();
+        ctx.fillStyle = '#FFE88A';
+        for (let s = 0; s < 4; s++) {
+          ctx.beginPath();
+          ctx.arc(-20 + s * 11, -8 + (s % 2) * 5, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#182C3E';
+        ctx.beginPath();
+        ctx.arc(-28, -2, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (this.kind === 'golem') {
+        const tex = bridge.getTexture('assets/sprites/boss-golem.png');
+        if (tex && tex.loaded) {
+          ctx.drawImage(tex.img, -62, -62, 124, 124);
         }
       } else {
-        const path =
-          this.kind === 'golem' ? 'assets/sprites/boss-golem.png' : 'assets/sprites/boss-lantern.png';
-        const tex = bridge.getTexture(path);
-        const size = this.kind === 'golem' ? 124 : 108;
+        const tex = bridge.getTexture('assets/sprites/boss-lantern.png');
         if (tex && tex.loaded) {
-          ctx.drawImage(tex.img, -size * 0.5, -size * 0.5, size, size);
+          ctx.drawImage(tex.img, -54, -54, 108, 108);
         }
+      }
+
+      // 鬼脸：吐出粉色小舌头 + 眯眼弧线
+      if (this.state === 'grimace') {
+        const tongue = Math.min(1, this.stateTime / 0.18) * (1 + Math.sin(this.stateTime * 18) * 0.12);
+        ctx.fillStyle = '#FF8FA3';
+        ctx.strokeStyle = '#5A1E2A';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(0, 22 + 4 * tongue, 7, 8 * tongue, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#2A160C';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(-11, -2, 5, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.moveTo(16, -2);
+        ctx.arc(11, -2, 5, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.stroke();
       }
 
       ctx.restore();
@@ -783,7 +1066,7 @@
   }
 
   /**
-   * 树屋炼金工坊猫头鹰助教动态组件
+   * 树屋炼金工坊猫头鹰助教动态组件（支持开心/思考/惊讶/伸翅指路表情反馈）
    */
   class OwlActor {
     constructor() {
@@ -791,31 +1074,101 @@
       this.y = 216;
       this.time = 0;
       this.cheerTimer = 0;
+      this.mood = 'idle'; // idle | happy | thinking | surprised | pointing
+      this.moodTimer = 0;
       bridge.loadImage('assets/sprites/owl-scholar.png');
+    }
+
+    setMood(mood, duration = 1.8) {
+      this.mood = mood || 'idle';
+      this.moodTimer = duration;
+      if (mood === 'happy' || mood === 'surprised') {
+        this.cheerTimer = Math.max(this.cheerTimer, 0.9);
+      }
     }
 
     cheer() {
       this.cheerTimer = 0.9;
+      this.setMood('happy', 1.4);
     }
 
     update(dt) {
       this.time += dt;
       if (this.cheerTimer > 0) this.cheerTimer = Math.max(0, this.cheerTimer - dt);
+      if (this.moodTimer > 0) {
+        this.moodTimer = Math.max(0, this.moodTimer - dt);
+        if (this.moodTimer <= 0 && this.mood !== 'pointing') {
+          this.mood = 'idle';
+        }
+      }
     }
 
     render(ctx) {
       const tex = bridge.getTexture('assets/sprites/owl-scholar.png');
       if (!tex || !tex.loaded) return;
-      const cheering = this.cheerTimer > 0;
-      const hop = cheering ? Math.abs(Math.sin(this.time * 14)) * 14 : Math.sin(this.time * 2.6) * 2.5;
-      const rot = cheering ? Math.sin(this.time * 16) * 0.14 : Math.sin(this.time * 1.8) * 0.04;
-      const sx = cheering ? 1 + Math.sin(this.time * 24) * 0.08 : 1;
+      const cheering = this.cheerTimer > 0 || this.mood === 'happy';
+      const surprised = this.mood === 'surprised';
+      const thinking = this.mood === 'thinking';
+      const pointing = this.mood === 'pointing';
+      const hop = surprised
+        ? Math.abs(Math.sin(this.time * 18)) * 18
+        : cheering
+        ? Math.abs(Math.sin(this.time * 14)) * 14
+        : Math.sin(this.time * 2.6) * 2.5;
+      const rot = thinking
+        ? -0.16 + Math.sin(this.time * 3) * 0.04
+        : pointing
+        ? -0.12
+        : cheering || surprised
+        ? Math.sin(this.time * 16) * 0.14
+        : Math.sin(this.time * 1.8) * 0.04;
+      const sx = surprised ? 1.12 : cheering ? 1 + Math.sin(this.time * 24) * 0.08 : 1;
 
       ctx.save();
       ctx.translate(this.x, this.y - hop);
       ctx.rotate(rot);
-      ctx.scale(sx, 1);
+      ctx.scale(sx, surprised ? 1.1 : 1);
       ctx.drawImage(tex.img, -42, -36, 84, 72);
+
+      // 表情叠加（不破坏原画，增强情绪表达）
+      if (this.mood === 'happy') {
+        ctx.strokeStyle = '#FFE07A';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(-11, -10, 5, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.moveTo(16, -10);
+        ctx.arc(11, -10, 5, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+      } else if (surprised) {
+        ctx.strokeStyle = '#FFF59D';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(-11, -10, 6.5, 0, Math.PI * 2);
+        ctx.moveTo(17.5, -10);
+        ctx.arc(11, -10, 6.5, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (thinking) {
+        ctx.font = '900 13px "PingFang SC", sans-serif';
+        ctx.fillStyle = '#FFE88A';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('?', 22, -26 + Math.sin(this.time * 5) * 2);
+      } else if (pointing) {
+        // 伸出左侧小翅膀向左下方瓶子方向轻轻挥动指路
+        const wave = Math.sin(this.time * 8) * 0.18;
+        ctx.save();
+        ctx.translate(-26, 6);
+        ctx.rotate(0.65 + wave);
+        ctx.fillStyle = '#B88450';
+        ctx.strokeStyle = '#4A2B14';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(-12, 6, 16, 7, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
       ctx.restore();
     }
   }

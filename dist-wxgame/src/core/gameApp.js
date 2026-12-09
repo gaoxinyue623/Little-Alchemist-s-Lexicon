@@ -80,10 +80,12 @@
       this.currentScene = this.worldScene;
       this.modals = new StorybookModals(this);
 
-      // 水墨云雾转场遮罩
+      // 水墨云雾转场遮罩与防沉迷游玩计时累加器
       this.fadeAlpha = 0;
       this.toastText = '';
       this.toastTimer = 0;
+      this.playTimeAccum = 0;
+      this.warned25Min = false;
 
       this._bindEvents();
     }
@@ -143,6 +145,24 @@
       this.toastTimer = seconds;
     }
 
+    /** 每日星辉委托完成轻量庆祝（只弹暖心提示 + 星辉火花，不弹复杂弹窗；低龄段配语音） */
+    celebrateCommissions(list) {
+      if (!Array.isArray(list) || list.length === 0) return;
+      const first = list[0];
+      const msg = `星辉委托完成：${first.title}（${first.rewardText}）`;
+      this.showToast(msg, 2.8);
+      if (this.audio) {
+        this.audio.playMatch();
+        const profile = this.storage && this.storage.loadProfile ? this.storage.loadProfile() : null;
+        if (profile && profile.ageTier === 'junior' && this.audio.speakPraise) {
+          this.audio.speakPraise('星辉委托完成啦，真棒');
+        }
+      }
+      if (this.vfx) {
+        this.vfx.spawnBurst(this.runtime.width * 0.5, this.runtime.height * 0.34, 'gold', 14);
+      }
+    }
+
     openCreatorModal() {
       this.modals.openCreator();
     }
@@ -153,6 +173,14 @@
 
     openCampModal() {
       this.modals.openCamp();
+    }
+
+    openShopModal() {
+      this.modals.openShop();
+    }
+
+    openRestModal(reason = 'time') {
+      this.modals.openRest(reason);
     }
 
     switchScene(key, params = {}) {
@@ -175,22 +203,43 @@
     }
 
     startCampaignStage({ regionId, stageIndex }) {
+      const anti = this.storage.consumeEnergy(1);
+      if (!anti.ok) {
+        this.openRestModal(anti.reason);
+        return false;
+      }
       const profile = this.storage.loadProfile();
       const rid = regionId || profile.selectedSubject || 'all';
+      const campaign = this.stageCampaign.getRegionCampaign(rid);
       const st = this.stageCampaign.getStageConfig(rid, stageIndex || 1);
+      const stageEvMod = (globalThis.FLA_MODULES && globalThis.FLA_MODULES.stageEventConfig) || require('../../data/stageEventConfig');
+      const stageEvent = stageEvMod.getStageEvent({
+        dateKey: this.storage.getTodayKey(),
+        regionId: rid,
+        stageIndex: st.index,
+        stageModes: campaign.stages.map((s) => s.mode)
+      });
       this.switchScene(st.mode, {
         subject: rid,
         regionId: rid,
         stageIndex: st.index,
         stageConfig: st,
+        stageEvent,
         questionStyle: st.questionStyle || 'choice',
-        count: st.count || 5,
+        count: st.count || 6,
         ageTier: profile.ageTier || 'junior',
         reviewOnly: false
       });
+      return true;
     }
 
     startTrial(mode, extraParams = {}) {
+      // 健康守护底线：任何试炼入口均不得突破每日护眼时长上限
+      const anti = this.storage.getAntiAddictionStatus();
+      if (anti.timeExceeded) {
+        this.openRestModal('time');
+        return false;
+      }
       const profile = this.storage.loadProfile();
       if (this.audio) this.audio.playTap();
       bridge.vibrate(true);
@@ -207,8 +256,39 @@
         regionId: extraParams.regionId || null,
         stageIndex: extraParams.stageIndex || null,
         stageConfig: extraParams.stageConfig || null,
-        questionStyle: extraParams.questionStyle || 'choice'
+        questionStyle: extraParams.questionStyle || 'choice',
+        count: extraParams.count || undefined,
+        expedition: Boolean(extraParams.expedition)
       });
+    }
+
+    /**
+     * 迷雾小精灵「净化小远征」：3 题一轮，只从错题手札出题
+     * - 不消耗体力；护眼时长已用尽时不开启（进入后仍按常规计入护眼时长）
+     */
+    startPurifyExpedition(subject = 'all') {
+      const anti = this.storage.getAntiAddictionStatus();
+      if (anti.timeExceeded) {
+        this.openRestModal('time');
+        return false;
+      }
+      const profile = this.storage.loadProfile();
+      const pool = profile.mistakes.filter(
+        (m) => Array.isArray(m.options) && m.options.length >= 2 && (subject === 'all' || m.subject === subject)
+      );
+      if (pool.length === 0) {
+        this.showToast('这个分卷暂时没有可净化的迷雾小精灵', 2.2);
+        return false;
+      }
+      const purifyMod = (globalThis.FLA_MODULES && globalThis.FLA_MODULES.purifyConfig) || require('../../data/purifyConfig');
+      this.startTrial('quiz', {
+        subject,
+        reviewOnly: true,
+        expedition: true,
+        count: purifyMod.PURIFY.roundSize,
+        questionStyle: 'choice'
+      });
+      return true;
     }
 
     start() {
@@ -226,6 +306,22 @@
       this.vfx.update(dt);
       this.currentScene.update(dt);
       this.modals.update(dt);
+
+      // 防沉迷健康时长统计（每累计 5 秒落盘一次，满 25 分钟提醒，满 30 分钟温和护眼休息）
+      if (this.currentSceneKey !== 'world' && !this.modals.activeModal) {
+        this.playTimeAccum += dt;
+        if (this.playTimeAccum >= 5) {
+          this.storage.addPlaySeconds(5);
+          this.playTimeAccum -= 5;
+          const anti = this.storage.getAntiAddictionStatus();
+          if (!this.warned25Min && anti.remainSeconds <= 300 && anti.remainSeconds > 0) {
+            this.warned25Min = true;
+            this.showToast('已修行 25 分钟，5 分钟后将进入护眼休息哦~', 3.2);
+          } else if (anti.timeExceeded) {
+            this.openRestModal('time');
+          }
+        }
+      }
 
       if (this.fadeAlpha > 0) {
         this.fadeAlpha = Math.max(0, this.fadeAlpha - dt * 2.4);

@@ -12,6 +12,7 @@
   const bridge = mods.bridge || require('../platform/bridge');
   const ui = mods.storybookUi || require('../ui/storybookUi');
   const { MagePuppetRig } = mods.actors || require('../actors/magePuppet');
+  const { WorldExploreLayer } = mods.worldExploreLayer || require('./worldExploreLayer');
 
   const MAP_NATIVE_ASPECT = 768 / 1376;
 
@@ -111,6 +112,9 @@
       this.camStartX = 0;
       this.camStartY = 0;
       this.zoomedIn = false;
+      this.commissionCardOpen = false;
+      // 探索趣味层：装饰物点击、每日迷雾小径、今日高光、轻量环境动效
+      this.explore = new WorldExploreLayer(this);
     }
 
     _getDockHeight() {
@@ -177,6 +181,10 @@
       this.mage.y = pos.y;
       this.mage.setFlying(false);
       this.mage.setWalking(false);
+      this.explore.cancelDetour();
+      this.explore.fogEvent = null;
+      this.commissionCardOpen = false;
+      this.explore.refreshPlan();
 
       // 初始将摄像机柔和对齐到当前所在秘境附近
       this._focusCameraOnWorldPoint(pos.x, pos.y, mapRect, wf, 1.0);
@@ -206,7 +214,9 @@
       bridge.vibrate(true);
 
       const targetBiome = BIOME_NODES.find((b) => b.id === subjectId) || BIOME_NODES[3];
-      if (prevSubj === subjectId && !this.flightAnim && this.pathQueue.length === 0) {
+      const wasDetour = this.explore.controlsMage;
+      this.explore.cancelDetour();
+      if (prevSubj === subjectId && !this.flightAnim && this.pathQueue.length === 0 && !wasDetour) {
         this.mage.playCast();
         this.app.openRegionMap(subjectId);
         return;
@@ -302,6 +312,8 @@
             return true;
           }
         }
+        // 非关卡装饰物 / 今日迷雾小径
+        if (this.explore.handleTap(worldPt, wf)) return true;
       }
       return false;
     }
@@ -362,6 +374,10 @@
           this.mage.setFlying(false);
           this.app.vfx.spawnBurst(this.mage.x, this.mage.y - 24, 'gold', 14);
         }
+      } else if (this.explore.controlsMage) {
+        // 跑向装饰物 / 迷雾小径，结束后小跑回当前秘境站位
+        const wp = WAYPOINTS[this.currentWaypointId] || WAYPOINTS.n_center;
+        this.explore.updateMage(dt, wf, this._normToWorld(wp.rx, wp.ry, wf));
       } else {
         // 静止时严格锚定在当前秘境节点上，防止屏幕尺寸变化偏移
         const wp = WAYPOINTS[this.currentWaypointId];
@@ -375,6 +391,7 @@
       }
 
       this.mage.update(dt, this.app.vfx);
+      this.explore.update(dt);
     }
 
     /**
@@ -656,6 +673,29 @@
 
       ui.drawIcon(ctx, b.icon, -13, -13, 26, 26);
 
+      // 路标冒星光：3 颗上升闪烁的小星（确定性动画，无粒子分配）
+      for (let k = 0; k < 3; k++) {
+        const sp = (this.time * 0.55 + k / 3 + b.rx) % 1;
+        const sx = Math.sin(k * 2.1 + this.time * 1.3 + b.ry * 7) * 15;
+        const sy = -22 - sp * 28;
+        const sr = 2.2 + (1 - sp) * 2.2;
+        ctx.save();
+        ctx.globalAlpha = Math.sin(sp * Math.PI) * (active ? 1 : 0.75);
+        ctx.fillStyle = active ? '#FFF1A0' : '#FFF8DA';
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - sr);
+        ctx.lineTo(sx + sr * 0.3, sy - sr * 0.3);
+        ctx.lineTo(sx + sr, sy);
+        ctx.lineTo(sx + sr * 0.3, sy + sr * 0.3);
+        ctx.lineTo(sx, sy + sr);
+        ctx.lineTo(sx - sr * 0.3, sy + sr * 0.3);
+        ctx.lineTo(sx - sr, sy);
+        ctx.lineTo(sx - sr * 0.3, sy - sr * 0.3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
       // 3D 斜面木刻路牌（带底部厚度立体棱边）
       ui.roundRectPath(ctx, -33, 17.5, 66, 18, 6);
       ctx.fillStyle = '#2B1A0E';
@@ -728,6 +768,7 @@
 
       // (b) 地表 2.5D 动态环境细节（踏步石、自转星盘、飞瀑、飘叶、暖灯炊烟、波光）
       this._renderLivingDioramaDetails(ctx, wf, profile.selectedSubject);
+      this.explore.renderGround(ctx, wf);
 
       // (c) Y 轴深度遮挡排序层：秘境立体图腾与行走小法师按脚底 Y 坐标前后遮挡绘制
       const renderables = BIOME_NODES.map((b) => {
@@ -745,6 +786,7 @@
       for (const item of renderables) {
         item.draw();
       }
+      this.explore.renderBubble(ctx);
 
       // 世界空间粒子
       vfx.render(ctx);
@@ -850,6 +892,76 @@
       ctx.strokeStyle = '#3B2516';
       ctx.stroke();
 
+      // 轻量「每日星辉委托」小挂签（无红点催促、随缘点开）
+      const commStatus = storage.getDailyCommissionStatus();
+      const commY = stripY + 30;
+      ui.roundRectPath(ctx, 10, commY, 106, 24, 12);
+      ctx.fillStyle = commStatus.doneCount >= commStatus.total ? 'rgba(66, 118, 76, 0.9)' : 'rgba(84, 58, 36, 0.86)';
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = '#E8C97E';
+      ctx.stroke();
+      ui.drawIcon(ctx, 'assets/ui/star-gem.png', 16, commY + 4, 16, 16);
+      ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
+      ctx.fillStyle = '#FFF8E8';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`星辉委托 ${commStatus.doneCount}/${commStatus.total}`, 36, commY + 12.5);
+      hitZones.add('toggle-daily-commissions', 10, commY, 106, 24, () => {
+        this.commissionCardOpen = !this.commissionCardOpen;
+        if (this.app.audio) this.app.audio.playTap();
+      });
+
+      // 每日 12 题达标后亮起可领取的【每日修行宝箱】徽章
+      if (!profile.dailyChestClaimed && (profile.todayCorrect || 0) >= (profile.dailyGoalCorrect || 12)) {
+        const chestPulse = 1 + Math.sin(this.time * 8) * 0.06;
+        ctx.save();
+        ctx.translate(202, topY + 26);
+        ctx.scale(chestPulse, chestPulse);
+        ui.drawGoldButton(ctx, -34, -14, 68, 28, '领宝箱', { fontSize: 11.5, r: 12 });
+        ctx.restore();
+        hitZones.add('claim-daily-chest', 168, topY + 10, 68, 32, () => {
+          const res = storage.claimDailyChest();
+          if (this.app.audio) {
+            if (res.ok) this.app.audio.playWin();
+            else this.app.audio.playTap();
+          }
+          if (res.ok) this.app.vfx.spawnBurst(202, topY + 26, 'gold', 24);
+          this.app.showToast(res.msg, 2.6);
+        });
+      }
+
+      // 首次进入的极简猫头鹰轻引导气泡（按实际文字宽度自适应胶囊尺寸，绝不超出边框）
+      if (profile.characterCreated && (profile.onboardingStep || 0) < 1 && !this.app.modals.activeModal) {
+        const tipText = '点选秘境飞往目的地，再点右下进关卡（点此关闭）';
+        ctx.save();
+        ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
+        const maxTipW = W - 24;
+        let measured = ctx.measureText(tipText).width;
+        if (measured > maxTipW - 24) {
+          ctx.font = '800 9.5px "Songti SC", "PingFang SC", serif';
+          measured = ctx.measureText(tipText).width;
+        }
+        const tipW = Math.min(maxTipW, Math.ceil(measured) + 26);
+        const tipX = (W - tipW) * 0.5;
+        const tipY = mapRect.h - 44;
+        ui.roundRectPath(ctx, tipX, tipY, tipW, 32, 16);
+        ctx.fillStyle = 'rgba(54, 34, 18, 0.90)';
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = '#FFE496';
+        ctx.stroke();
+        ctx.fillStyle = '#FFF8E8';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tipText, W * 0.5, tipY + 16.5);
+        ctx.restore();
+        hitZones.add('dismiss-onboarding', tipX, tipY, tipW, 32, () => {
+          storage.advanceOnboarding(1);
+          if (this.app.audio) this.app.audio.playTap();
+        });
+      }
+
       storage.AGE_TIERS.forEach((tier, idx) => {
         const px = 12 + idx * 51;
         const active = profile.ageTier === tier.id;
@@ -935,8 +1047,16 @@
           fn: () => this.app.openCampModal()
         },
         {
-          id: 'toggle-zoom',
+          id: 'open-shop',
           y: topY + 160,
+          icon: 'assets/ui/potion-red.png',
+          label: '道具坊',
+          badge: 0,
+          fn: () => this.app.openShopModal()
+        },
+        {
+          id: 'toggle-zoom',
+          y: topY + 214,
           icon: 'assets/ui/biome-all.png',
           label: this.zoomedIn ? '全览' : '近景',
           badge: 0,
@@ -991,6 +1111,7 @@
       const dockY = mapRect.h;
       const dockH = H - dockY;
       const regionSummary = storage.getRegionProgressSummary(profile, profile.selectedSubject);
+      const anti = storage.getAntiAddictionStatus();
       ctx.save();
       const dockGrad = ctx.createLinearGradient(0, dockY, 0, H);
       dockGrad.addColorStop(0, '#BC8D5F');
@@ -1024,14 +1145,18 @@
       ctx.font = '800 11px "Songti SC", "PingFang SC", serif';
       ctx.fillStyle = '#FFE499';
       ctx.fillText(
-        `已通关 ${regionSummary.clearedCount}/${regionSummary.totalStages} 关 · 集星 ${regionSummary.earnedStars}/${regionSummary.maxStars}`,
+        `已通关 ${regionSummary.clearedCount}/${regionSummary.totalStages}关 · 体力 ${anti.energy}/${anti.maxEnergy} · 剩余${anti.remainMinutes}分`,
         68,
         dockY + 34
       );
 
-      ctx.font = '700 10px "Songti SC", "PingFang SC", serif';
-      ctx.fillStyle = '#F2DEC0';
-      ctx.fillText(`${tierMeta.badge} · 再次点击路标或按钮进入秘境地图`, 68, dockY + 50);
+      // 秘境入口「今日高光」（按日期种子，同一天保持不变）
+      const highlight = this.explore.getHighlight(profile.selectedSubject || 'all', profile.gender);
+      ui.drawWrappedText(ctx, `今日高光：${highlight}`, 68, dockY + 48, Math.max(120, W - 114 - 12 - 68 - 8), 12, {
+        font: '700 9.5px "Songti SC", "PingFang SC", serif',
+        color: '#FFEFC4',
+        maxLines: 2
+      });
       ctx.restore();
 
       const enterBtnW = 114;
@@ -1047,6 +1172,55 @@
         bridge.vibrate(true);
         this.app.openRegionMap(profile.selectedSubject || 'all');
       });
+
+      // 迷雾小径事件面板（最顶层，屏蔽下层点击）
+      this.explore.renderScreen(ctx, hitZones, W, H);
+
+      // 极简「每日星辉委托」轻便签（点任意处收起，不做复杂弹窗与打卡压力）
+      if (this.commissionCardOpen && !this.explore.fogEvent && !this.app.modals.activeModal) {
+        const cw = Math.min(W - 28, 312);
+        const ch = 204;
+        const cx = 14;
+        const cy = stripY + 58;
+        hitZones.add('commission-card-dismiss', 0, 0, W, H, () => {
+          this.commissionCardOpen = false;
+        });
+        ui.drawParchmentPanel(ctx, cx, cy, cw, ch, 16);
+        ctx.font = '900 13.5px "Songti SC", "PingFang SC", serif';
+        ctx.fillStyle = '#321F13';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('今日星辉委托（随缘小目标）', cx + 14, cy + 12);
+
+        let iy = cy + 38;
+        commStatus.list.forEach((item) => {
+          ui.roundRectPath(ctx, cx + 12, iy, cw - 24, 42, 10);
+          ctx.fillStyle = item.done ? 'rgba(220, 246, 224, 0.92)' : 'rgba(255, 252, 244, 0.94)';
+          ctx.fill();
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = item.done ? '#4F9A60' : '#B89B74';
+          ctx.stroke();
+
+          ctx.font = '800 11.5px "Songti SC", "PingFang SC", serif';
+          ctx.fillStyle = item.done ? '#2A6A3A' : '#382210';
+          ctx.textAlign = 'left';
+          ctx.fillText(item.title, cx + 22, iy + 7);
+
+          ctx.font = '700 9.5px "PingFang SC", sans-serif';
+          ctx.fillStyle = '#7A542E';
+          ctx.fillText(`奖励：${item.reward.label}`, cx + 22, iy + 24);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = item.done ? '#2A6A3A' : '#8A5A1E';
+          ctx.fillText(item.done ? '已完成' : `${item.current}/${item.target}`, cx + cw - 22, iy + 16);
+          iy += 48;
+        });
+
+        ctx.font = '700 10px "Songti SC", "PingFang SC", serif';
+        ctx.fillStyle = '#7A634C';
+        ctx.textAlign = 'center';
+        ctx.fillText('随缘完成，今天没做完也没关系哦（轻触收起）', cx + cw * 0.5, cy + ch - 18);
+      }
     }
   }
 

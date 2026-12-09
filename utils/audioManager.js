@@ -255,6 +255,15 @@
     playWebNote(76, 0.14, 0.065, 'sine', 0);
   }
 
+  /** 星盘最后 10 秒星环加速滴答泛音 */
+  function playTickFast(remainSec = 10) {
+    if (!isSoundEnabled()) return;
+    if (isWx) return playWxSfx('tap', 0.45);
+    const pitch = 82 + Math.max(0, 10 - Math.ceil(remainSec));
+    playWebNote(pitch, 0.09, 0.045, 'sine', 0);
+    playWebNote(pitch + 7, 0.08, 0.03, 'triangle', 0.045);
+  }
+
   function playCast() {
     if (!isSoundEnabled()) return;
     if (isWx) return playWxSfx('magic', 0.72);
@@ -301,6 +310,60 @@
     [72, 79, 84, 91].forEach((n, i) => playWebNote(n, 0.35, 0.062, 'sine', i * 0.07));
   }
 
+  /**
+   * 英语单词/句型真人感朗读（H5 端原生 speechSynthesis 零包体朗读，微信端回退清脆提示音）
+   */
+  function speakEnglish(rawText) {
+    if (!isSoundEnabled()) return false;
+    const text = String(rawText || '')
+      .replace(/【[^】]*】/g, ' ')
+      .replace(/\[ ___ \]/g, ' blank ')
+      .replace(/[^\x20-\x7E]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!text) return false;
+    if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function') {
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new window.SpeechSynthesisUtterance(text);
+        utter.lang = 'en-US';
+        utter.rate = 0.88;
+        utter.pitch = 1.05;
+        window.speechSynthesis.speak(utter);
+        return true;
+      } catch (e) {}
+    }
+    playTap();
+    return false;
+  }
+
+  /**
+   * 中文语音夸奖（低龄段答对反馈）：H5 端使用 speechSynthesis 朗读，
+   * 微信小游戏无原生 TTS，回退为欢快的胜利提示音
+   */
+  function speakPraise(rawText) {
+    if (!isSoundEnabled()) return false;
+    const text = String(rawText || '').replace(/[!！~～]/g, '').trim();
+    if (!text) return false;
+    if (!isWx && typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function') {
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new window.SpeechSynthesisUtterance(text);
+        utter.lang = 'zh-CN';
+        utter.rate = 1.05;
+        utter.pitch = 1.35;
+        window.speechSynthesis.speak(utter);
+        return true;
+      } catch (e) {}
+    }
+    if (isWx) {
+      playWxSfx('win', 0.6);
+    } else {
+      [79, 84, 88, 91].forEach((n, i) => playWebNote(n, 0.22, 0.06, 'sine', i * 0.06));
+    }
+    return false;
+  }
+
   const audioExport = {
     isSoundEnabled,
     playBgm,
@@ -308,6 +371,7 @@
     resumeBgm,
     toggleSound,
     playTap,
+    playTickFast,
     playCast,
     playHit,
     playMatch,
@@ -315,7 +379,9 @@
     playWrong,
     playVictory,
     playWin: playVictory,
-    playCreate
+    playCreate,
+    speakEnglish,
+    speakPraise
   };
 
   if (typeof module !== 'undefined' && module.exports) {

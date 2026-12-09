@@ -8,7 +8,15 @@
   const mods = (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES) || {};
   const bridge = mods.bridge || require('../platform/bridge');
   const ui = mods.storybookUi || require('../ui/storybookUi');
-  const { MagePuppetRig, BossActor } = mods.actors || require('../actors/magePuppet');
+  const { MagePuppetRig, BossActor, OwlActor } = mods.actors || require('../actors/magePuppet');
+  const fbCfg = mods.battleFeedbackConfig || require('../../data/battleFeedbackConfig');
+  const { BATTLE_FEEDBACK, pickLine, formatLine, getTierFeedback } = fbCfg;
+  const { textSimilarity } = mods.settlementConfig || require('../../data/settlementConfig');
+  const exploreCfg = mods.worldExploreConfig || require('../../data/worldExploreConfig');
+  const purifyCfg = mods.purifyConfig || require('../../data/purifyConfig');
+  const bossPhaseCfg = mods.bossPhaseConfig || require('../../data/bossPhaseConfig');
+  const stageEventCfg = mods.stageEventConfig || require('../../data/stageEventConfig');
+  const stageStoryCfg = mods.stageStoryConfig || require('../../data/stageStoryConfig');
 
   class InkBattleScene {
     constructor(app) {
@@ -48,9 +56,23 @@
       this.spiritBubble = '';
       this.spiritBubbleTimer = 0;
       this.displayBossHp = 6;
+      this.playerMaxHp = 3;
+      this.playerHp = 3;
+      this.shieldActive = false;
+      this.timedOut = false;
+      this.autoNextTimer = 0;
+      this.stageFailed = false;
+      this.treasureMode = false;
+      this.chestBounce = 0;
       this.optAnimTimer = 0;
       this.optRects = [];
       this.time = 0;
+      // 答题反馈表现状态（纯视觉/听觉，不影响判定与数值）
+      this.fb = getTierFeedback('junior');
+      this.gender = 'girl';
+      this.nickname = '';
+      this.owlHelper = new OwlActor();
+      this._resetFeedbackFx();
       bridge.loadImage('assets/art/bamboo-stage.jpg');
       bridge.loadImage('assets/art/workshop-stage.jpg');
       bridge.loadImage('assets/art/sky-stage.jpg');
@@ -77,11 +99,30 @@
       }
 
       const tierMeta = storage.getAgeTierMeta(this.ageTier);
+      this.fb = getTierFeedback(this.ageTier);
+      // 大世界「今日高光」为 comboEasy 时：2 连击即点亮法阵第二环与号令台词（纯视觉，不改判定与数值）
+      this.ringThreshold = BATTLE_FEEDBACK.combo.ringThreshold;
+      if (exploreCfg && storage.getTodayKey && !this.reviewOnly) {
+        const hl = exploreCfg.getDailyPlan(storage.getTodayKey()).highlights[this.regionId || this.subject];
+        if (hl && hl.fx === 'comboEasy') this.ringThreshold = Math.min(this.ringThreshold, 2);
+      }
+      this.gender = profile.gender === 'boy' ? 'boy' : 'girl';
+      this.nickname = profile.nickname || '';
+      this._resetFeedbackFx();
       this.mage.setGender(profile.gender);
       this.mage.setFacing(1);
       this.boss.setTier(this.ageTier);
-      if (this.stageConfig && this.stageConfig.bossName) {
-        this.boss.name = this.stageConfig.bossName;
+      if (this.stageConfig) {
+        this.boss.setAppearance(this.stageConfig.bossType || 'lantern', this.stageConfig.bossName);
+      }
+      // 净化小远征：怪兽换成按学科染色的迷雾小精灵
+      this.expedition = Boolean(params.expedition) && this.reviewOnly;
+      this.purifiedThisRun = 0;
+      this.shardsThisRun = 0;
+      this.storyThisRun = null;
+      this.sealStampTimer = 0;
+      if (this.expedition) {
+        this.boss.setAppearance('mist_wisp', purifyCfg.PURIFY.subjectColors.default.name);
       }
 
       const reqCount = params.count || (this.stageConfig && this.stageConfig.count) || 6;
@@ -107,19 +148,62 @@
       this.combo = 0;
       this.maxCombo = 0;
       this.correctCount = 0;
-      this.bossMaxHp = this.questions.length;
+      this.choiceStreak = 0;
+      this.answerLog = [];
+      this.bestiaryNewThisRun = false;
+      // 怪兽血量设为总题数的 ~70%（最少 3 点），让认真答题的玩家真能将怪兽彻底击败！
+      this.bossMaxHp = Math.max(3, Math.ceil(this.questions.length * 0.7));
       this.bossHp = this.bossMaxHp;
       this.displayBossHp = this.bossMaxHp;
+      this.playerMaxHp = profile.playerMaxHp || 3;
+      this.playerHp = this.playerMaxHp;
+      this.shieldActive = false;
+      this.timedOut = false;
+      this.autoNextTimer = 0;
+      this.stageFailed = false;
+      this.treasureMode = false;
+      this.chestBounce = 0;
       this.optAnimTimer = 0;
       this.optRects = [];
       this.maxTime = this.questionStyle === 'judge' ? Math.max(10, (tierMeta.quizSeconds || 16) - 4) : (tierMeta.quizSeconds || 16);
       this.freeHints = 1;
       this.manaCharge = 0;
       this.doubleScoreNext = false;
-      this.bossBubble = '来破除我的迷雾秘卷吧！';
-      this.bossBubbleTimer = 2.4;
+      this.bossBubble = !this.reviewOnly && this.stageIndex
+        ? stageStoryCfg.getStageOpenLine(this.regionId || this.subject, this.stageIndex)
+        : '来破除我的迷雾秘卷吧！';
+      this.bossBubbleTimer = 2.8;
       this.spiritBubble = '点我可获得时光庇护哦~';
       this.spiritBubbleTimer = 2.8;
+      this.stageTint = !this.reviewOnly ? stageStoryCfg.getRegionStory(this.regionId || this.subject).stageTint : null;
+      this.microSurprise = !this.reviewOnly && this.stageIndex
+        ? stageStoryCfg.getMicroSurprise(this.regionId || this.subject, this.stageIndex)
+        : null;
+      this.microSurpriseFired = false;
+
+      // 守关 Boss 三阶段战斗状态（第 5 关中章 Boss / 第 10 关终极 Boss）
+      this.isThreePhaseBoss = !this.expedition && (this.questionStyle === 'boss_gauntlet' || Boolean(this.stageConfig && this.stageConfig.isBoss));
+      this.bossPhase = 0;
+      this.phaseBannerTimer = 0;
+      this.phaseBannerText = '';
+      this.phaseShieldHits = 0;
+      this.phaseSealHits = 0;
+      this.phaseLinesShown = {};
+      this.phaseShieldMax = Math.max(1, this.questions.filter((q) => q.bossPhase === 1).length);
+      this.phaseSealMax = Math.max(1, this.questions.filter((q) => q.bossPhase === 2).length);
+
+      // 60 关轻量随机变化（迷雾天气 / 星辉祝福 / 怪兽弱点）
+      this.stageEvent = !this.reviewOnly ? params.stageEvent || null : null;
+      this.eventPresentation = this.stageEvent && this.stageEvent.id !== 'lost_lantern'
+        ? stageEventCfg.getEventPresentation(this.stageEvent, this.ageTier)
+        : null;
+      this.eventBannerTimer = this.eventPresentation ? 2.8 : 0;
+      this.mistVeilTimer = 0;
+      this.blessingReady = Boolean(this.stageEvent && this.stageEvent.id === 'star_blessing');
+      this.weaknessBroken = false;
+      if (this.eventPresentation && this.eventPresentation.isJunior && this.eventPresentation.voice && audio && audio.speakPraise) {
+        audio.speakPraise(this.eventPresentation.voice);
+      }
 
       camera.reset();
       vfx.clear();
@@ -127,14 +211,195 @@
       this._loadQuestion(0);
     }
 
+    _enterBossPhase(phaseNum) {
+      const { audio, camera, vfx } = this.app;
+      const prev = this.bossPhase;
+      this.bossPhase = phaseNum;
+      const meta = bossPhaseCfg.getPhaseMeta(phaseNum);
+      this.phaseBannerText = this.ageTier === 'junior' ? meta.juniorLabel : meta.title;
+      this.phaseBannerTimer = 1.9;
+      const phNar = stageStoryCfg.getBossPhaseNarrative(this.regionId || this.subject, this.stageIndex, phaseNum, this.ageTier);
+      const line = (phNar && phNar.line) || bossPhaseCfg.pickBossPhaseLine(this.boss.kind, phaseNum, this.stageIndex);
+      this.bossBubble = line;
+      this.bossBubbleTimer = 2.8;
+      this.phaseLinesShown[phaseNum] = line;
+      if (this.ageTier === 'junior' && line && audio && audio.speakPraise) {
+        audio.speakPraise(line);
+      }
+
+      // 阶段对应小法师/猫头鹰情感反馈
+      if (phNar && phNar.helperLine) {
+        if (phNar.helperRole === 'mage') {
+          this.mageBubble = phNar.helperLine;
+          this.mageBubbleTimer = 2.3;
+          this.auraFlash = 1;
+        } else if (phNar.helperRole === 'owl_spark') {
+          this._showOwlHint(phNar.helperLine);
+          vfx.spawnBurst(this.mage.x + 68, this.mage.y - 96, 'gold', 20);
+        } else {
+          this._showOwlHint(phNar.helperLine);
+        }
+      }
+
+      if (prev === 1 && phaseNum === 2) {
+        // 破盾成功 -> 护盾碎裂特效
+        vfx.spawnBurst(this.boss.x, this.boss.y, 'cyan', 26);
+        camera.shake(5.5, 0.22);
+        if (audio) audio.playMatch();
+      } else if (phaseNum === 3) {
+        // 第三阶段「合击」：小法师自动蓄满星辉奥义大招
+        this.manaCharge = 3;
+        vfx.spawnBurst(this.mage.x, this.mage.y - 46, 'gold', 24);
+        vfx.spawnFloatText(this.mage.x + 12, this.mage.y - 104, '大招蓄力完成!', '#FFE87A', 15);
+        if (audio) audio.playCast();
+      }
+    }
+
     _loadQuestion(i) {
       this.idx = i;
       this.answered = false;
+      this.timedOut = false;
+      this.autoNextTimer = 0;
       this.selectedIdx = -1;
       this.lastCorrect = false;
       this.hiddenMap = {};
       this.timeLeft = this.maxTime;
       this.spiritBoostUsed = false;
+      this.mistVeilTimer = this.stageEvent && this.stageEvent.id === 'mist_weather'
+        ? (this.stageEvent.mistSeconds || 1.0)
+        : 0;
+      if (this.expedition && this.questions[i]) {
+        const c = purifyCfg.subjectColor(this.questions[i].subject);
+        this.boss.setMistTint(c);
+        this.boss.name = c.name;
+      }
+      if (this.isThreePhaseBoss && this.questions[i]) {
+        const nextPhase = this.questions[i].bossPhase || 1;
+        if (nextPhase !== this.bossPhase) {
+          this._enterBossPhase(nextPhase);
+        }
+      }
+    }
+
+    _resetFeedbackFx() {
+      this.mageBubble = '';
+      this.mageBubbleTimer = 0;
+      this.auraFlash = 0;
+      this.comboPop = 0;
+      this.owlHint = '';
+      this.owlHintTimer = 0;
+      this.mistWrapTimer = 0;
+      this.mistRecoverTimer = 0;
+      this.fogTimer = 0;
+      this.bossShieldFlash = 0;
+      this.starOwl = null;
+      this.starOwlTrailTimer = 0;
+    }
+
+    _auraLevel(combo) {
+      const c = BATTLE_FEEDBACK.combo;
+      if (combo >= c.owlThreshold) return 3;
+      if (combo >= (this.ringThreshold || c.ringThreshold)) return 2;
+      return combo >= 2 ? 1 : 0;
+    }
+
+    _lineVars() {
+      return { name: this.nickname, combo: this.combo, level: this._auraLevel(this.combo) };
+    }
+
+    /** 猫头鹰助教温和提示（从小法师身旁探头） */
+    _showOwlHint(text) {
+      if (!text) return;
+      this.owlHint = formatLine(text, this._lineVars());
+      this.owlHintTimer = 2.6;
+      this.spiritBubbleTimer = 0;
+      this.owlHelper.cheer();
+    }
+
+    /** 3 连击：法阵点亮一环 + 小法师号令台词 */
+    _triggerComboCall() {
+      const lines = BATTLE_FEEDBACK.lines.comboCall[this.gender] || BATTLE_FEEDBACK.lines.comboCall.girl;
+      this.mageBubble = formatLine(pickLine(lines), this._lineVars());
+      this.mageBubbleTimer = 1.9;
+      this.spiritBubbleTimer = 0;
+      return this.mageBubble;
+    }
+
+    /** 5 连击：召唤星灵小猫头鹰绕场一周（纯视觉奖励，不加数值） */
+    _summonStarOwl() {
+      const { vfx } = this.app;
+      this.starOwl = { t: 0, dur: 2.6, x: this.mage.x, y: this.mage.y - 60, dir: 1 };
+      this.starOwlTrailTimer = 0;
+      const line = formatLine(pickLine(BATTLE_FEEDBACK.lines.owlComboCheer), this._lineVars());
+      const W = this.app.runtime.width;
+      const stageH = Math.round(this.app.runtime.height * 0.43);
+      vfx.spawnBurst(this.mage.x, this.mage.y - 60, 'cyan', 26);
+      vfx.spawnFloatText(W * 0.5, stageH * 0.42, line, '#BFF6FF', 16);
+      return line;
+    }
+
+    /** 命中飘字：按年龄段突出不同信息 */
+    _spawnHitFloat(gain, wasDouble, isCrit) {
+      const { vfx } = this.app;
+      const fb = this.fb;
+      const bx = this.boss.x;
+      const by = this.boss.y - 44;
+      if (this.ageTier === 'senior') {
+        if (isCrit) {
+          vfx.spawnFloatText(bx, by - 6, `${wasDouble ? '双倍暴击' : '暴击'} ${gain}`, '#FF9A5C', fb.floatSize + 5);
+        } else {
+          vfx.spawnFloatText(bx, by, `${gain}`, '#FFE47A', fb.floatSize);
+        }
+      } else if (this.ageTier === 'middle') {
+        const text = wasDouble ? `双倍破障 +${gain}` : this.combo >= 2 ? `连击 x${this.combo}` : `破障 +${gain}`;
+        vfx.spawnFloatText(bx, by, text, this.combo >= BATTLE_FEEDBACK.combo.ringThreshold ? '#8CF4FF' : '#FFE47A', fb.floatSize + (this.combo >= 3 ? 4 : 0));
+      } else {
+        vfx.spawnFloatText(bx, by, pickLine(fb.praiseFloat) || '棒!', '#FFE47A', fb.floatSize);
+      }
+    }
+
+    _useMagicItem(itemId) {
+      const { storage, audio, vfx } = this.app;
+      if (this.stageFailed || this.app.modals.activeModal) return;
+      if (itemId === 'potion_hp') {
+        if (this.playerHp >= this.playerMaxHp) {
+          this.app.showToast('当前生命值已满，无需使用药水');
+          return;
+        }
+        const res = storage.useInventoryItem('potion_hp');
+        if (!res.ok) {
+          this.app.showToast('生命药水不足，可去道具坊兑换');
+          return;
+        }
+        this.playerHp = Math.min(this.playerMaxHp, this.playerHp + 1);
+        if (audio) audio.playPour();
+        vfx.spawnBurst(this.mage.x, this.mage.y - 44, 'emerald', 16);
+        vfx.spawnFloatText(this.mage.x, this.mage.y - 98, '+1 生命恢复!', '#9AF5B4', 15);
+      } else if (itemId === 'shield_charm') {
+        if (this.shieldActive) {
+          this.app.showToast('圣光护盾已生效中！');
+          return;
+        }
+        const res = storage.useInventoryItem('shield_charm');
+        if (!res.ok) {
+          this.app.showToast('圣光护盾不足，可去道具坊兑换');
+          return;
+        }
+        this.shieldActive = true;
+        if (audio) audio.playMatch();
+        vfx.spawnBurst(this.mage.x, this.mage.y - 46, 'cyan', 18);
+        vfx.spawnFloatText(this.mage.x, this.mage.y - 98, '圣光护盾开启!', '#9CF6FF', 15);
+      } else if (itemId === 'time_sand') {
+        if (this.answered) return;
+        const res = storage.useInventoryItem('time_sand');
+        if (!res.ok) {
+          this.app.showToast('时光沙漏不足，可去道具坊兑换');
+          return;
+        }
+        this.timeLeft = Math.min(this.maxTime + 12, this.timeLeft + 10);
+        if (audio) audio.playTap();
+        vfx.spawnFloatText(this.app.runtime.width - 120, this.app.runtime.safeTop + 42, '+10s 时光续命!', '#FFE88A', 15);
+      }
     }
 
     _tapCloudSpirit() {
@@ -223,18 +488,26 @@
       this.app.showToast('已驱散两道迷雾伪咒！');
     }
 
-    _pickOption(optIdx) {
-      if (this.answered || this.hiddenMap[optIdx]) return;
+    _pickOption(optIdx, isTimeout = false) {
+      if (this.answered || (optIdx >= 0 && this.hiddenMap[optIdx])) return;
       const { storage, audio, camera, vfx } = this.app;
       const q = this.questions[this.idx];
       if (!q) return;
 
-      const ok = optIdx === q.answerIndex;
+      const ok = !isTimeout && optIdx === q.answerIndex;
       this.answered = true;
+      this.timedOut = Boolean(isTimeout);
       this.selectedIdx = optIdx;
       this.lastCorrect = ok;
       this.optAnimTimer = 0.55;
       storage.recordAnswer({ question: q, isCorrect: ok, isReviewMode: this.reviewOnly });
+      this.answerLog.push({
+        q,
+        ok,
+        timeout: Boolean(isTimeout),
+        picked: optIdx >= 0 ? q.options[optIdx] : null,
+        narrowed: Object.keys(this.hiddenMap).length > 0
+      });
 
       const tappedRect = this.optRects[optIdx] || { cx: this.app.runtime.width * 0.5, cy: this.app.runtime.height * 0.72 };
 
@@ -250,6 +523,75 @@
         this.doubleScoreNext = false;
         this.score += gain;
 
+        // 推进轻量每日星辉委托（四选一连对 / 任意答对），完成时轻量庆祝不弹窗
+        if (q.qType === 'choice') {
+          this.choiceStreak = (this.choiceStreak || 0) + 1;
+          const doneChoice = storage.recordCommissionProgress({
+            type: 'choice_streak',
+            value: this.choiceStreak,
+            setMax: true
+          });
+          if (doneChoice.length && this.app.celebrateCommissions) this.app.celebrateCommissions(doneChoice);
+        }
+        const doneAns = storage.recordCommissionProgress({ type: 'answer_correct', value: 1 });
+        if (doneAns.length && this.app.celebrateCommissions) this.app.celebrateCommissions(doneAns);
+
+        if (this.isThreePhaseBoss) {
+          if (this.bossPhase === 1) {
+            this.phaseShieldHits += 1;
+            this.bossShieldFlash = 1;
+          } else if (this.bossPhase === 2) {
+            this.phaseSealHits += 1;
+          }
+        }
+        // 高重复普通关固定微意外（复用现有雾/波纹/护盾闪光/印章，确保“四个一”覆盖）
+        if (this.microSurprise && !this.microSurpriseFired && this.correctCount >= this.microSurprise.triggerAt) {
+          this.microSurpriseFired = true;
+          const ms = this.microSurprise;
+          if (ms.type === 'mist_gust') {
+            this.fogTimer = 1.4;
+          } else if (ms.type === 'shield_flash') {
+            this.bossShieldFlash = 1;
+            vfx.spawnBurst(this.boss.x, this.boss.y, 'cyan', 18);
+          } else if (ms.type === 'wax_stamp') {
+            this.sealStampTimer = 1.1;
+            vfx.spawnBurst(this.boss.x, this.boss.y, 'gold', 16);
+          } else {
+            vfx.spawnBurst(this.boss.x, this.boss.y, 'gold', 20);
+          }
+          vfx.spawnFloatText(this.app.runtime.width * 0.5, this.boss.y - 30, ms.text, '#FFE699', 14);
+        }
+
+        // 轻量随机变化：怪兽弱点（连续答对 3 题后 Boss 护盾破裂）
+        if (this.stageEvent && this.stageEvent.id === 'boss_weakness' && !this.weaknessBroken && this.combo >= (this.stageEvent.comboTarget || 3)) {
+          this.weaknessBroken = true;
+          this.bossShieldFlash = 1;
+          vfx.spawnBurst(this.boss.x, this.boss.y, 'cyan', 26);
+          vfx.spawnBurst(this.boss.x, this.boss.y, 'gold', 14);
+          vfx.spawnFloatText(this.boss.x, this.boss.y - 68, '怪兽弱点！护盾破裂！', '#8CF4FF', 16);
+          camera.shake(7, 0.26);
+          if (audio) audio.playMatch();
+        }
+
+        // 净化小远征：答对即火漆封印净化，小精灵化为真言碎片
+        if (this.expedition) {
+          const pr = storage.recordPurification(q.subject);
+          this.purifiedThisRun += 1;
+          this.shardsThisRun += pr.gained;
+          if (pr.newStoryPage) this.storyThisRun = pr.newStoryPage;
+          this.sealStampTimer = 1.4;
+          this.sealCapped = pr.capped;
+          if (pr.newlyCompletedCommissions && pr.newlyCompletedCommissions.length && this.app.celebrateCommissions) {
+            this.app.celebrateCommissions(pr.newlyCompletedCommissions);
+          }
+          vfx.spawnFloatText(
+            this.boss.x,
+            this.boss.y - 70,
+            pr.capped ? purifyCfg.PURIFY.texts.cappedFloat : purifyCfg.PURIFY.texts.purifiedFloat,
+            '#FFE07A',
+            15
+          );
+        }
         this.bossBubble =
           this.combo >= 3
             ? '连击太快了，招架不住！'
@@ -261,8 +603,29 @@
         if (audio) audio.playCast();
         bridge.vibrate(true);
 
-        // 答题互动特效 1：选项符石原地迸发星尘，并向小法师魔杖飞射一道充能光束
-        vfx.spawnBurst(tappedRect.cx, tappedRect.cy, this.combo >= 3 ? 'cyan' : 'gold', 18);
+        // ===== 分层答对反馈（纯表现层） =====
+        const fb = this.fb;
+        const comboCfg = BATTLE_FEEDBACK.combo;
+        const isRingCombo = this.combo === this.ringThreshold;
+        const isOwlCombo = this.combo >= comboCfg.owlThreshold && this.combo % comboCfg.owlThreshold === 0;
+        const isCrit = Boolean(fb.showCritNumber) &&
+          (wasDouble || this.combo >= this.ringThreshold || this.timeLeft >= this.maxTime * (fb.critTimeRatio || 0.6));
+        this.comboPop = 1;
+        let voiceLine = pickLine(fb.praiseVoice);
+        if (isRingCombo || isOwlCombo) {
+          this.auraFlash = 1;
+          if (fb.auraUpgradeText) {
+            vfx.spawnFloatText(this.mage.x, this.mage.y - 18, formatLine(fb.auraUpgradeText, this._lineVars()), '#8CF4FF', 14);
+          }
+        }
+        if (isRingCombo) voiceLine = this._triggerComboCall();
+        if (isOwlCombo) {
+          const owlLine = this._summonStarOwl();
+          if (fb.voicePraise) voiceLine = owlLine;
+        }
+        if (fb.voicePraise && voiceLine && audio && audio.speakPraise) audio.speakPraise(voiceLine);
+
+        vfx.spawnBurst(tappedRect.cx, tappedRect.cy, this.combo >= 3 ? 'cyan' : 'gold', Math.round(18 * fb.burstScale));
         const muzzle0 = this.mage.getMuzzleWorldPos();
         vfx.spawnSpellProjectile({
           sx: tappedRect.cx,
@@ -272,91 +635,213 @@
           theme: this.combo >= 3 ? 'cyan' : 'emerald'
         });
 
-        // 小法师蓄力挥杖 -> 在杖顶真实世界坐标发射追踪魔法飞弹
-        this.mage.playCast((muzzleX, muzzleY) => {
-          vfx.spawnSpellProjectile({
-            sx: muzzleX,
-            sy: muzzleY,
-            tx: this.boss.x - 10,
-            ty: this.boss.y - 6,
-            theme: this.combo >= 3 ? 'cyan' : 'gold',
-            onImpact: () => {
-              this.bossHp = Math.max(0, this.bossHp - 1);
-              this.boss.playHit();
-              camera.hitStop(0.048);
-              camera.shake(7.5, 0.24);
-              if (audio) audio.playHit();
-              bridge.vibrate(false);
-              vfx.spawnFloatText(
-                this.boss.x,
-                this.boss.y - 44,
-                wasDouble ? `双倍破障! +${gain}` : this.combo >= 2 ? `破障! 连击x${this.combo}` : `-${gain} 破障!`,
-                '#FFE47A',
-                17
-              );
-            }
+        // 答对自动 1.35 秒后丝滑切下一题（也可点击按钮立刻跳过），大幅提升爽感
+        if (this.idx + 1 < this.questions.length) {
+          this.autoNextTimer = 1.35;
+        }
+
+        if (this.treasureMode) {
+          this.chestBounce = 1.0;
+          this.score += 30;
+          vfx.spawnBurst(this.boss.x, this.boss.y, 'gold', 26);
+          vfx.spawnFloatText(this.boss.x, this.boss.y - 46, '宝箱加分 +30!', '#FFE87A', 18);
+          this.mage.playWin();
+          if (audio) audio.playMatch();
+        } else {
+          this.mage.playCast((muzzleX, muzzleY) => {
+            vfx.spawnSpellProjectile({
+              sx: muzzleX,
+              sy: muzzleY,
+              tx: this.boss.x - 10,
+              ty: this.boss.y - 6,
+              theme: this.combo >= 3 ? 'cyan' : 'gold',
+              onImpact: () => {
+                this.bossHp = Math.max(0, this.bossHp - 1);
+                if (this.bossHp <= 0 && this.boss.state !== 'defeated') {
+                  this.boss.playDefeated();
+                  this.treasureMode = true;
+                  this.chestBounce = 1.0;
+                  // 净化小远征中的迷雾小精灵不收录怪兽图鉴
+                  const unlockedNew = this.expedition ? false : storage.recordMonsterDefeated(this.boss.kind);
+                  if (unlockedNew) {
+                    this.bestiaryNewThisRun = true;
+                    this.app.showToast(`怪兽图鉴已收录：【${this.boss.name}】！`, 2.4);
+                  }
+                  this.bossBubble = '呜哇…掉落星辉宝箱逃走啦！';
+                  this.bossBubbleTimer = 2.4;
+                  vfx.spawnBurst(this.boss.x, this.boss.y, 'gold', 34);
+                  vfx.spawnFloatText(this.boss.x, this.boss.y - 48, '怪兽击败！宝箱掉落！', '#FFE87A', 19);
+                  if (fb.showBossShield) {
+                    vfx.spawnBurst(this.boss.x - 40, this.boss.y - 4, 'cyan', 30);
+                    vfx.spawnFloatText(this.boss.x, this.boss.y - 70, '护盾破碎', '#8CF4FF', 16);
+                  }
+                } else {
+                  this.boss.playHit();
+                  this._spawnHitFloat(gain, wasDouble, isCrit);
+                  if (fb.showBossShield) {
+                    this.bossShieldFlash = 1;
+                    vfx.spawnBurst(this.boss.x - 46, this.boss.y - 6, 'cyan', isCrit ? 18 : 8);
+                  }
+                }
+                if (fb.burstScale > 1.3) {
+                  vfx.spawnBurst(this.boss.x, this.boss.y - 10, 'gold', Math.round(14 * fb.burstScale));
+                }
+                if (fb.cheerJumpOnHit) this.mage.playWin();
+                const strong = isCrit || this.combo >= this.ringThreshold;
+                camera.hitStop(strong ? 0.07 : 0.048);
+                camera.shake(strong ? fb.shakeCombo : fb.shakeNormal, strong ? 0.28 : 0.2);
+                if (audio) audio.playHit();
+                bridge.vibrate(false);
+              }
+            });
           });
-        });
+        }
       } else {
+        // 答错或超时：宝箱加分阶段不扣血；常规阶段禁止重答刷分，扣分并扣生命
         this.combo = 0;
-        this.bossBubble = '哼哼，中了我的迷雾咒！';
-        this.bossBubbleTimer = 1.9;
+        this.choiceStreak = 0;
+        const penalty = this.treasureMode ? 0 : isTimeout ? 15 : 10;
+        this.score = Math.max(0, this.score - penalty);
+        if (!this.treasureMode) {
+          if (this.blessingReady) {
+            // 轻量随机变化：星辉祝福（本关首次答错不扣血）
+            this.blessingReady = false;
+            this._showOwlHint('星辉祝福护佑，本次不扣生命！');
+            vfx.spawnBurst(this.mage.x, this.mage.y - 52, 'gold', 22);
+            vfx.spawnFloatText(this.mage.x, this.mage.y - 118, '星辉祝福 · 免扣血!', '#FFE88A', 14);
+          } else if (this.shieldActive) {
+            this.shieldActive = false;
+            this._showOwlHint(BATTLE_FEEDBACK.lines.owlShieldSaved);
+            vfx.spawnBurst(this.mage.x, this.mage.y - 52, 'cyan', 18);
+          } else {
+            this.playerHp = Math.max(0, this.playerHp - 1);
+            if (this.fb.wrongFloat) {
+              vfx.spawnFloatText(this.mage.x, this.mage.y - 122, this.fb.wrongFloat, '#FFB4A2', 14);
+            }
+          }
+        }
+
+        const lines = BATTLE_FEEDBACK.lines;
+        if (isTimeout) {
+          // 超时：低龄/中龄怪兽做俏皮鬼脸，12-15岁高龄保持克制仅起迷雾；不嘲讽
+          this.autoNextTimer = 2.4;
+          this.bossBubble = formatLine(pickLine(lines.bossTimeout), this._lineVars());
+          if (this.ageTier !== 'senior') this.boss.playGrimace();
+          this.fogTimer = 1.8;
+          if (!this.owlHintTimer) this._showOwlHint(pickLine(lines.owlTimeoutHints));
+        } else {
+          this.bossBubble = formatLine(pickLine(lines.bossWrong), this._lineVars());
+          this.boss.playAttack();
+          if (!this.owlHintTimer) this._showOwlHint(pickLine(lines.owlWrongHints));
+        }
+        this.bossBubbleTimer = 2.0;
+
         if (audio) audio.playWrong();
         bridge.vibrate(false);
-        this.boss.playAttack();
-        // 答题互动特效 2：答错时选项抖动爆出墨雾，且 Boss 发射迷雾反击弹击中小法师！
         vfx.spawnBurst(tappedRect.cx, tappedRect.cy, 'ink', 14);
-        vfx.spawnSpellProjectile({
-          sx: this.boss.x - 12,
-          sy: this.boss.y - 6,
-          tx: this.mage.x + 8,
-          ty: this.mage.y - 54,
-          theme: 'ink',
-          onImpact: () => {
-            this.mage.playHit();
-            camera.shake(6, 0.22);
-            vfx.spawnFloatText(this.mage.x, this.mage.y - 108, '吟唱受阻!', '#FF9E80', 16);
-          }
-        });
+        // 迷雾缠住魔杖：小法师受挫后仰，0.5 秒后抖落迷雾站起
+        this.mistWrapTimer = 1.25;
+        this.mistRecoverTimer = 0.5;
         this.mage.playHit();
-        camera.shake(4, 0.16);
+        camera.shake(3, 0.16);
+
+        if (this.playerHp <= 0) {
+          this.stageFailed = true;
+          this.autoNextTimer = 1.6;
+        }
       }
+    }
+
+    /**
+     * 失败结算用：挑出"最接近正确的一题"
+     * 优先主动作答（非超时）的错题，其次选项与正解文本最相似、缩小过范围（破障提示）的题
+     */
+    _computeNearMiss() {
+      const wrong = (this.answerLog || []).filter((a) => !a.ok);
+      if (!wrong.length) return null;
+      let best = null;
+      let bestScore = -1;
+      wrong.forEach((a, i) => {
+        const s = (a.timeout ? 0 : 1) + (a.narrowed ? 0.3 : 0) + textSimilarity(a.picked, a.q.answerText) + i * 0.001;
+        if (s > bestScore) {
+          bestScore = s;
+          best = a;
+        }
+      });
+      const q = best.q;
+      return {
+        prompt: q.prompt || q.stem || '',
+        answer: q.answerText,
+        explain: q.explain || q.explanation || '',
+        detail: best.timeout ? '这题只是时间不够，并不是不会' : best.picked ? `你选了「${best.picked}」` : ''
+      };
     }
 
     _nextOrFinish() {
       const { storage, audio } = this.app;
-      if (this.idx + 1 < this.questions.length) {
+      if (!this.stageFailed && this.idx + 1 < this.questions.length) {
         if (audio) audio.playTap();
         this._loadQuestion(this.idx + 1);
         return;
       }
 
       const total = Math.max(1, this.questions.length);
-      let stars = this.correctCount >= 2 ? 1 : 0;
-      if (this.correctCount >= Math.ceil(total * 0.66)) stars = 2;
-      if (this.correctCount >= total - 1 && this.correctCount > 0) stars = 3;
+      const bossDefeated = this.bossHp <= 0;
+      let stars = 0;
+      if (!this.stageFailed && this.playerHp > 0 && (bossDefeated || this.correctCount >= Math.ceil(total * 0.6))) {
+        stars = 1;
+        if (this.correctCount >= Math.ceil(total * 0.72) && this.playerHp >= 2) stars = 2;
+        if (bossDefeated && this.correctCount >= total - 1 && this.playerHp >= this.playerMaxHp - 1) stars = 3;
+      }
 
-      const settlement = storage.settleGameSession({
-        mode: 'quiz',
-        ageTier: this.ageTier,
-        score: this.score,
-        stars,
-        correctCount: this.correctCount,
-        maxCombo: this.maxCombo,
-        regionId: this.regionId,
-        stageIndex: this.stageIndex
-      });
+      const settlement = this.expedition
+        ? storage.finishPurifyExpedition({ purified: this.purifiedThisRun, roundSize: this.questions.length })
+        : storage.settleGameSession({
+            mode: 'quiz',
+            ageTier: this.ageTier,
+            score: this.score,
+            stars,
+            correctCount: this.correctCount,
+            maxCombo: this.maxCombo,
+            regionId: this.regionId,
+            stageIndex: this.stageIndex
+          });
 
-      const stageTitle = this.reviewOnly
+      if (settlement && settlement.newlyCompletedCommissions && settlement.newlyCompletedCommissions.length && this.app.celebrateCommissions) {
+        this.app.celebrateCommissions(settlement.newlyCompletedCommissions);
+      }
+
+      const stageTitle = this.stageFailed || stars === 0
+        ? '生命耗尽或未击败守卫 · 试炼失败'
+        : this.expedition
+        ? purifyCfg.PURIFY.texts.expeditionTitle
+        : this.reviewOnly
         ? '迷雾错题讨伐凯旋！'
         : this.stageConfig
         ? `${this.stageConfig.code} ${this.stageConfig.name} 通关！`
         : '水墨吟唱试炼通关！';
 
-      if (audio) audio.playWin();
+      if (audio) {
+        if (stars > 0) audio.playWin();
+        else audio.playWrong();
+      }
       this.app.modals.openSettlement({
         title: stageTitle,
         stars,
+        mode: 'quiz',
+        bossKind: this.boss.kind,
+        bossName: this.boss.name,
+        bestiaryNew: this.bestiaryNewThisRun,
+        nearMiss: stars === 0 ? this._computeNearMiss() : null,
+        expedition: this.expedition
+          ? {
+              purified: this.purifiedThisRun,
+              shards: this.shardsThisRun,
+              ticket: Boolean(settlement.purify && settlement.purify.ticket),
+              storyPage: this.storyThisRun,
+              owl: settlement.purify ? settlement.purify.owl : null
+            }
+          : null,
         score: this.score,
         correctCount: this.correctCount,
         maxCombo: this.maxCombo,
@@ -364,19 +849,21 @@
         regionId: this.regionId,
         stageIndex: this.stageIndex,
         onNextStage:
-          this.regionId && this.stageIndex && this.stageIndex < 6
+          stars >= 1 && this.regionId && this.stageIndex && this.stageIndex < 10
             ? () => this.app.startCampaignStage({ regionId: this.regionId, stageIndex: this.stageIndex + 1 })
             : null,
         onReplay: () =>
-          this.enter({
-            subject: this.subject,
-            ageTier: this.ageTier,
-            reviewOnly: this.reviewOnly,
-            regionId: this.regionId,
-            stageIndex: this.stageIndex,
-            stageConfig: this.stageConfig,
-            questionStyle: this.questionStyle
-          })
+          this.expedition
+            ? this.app.startPurifyExpedition(this.subject)
+            : this.regionId && this.stageIndex
+            ? this.app.startCampaignStage({ regionId: this.regionId, stageIndex: this.stageIndex })
+            : this.app.startTrial('quiz', {
+                subject: this.subject,
+                ageTier: this.ageTier,
+                reviewOnly: this.reviewOnly,
+                stageConfig: this.stageConfig,
+                questionStyle: this.questionStyle
+              })
       });
     }
 
@@ -390,20 +877,419 @@
       if (this.app.camera.hitStopTimer > 0) return;
       this.time += dt;
       if (this.spiritBounce > 0) this.spiritBounce = Math.max(0, this.spiritBounce - dt * 3.5);
+      if (this.chestBounce > 0) this.chestBounce = Math.max(0, this.chestBounce - dt * 3.2);
       if (this.bossBubbleTimer > 0) this.bossBubbleTimer = Math.max(0, this.bossBubbleTimer - dt);
       if (this.spiritBubbleTimer > 0) this.spiritBubbleTimer = Math.max(0, this.spiritBubbleTimer - dt);
       if (this.optAnimTimer > 0) this.optAnimTimer = Math.max(0, this.optAnimTimer - dt);
       this.displayBossHp += (this.bossHp - this.displayBossHp) * Math.min(1, dt * 8);
+      this._updateFeedbackFx(dt);
 
       if (!this.answered && !this.app.modals.activeModal) {
         this.timeLeft = Math.max(0, this.timeLeft - dt);
         if (this.timeLeft <= 0) {
-          this._pickOption(-1);
+          this._pickOption(-1, true);
+        }
+      } else if (this.autoNextTimer > 0 && !this.app.modals.activeModal) {
+        this.autoNextTimer = Math.max(0, this.autoNextTimer - dt);
+        if (this.autoNextTimer <= 0) {
+          this._nextOrFinish();
         }
       }
 
       this.mage.update(dt, this.app.vfx);
       this.boss.update(dt);
+    }
+
+    _updateFeedbackFx(dt) {
+      const { vfx } = this.app;
+      if (this.mageBubbleTimer > 0) this.mageBubbleTimer = Math.max(0, this.mageBubbleTimer - dt);
+      if (this.owlHintTimer > 0) this.owlHintTimer = Math.max(0, this.owlHintTimer - dt);
+      if (this.auraFlash > 0) this.auraFlash = Math.max(0, this.auraFlash - dt * 2.2);
+      if (this.comboPop > 0) this.comboPop = Math.max(0, this.comboPop - dt * 3.5);
+      if (this.fogTimer > 0) this.fogTimer = Math.max(0, this.fogTimer - dt);
+      if (this.bossShieldFlash > 0) this.bossShieldFlash = Math.max(0, this.bossShieldFlash - dt * 3);
+      if (this.sealStampTimer > 0) this.sealStampTimer = Math.max(0, this.sealStampTimer - dt);
+      if (this.phaseBannerTimer > 0) this.phaseBannerTimer = Math.max(0, this.phaseBannerTimer - dt);
+      if (this.eventBannerTimer > 0) this.eventBannerTimer = Math.max(0, this.eventBannerTimer - dt);
+      if (this.mistVeilTimer > 0) this.mistVeilTimer = Math.max(0, this.mistVeilTimer - dt);
+      if (this.mistWrapTimer > 0) {
+        this.mistWrapTimer = Math.max(0, this.mistWrapTimer - dt);
+        if (this.mistRecoverTimer > 0) {
+          this.mistRecoverTimer -= dt;
+          if (this.mistRecoverTimer <= 0) {
+            // 0.5 秒受挫结束：抖落迷雾重新站稳
+            this.mistRecoverTimer = 0;
+            const m = this.mage.getMuzzleWorldPos();
+            vfx.spawnDust(this.mage.x, this.mage.y - 2, 4);
+            vfx.spawnBurst(m.x, m.y, 'cyan', 10);
+          }
+        }
+      }
+      this.owlHelper.update(dt);
+
+      if (this.starOwl) {
+        const so = this.starOwl;
+        so.t += dt;
+        const W = this._stageW || this.app.runtime.width;
+        const stageH = this._stageH || Math.round(this.app.runtime.height * 0.43);
+        const a = Math.PI + (Math.min(so.t, so.dur) / so.dur) * Math.PI * 2;
+        so.x = W * 0.5 + Math.cos(a) * W * 0.4;
+        so.y = stageH * 0.48 + Math.sin(a) * stageH * 0.26;
+        so.dir = -Math.sin(a) >= 0 ? 1 : -1;
+        this.starOwlTrailTimer -= dt;
+        if (this.starOwlTrailTimer <= 0) {
+          this.starOwlTrailTimer = 0.05;
+          vfx.spawnBurst(so.x - so.dir * 14, so.y + 6, 'gold', 3);
+        }
+        if (so.t >= so.dur) {
+          vfx.spawnBurst(so.x, so.y, 'cyan', 18);
+          this.starOwl = null;
+        }
+      }
+    }
+
+    _drawStar(ctx, x, y, r) {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rr = i % 2 === 0 ? r : r * 0.45;
+        const a = -Math.PI / 2 + (Math.PI * i) / 5;
+        if (i === 0) ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+        else ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      }
+      ctx.closePath();
+    }
+
+    _drawBubble(ctx, text, cx, by, opts = {}) {
+      ctx.save();
+      ctx.font = opts.font || '800 10.5px "Songti SC", "PingFang SC", serif';
+      const W = this.app.runtime.width;
+      const bw = Math.min(opts.maxW || 176, ctx.measureText(text).width + 20);
+      const bh = opts.h || 22;
+      const bx = opts.noClamp ? cx - bw * 0.5 : Math.max(10, Math.min(W - bw - 10, cx - bw * 0.5));
+      ui.roundRectPath(ctx, bx, by, bw, bh, 10);
+      ctx.fillStyle = opts.bg || 'rgba(255, 250, 236, 0.95)';
+      ctx.fill();
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = opts.border || '#4B321C';
+      ctx.stroke();
+      ctx.fillStyle = opts.color || '#382210';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, bx + bw * 0.5, by + bh * 0.5 + 0.5);
+      ctx.restore();
+    }
+
+    /** 分龄 / 反馈层：Boss 护盾、迷雾缠杖、超时浓雾、猫头鹰助教与星灵猫头鹰 */
+    _renderFeedbackLayer(ctx, W, stageH) {
+      // 净化小远征：火漆封印盖在小精灵身上 -> 化为真言碎片升起
+      if (this.expedition && this.sealStampTimer > 0) {
+        const k = 1.4 - this.sealStampTimer;
+        const stampIn = Math.min(1, k / 0.22);
+        const shardP = Math.max(0, (k - 0.55) / 0.85);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, this.sealStampTimer / 0.3) * (1 - shardP * 0.6);
+        const s = 2 - stampIn;
+        ui.drawIcon(ctx, 'assets/ui/wax-medal.png', this.boss.x - 22 * s, this.boss.y - 22 * s, 44 * s, 44 * s);
+        ctx.restore();
+        if (shardP > 0 && !this.sealCapped) {
+          purifyCfg.drawTruthShard(ctx, this.boss.x, this.boss.y - 20 - shardP * 60, 9 + shardP * 3, '#FFE07A');
+        }
+      }
+
+      // 守关 Boss 三阶段舞台特效（破盾护盾 / 封印符环 / 合击蓄力光环）
+      if (this.isThreePhaseBoss && !this.treasureMode && this.boss.state !== 'defeated') {
+        if (this.bossPhase === 1) {
+          const segs = Math.max(2, this.phaseShieldMax);
+          const broken = Math.min(segs, this.phaseShieldHits);
+          const fl = this.bossShieldFlash;
+          ctx.save();
+          ctx.translate(this.boss.x, this.boss.y);
+          ctx.rotate(this.time * 0.5);
+          ctx.strokeStyle = `rgba(126, 232, 250, ${0.62 + fl * 0.38})`;
+          ctx.lineWidth = 3.2 + fl * 2.5;
+          for (let s = broken; s < segs; s++) {
+            const a0 = (Math.PI * 2 * s) / segs + 0.14;
+            const a1 = (Math.PI * 2 * (s + 1)) / segs - 0.14;
+            ctx.beginPath();
+            ctx.arc(0, 0, 62 + fl * 4, a0, a1);
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else if (this.bossPhase === 2) {
+          const nodes = Math.max(2, this.phaseSealMax);
+          ctx.save();
+          ctx.translate(this.boss.x, this.boss.y);
+          ctx.rotate(-this.time * 0.65);
+          ctx.strokeStyle = 'rgba(255, 224, 122, 0.72)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 5]);
+          ctx.beginPath();
+          ctx.arc(0, 0, 58, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          for (let k = 0; k < nodes; k++) {
+            const a = (Math.PI * 2 * k) / nodes;
+            const lit = k < this.phaseSealHits;
+            ctx.fillStyle = lit ? '#FFE07A' : 'rgba(255, 240, 200, 0.28)';
+            ctx.beginPath();
+            ctx.arc(Math.cos(a) * 58, Math.sin(a) * 58, lit ? 5.5 : 3.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        } else if (this.bossPhase === 3) {
+          // 第三阶段「合击」：小法师蓄力大招光环
+          const pulse = 1 + Math.sin(this.time * 7) * 0.1;
+          ctx.save();
+          const mg = ctx.createRadialGradient(this.mage.x, this.mage.y - 44, 6, this.mage.x, this.mage.y - 44, 52 * pulse);
+          mg.addColorStop(0, 'rgba(255, 236, 150, 0.52)');
+          mg.addColorStop(0.6, 'rgba(255, 174, 107, 0.24)');
+          mg.addColorStop(1, 'rgba(255, 174, 107, 0)');
+          ctx.fillStyle = mg;
+          ctx.beginPath();
+          ctx.arc(this.mage.x, this.mage.y - 44, 52 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      // 12-15 岁：Boss 护盾分段碎裂（破盾感）
+      if (this.fb.showBossShield && !this.treasureMode && this.boss.state !== 'defeated') {
+        const dmg = 1 - this.bossHp / Math.max(1, this.bossMaxHp);
+        const segs = 6;
+        const broken = Math.min(segs - 1, Math.floor(dmg * segs));
+        const fl = this.bossShieldFlash;
+        ctx.save();
+        ctx.translate(this.boss.x, this.boss.y);
+        ctx.rotate(this.time * 0.35);
+        ctx.strokeStyle = `rgba(140, 244, 255, ${0.3 + fl * 0.6})`;
+        ctx.lineWidth = 2.2 + fl * 2.6;
+        for (let s = broken; s < segs; s++) {
+          const a0 = (Math.PI * 2 * s) / segs + 0.09;
+          const a1 = (Math.PI * 2 * (s + 1)) / segs - 0.09;
+          ctx.beginPath();
+          ctx.arc(0, 0, 66 + fl * 4, a0, a1);
+          ctx.stroke();
+        }
+        // 断口处闪电状裂纹
+        if (broken > 0) {
+          const ca = (Math.PI * 2 * broken) / segs;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          for (let k = 0; k < 4; k++) {
+            const rr = 54 + k * 6;
+            const jitter = k % 2 === 0 ? 0.06 : -0.06;
+            const px = Math.cos(ca + jitter) * rr;
+            const py = Math.sin(ca + jitter) * rr;
+            if (k === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 答错：迷雾缠住魔杖（受挫阶段紧缠，站起后向外散开消失）
+      if (this.mistWrapTimer > 0) {
+        const m = this.mage.getMuzzleWorldPos();
+        const life = this.mistWrapTimer / 1.25;
+        const wrapping = this.mistRecoverTimer > 0;
+        const spread = wrapping ? 12 + Math.sin(this.time * 18) * 2 : 12 + (1 - life) * 46;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, life * 1.8) * 0.8;
+        for (let i = 0; i < 6; i++) {
+          const ang = this.time * (wrapping ? 7 : 3) + (Math.PI * 2 * i) / 6;
+          const px = m.x + Math.cos(ang) * spread;
+          const py = m.y + 8 + i * 4 + Math.sin(ang) * spread * 0.45;
+          const g = ctx.createRadialGradient(px, py, 1, px, py, 11);
+          g.addColorStop(0, 'rgba(132, 118, 168, 0.85)');
+          g.addColorStop(1, 'rgba(132, 118, 168, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(px, py, 11, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(86, 74, 120, 0.75)';
+        ctx.lineWidth = 2.6;
+        for (let r = 0; r < 2; r++) {
+          ctx.beginPath();
+          ctx.ellipse(m.x, m.y + 10 + r * 12, spread, spread * 0.38, Math.sin(this.time * 4 + r) * 0.4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 超时：舞台迷雾变浓
+      if (this.fogTimer > 0) {
+        const k = Math.sin(Math.min(1, this.fogTimer / 1.8) * Math.PI);
+        ctx.save();
+        ctx.fillStyle = `rgba(226, 230, 236, ${0.32 * k})`;
+        ctx.fillRect(-8, -8, W + 16, stageH + 16);
+        for (let i = 0; i < 5; i++) {
+          const fx = ((i * 0.23 + this.time * 0.06) % 1) * W;
+          const fy = stageH * (0.3 + (i % 3) * 0.2);
+          const g = ctx.createRadialGradient(fx, fy, 6, fx, fy, 90);
+          g.addColorStop(0, `rgba(244, 246, 250, ${0.5 * k})`);
+          g.addColorStop(1, 'rgba(244, 246, 250, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(fx, fy, 90, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 猫头鹰助教：答错 / 超时时从小法师身旁探头
+      if (this.owlHintTimer > 0) {
+        const appear = Math.min(1, (2.6 - this.owlHintTimer) / 0.25);
+        const leave = Math.min(1, this.owlHintTimer / 0.3);
+        const ox = this.mage.x + 74 - (1 - appear) * 36;
+        const oy = stageH - 104;
+        ctx.save();
+        ctx.globalAlpha = Math.min(appear, leave);
+        ctx.translate(ox, oy);
+        ctx.scale(0.6, 0.6);
+        this.owlHelper.x = 0;
+        this.owlHelper.y = 0;
+        this.owlHelper.render(ctx);
+        ctx.restore();
+      }
+
+      // 5 连击：星灵小猫头鹰绕场一周
+      if (this.starOwl) {
+        const so = this.starOwl;
+        const fade = Math.min(1, so.t / 0.2, (so.dur - so.t) / 0.25);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, fade);
+        const g = ctx.createRadialGradient(so.x, so.y, 2, so.x, so.y, 36);
+        g.addColorStop(0, 'rgba(255, 246, 190, 0.85)');
+        g.addColorStop(1, 'rgba(140, 244, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(so.x, so.y, 36, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.translate(so.x, so.y + Math.sin(this.time * 14) * 3);
+        ctx.scale(0.5 * so.dir, 0.5);
+        this.owlHelper.x = 0;
+        this.owlHelper.y = 0;
+        this.owlHelper.render(ctx);
+        ctx.restore();
+      }
+    }
+
+    _drawPhaseIcon(ctx, iconType, x, y, r, color) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 1.6;
+      if (iconType === 'shield') {
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(r * 0.85, -r * 0.45);
+        ctx.lineTo(r * 0.65, r * 0.45);
+        ctx.lineTo(0, r);
+        ctx.lineTo(-r * 0.65, r * 0.45);
+        ctx.lineTo(-r * 0.85, -r * 0.45);
+        ctx.closePath();
+        ctx.stroke();
+      } else if (iconType === 'scroll') {
+        ui.roundRectPath(ctx, -r * 0.8, -r * 0.65, r * 1.6, r * 1.3, 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.4, -r * 0.18);
+        ctx.lineTo(r * 0.4, -r * 0.18);
+        ctx.moveTo(-r * 0.4, r * 0.22);
+        ctx.lineTo(r * 0.4, r * 0.22);
+        ctx.stroke();
+      } else {
+        this._drawStar(ctx, 0, 0, r);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    /** 守关 Boss 三阶段 HUD（分龄适配：低龄图形化徽章，中高龄保留阶段与策略提示） */
+    _renderBossPhaseHud(ctx, W, topY, stageH) {
+      const phases = bossPhaseCfg.BOSS_PHASES;
+      const cur = this.bossPhase || 1;
+      const tip = bossPhaseCfg.getPhaseTipForTier(cur, this.ageTier);
+      const barY = topY + (this.combo >= 2 ? 72 : 44);
+
+      ctx.save();
+      if (this.ageTier === 'junior') {
+        // 6-8 岁：3 枚大图形徽章 + 极短标签（少文字）
+        const bw = 56;
+        const gap = 8;
+        const totalW = bw * 3 + gap * 2;
+        const sx = (W - totalW) * 0.5;
+        phases.forEach((ph, i) => {
+          const x = sx + i * (bw + gap);
+          const active = ph.phase === cur;
+          const done = ph.phase < cur;
+          ui.roundRectPath(ctx, x, barY, bw, 26, 13);
+          ctx.fillStyle = active ? 'rgba(62, 38, 18, 0.94)' : done ? 'rgba(54, 96, 62, 0.86)' : 'rgba(42, 32, 24, 0.58)';
+          ctx.fill();
+          ctx.lineWidth = active ? 2 : 1.2;
+          ctx.strokeStyle = active ? ph.accent : done ? '#A8F5B8' : 'rgba(255,255,255,0.28)';
+          ctx.stroke();
+          this._drawPhaseIcon(ctx, ph.iconType, x + 13, barY + 13, 6, active ? ph.accent : done ? '#A8F5B8' : '#C8B8A2');
+          ctx.font = '900 10px "Songti SC", "PingFang SC", serif';
+          ctx.fillStyle = active ? '#FFF9E6' : done ? '#D8FFE0' : '#CFC2B0';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(ph.juniorLabel, x + 22, barY + 13.5);
+        });
+      } else {
+        // 9-11 岁 / 12-15 岁：三段进度胶囊 + 策略提示
+        const pillW = Math.min(W - 96, 246);
+        const px = (W - pillW) * 0.5;
+        ui.roundRectPath(ctx, px, barY, pillW, 38, 11);
+        ctx.fillStyle = this.ageTier === 'senior' ? 'rgba(22, 24, 38, 0.86)' : 'rgba(54, 34, 18, 0.86)';
+        ctx.fill();
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = bossPhaseCfg.getPhaseMeta(cur).accent;
+        ctx.stroke();
+
+        const segW = (pillW - 20) / 3;
+        phases.forEach((ph, i) => {
+          const sx = px + 10 + i * segW;
+          const active = ph.phase === cur;
+          const done = ph.phase < cur;
+          this._drawPhaseIcon(ctx, ph.iconType, sx + 10, barY + 10, 4.8, active ? ph.accent : done ? '#A8F5B8' : '#8E8898');
+          ctx.font = '900 9.5px "PingFang SC", sans-serif';
+          ctx.fillStyle = active ? ph.accent : done ? '#A8F5B8' : '#ABA6B4';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${ph.phase}.${ph.name}`, sx + 18, barY + 10.5);
+        });
+
+        ctx.font = '800 9.5px "Songti SC", "PingFang SC", serif';
+        ctx.fillStyle = '#FFF6E3';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tip.slice(0, 26), W * 0.5, barY + 27);
+      }
+
+      // 阶段切换瞬间中央横幅
+      if (this.phaseBannerTimer > 0 && this.phaseBannerText) {
+        const alpha = Math.min(1, this.phaseBannerTimer * 2.2);
+        const meta = bossPhaseCfg.getPhaseMeta(cur);
+        ctx.globalAlpha = alpha;
+        const bw = this.ageTier === 'junior' ? 132 : 188;
+        const bx = (W - bw) * 0.5;
+        const by = stageH * 0.5 - 16;
+        ui.roundRectPath(ctx, bx, by, bw, 32, 16);
+        ctx.fillStyle = 'rgba(42, 24, 14, 0.92)';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = meta.accent;
+        ctx.stroke();
+        ctx.font = '900 14px "Songti SC", "PingFang SC", serif';
+        ctx.fillStyle = meta.accent;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(this.phaseBannerText, W * 0.5, by + 16.5);
+      }
+      ctx.restore();
     }
 
     render(ctx, hitZones) {
@@ -412,6 +1298,8 @@
       const H = runtime.height;
       const topY = runtime.safeTop;
       const stageH = Math.round(H * 0.43);
+      this._stageW = W;
+      this._stageH = stageH;
 
       // ====== 1. 上半屏动态水墨竹林战斗舞台 ======
       ctx.save();
@@ -425,6 +1313,10 @@
         ctx.fillStyle = '#CFE4D2';
         ctx.fillRect(0, 0, W, stageH);
       }
+      if (this.stageTint) {
+        ctx.fillStyle = this.stageTint;
+        ctx.fillRect(-8, -8, W + 16, stageH + 16);
+      }
 
       // 角色站位
       this.mage.x = 96;
@@ -433,7 +1325,10 @@
       this.boss.y = stageH - 96;
 
       // 连击旋转金色魔导法阵
-      vfx.drawComboAura(ctx, this.mage.x, this.mage.y - 2, this.combo);
+      vfx.drawComboAura(ctx, this.mage.x, this.mage.y - 2, this.combo, {
+        level: this._auraLevel(this.combo),
+        flash: this.auraFlash
+      });
 
       // 伴飞云朵小精灵（可点击互动触发时光庇护 + 鼓励气泡）
       const spX = this.mage.x - 46 + Math.cos(this.time * 2.2) * 5;
@@ -452,6 +1347,86 @@
 
       this.mage.render(ctx);
       this.boss.render(ctx);
+      this._renderFeedbackLayer(ctx, W, stageH);
+
+      // 怪兽被击败后原地掉落发光的【秘境星辉宝箱】，进入乘胜追击加分环节！
+      if (this.treasureMode) {
+        const cx = this.boss.x;
+        const cy = this.boss.y + 12 - this.chestBounce * 16 + Math.sin(this.time * 4) * 3;
+        ctx.save();
+        ctx.translate(cx, cy);
+        const cg = ctx.createRadialGradient(0, 0, 4, 0, 0, 44);
+        cg.addColorStop(0, 'rgba(255, 238, 138, 0.78)');
+        cg.addColorStop(1, 'rgba(255, 214, 92, 0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(0, 0, 44, 0, Math.PI * 2);
+        ctx.fill();
+
+        ui.roundRectPath(ctx, -26, -16, 52, 34, 8);
+        ctx.fillStyle = '#B87234';
+        ctx.fill();
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = '#3B2210';
+        ctx.stroke();
+        ctx.fillStyle = '#FFE07A';
+        ctx.fillRect(-26, -4, 52, 6);
+        ui.roundRectPath(ctx, -7, -8, 14, 14, 4);
+        ctx.fillStyle = '#FFF2B2';
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '900 10.5px "Songti SC", "PingFang SC", serif';
+        ctx.fillStyle = '#FFF6D4';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText('星辉宝箱加分中', 0, 22);
+        ctx.restore();
+      }
+
+      // 小法师红心生命值栏 + 圣光护盾环
+      const hpStartX = 12;
+      const hpStartY = topY + 42;
+      for (let h = 0; h < this.playerMaxHp; h++) {
+        ctx.save();
+        ctx.globalAlpha = h < this.playerHp ? 1 : 0.25;
+        ui.drawIcon(ctx, 'assets/ui/heart-ruby.png', hpStartX + h * 20, hpStartY, 18, 18);
+        ctx.restore();
+      }
+      if (this.shieldActive) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(136, 244, 255, 0.85)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(this.mage.x, this.mage.y - 52, 42, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 右侧竖排魔法道具快捷栏（生命药水 / 护盾 / 沙漏）
+      const profInv = (this.app.storage.loadProfile().inventory) || {};
+      const quickItems = [
+        { id: 'potion_hp', icon: 'assets/ui/potion-red.png', count: profInv.potion_hp || 0 },
+        { id: 'shield_charm', icon: 'assets/ui/potion-blue.png', count: profInv.shield_charm || 0 },
+        { id: 'time_sand', icon: 'assets/ui/hourglass.png', count: profInv.time_sand || 0 }
+      ];
+      quickItems.forEach((qi, k) => {
+        const qx = W - 40;
+        const qy = topY + 44 + k * 34;
+        ui.roundRectPath(ctx, qx, qy, 30, 30, 8);
+        ctx.fillStyle = qi.count > 0 ? 'rgba(66, 42, 22, 0.85)' : 'rgba(66, 42, 22, 0.42)';
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = qi.count > 0 ? '#E8C26A' : '#6A5644';
+        ctx.stroke();
+        ui.drawIcon(ctx, qi.icon, qx + 5, qy + 5, 20, 20);
+        ctx.font = '900 9.5px "PingFang SC", sans-serif';
+        ctx.fillStyle = '#FFF8E8';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(String(qi.count), qx + 28, qy + 29);
+        hitZones.add(`battle-item-${qi.id}`, qx - 2, qy - 2, 34, 34, () => this._useMagicItem(qi.id));
+      });
 
       // 伴飞小精灵鼓励气泡
       if (this.spiritBubbleTimer > 0 && this.spiritBubble) {
@@ -471,6 +1446,32 @@
         ctx.textBaseline = 'middle';
         ctx.fillText(this.spiritBubble, bx + bw * 0.5, by + 11.5);
         ctx.restore();
+      }
+
+      // 3 连击小法师号令气泡
+      if (this.mageBubbleTimer > 0 && this.mageBubble) {
+        const pop = 1 + Math.max(0, this.mageBubbleTimer - 1.6) * 1.2;
+        const mbx = Math.max(90, Math.min(W - 90, this.mage.x + 18));
+        ctx.save();
+        ctx.translate(mbx, this.mage.y - 150);
+        ctx.scale(pop, pop);
+        this._drawBubble(ctx, this.mageBubble, 0, -12, {
+          noClamp: true,
+          font: '900 12px "Songti SC", "PingFang SC", serif',
+          h: 26,
+          bg: 'rgba(255, 236, 160, 0.96)',
+          border: '#7A4A12'
+        });
+        ctx.restore();
+      }
+
+      // 猫头鹰助教温和提示气泡
+      if (this.owlHintTimer > 0 && this.owlHint) {
+        this._drawBubble(ctx, this.owlHint, this.mage.x + 84, stageH - 158, {
+          bg: 'rgba(236, 248, 255, 0.96)',
+          border: '#2E5A78',
+          color: '#1E3A52'
+        });
       }
 
       // Boss 动态反应台词气泡
@@ -555,21 +1556,103 @@
 
       // 连击 2+ 舞台悬浮金色连击横幅
       if (this.combo >= 2) {
-        const cPulse = 1 + Math.sin(this.time * 9) * 0.05;
+        const popAmt = this.ageTier === 'middle' ? 0.5 : this.ageTier === 'junior' ? 0.35 : 0.18;
+        const cPulse = (1 + Math.sin(this.time * 9) * 0.05) * (1 + this.comboPop * popAmt);
         ctx.save();
         ctx.translate(W * 0.5, topY + 56);
         ctx.scale(cPulse, cPulse);
-        ui.roundRectPath(ctx, -64, -12, 128, 24, 12);
-        ctx.fillStyle = 'rgba(229, 152, 38, 0.92)';
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#FFF5C4';
-        ctx.stroke();
-        ctx.font = '900 12px "Songti SC", "PingFang SC", serif';
-        ctx.fillStyle = '#361E0A';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`星辉连击 x${this.combo}！`, 0, 0.5);
+        if (this.ageTier === 'junior') {
+          // 6-8 岁：用星星数量表示连击，少文字
+          const n = Math.min(this.combo, 8);
+          const bw = 20 + n * 18;
+          ui.roundRectPath(ctx, -bw * 0.5, -13, bw, 26, 13);
+          ctx.fillStyle = 'rgba(229, 152, 38, 0.92)';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#FFF5C4';
+          ctx.stroke();
+          for (let s = 0; s < n; s++) {
+            this._drawStar(ctx, -bw * 0.5 + 19 + s * 18, 0, 7.5);
+            ctx.fillStyle = s >= 4 ? '#BFF6FF' : '#FFF3A8';
+            ctx.fill();
+            ctx.lineWidth = 1.2;
+            ctx.strokeStyle = '#5A3410';
+            ctx.stroke();
+          }
+        } else if (this.ageTier === 'middle') {
+          // 9-11 岁：突出连击数字 + 法阵等级
+          ui.roundRectPath(ctx, -74, -15, 148, 30, 14);
+          ctx.fillStyle = this.combo >= 3 ? 'rgba(46, 125, 148, 0.94)' : 'rgba(229, 152, 38, 0.92)';
+          ctx.fill();
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = '#FFF5C4';
+          ctx.stroke();
+          ctx.font = '900 16px "Songti SC", "PingFang SC", serif';
+          ctx.fillStyle = '#FFFDF0';
+          ctx.fillText(`连击 x${this.combo}`, -12, 0.5);
+          ctx.font = '900 10px "PingFang SC", sans-serif';
+          ctx.fillStyle = '#FFE47A';
+          ctx.fillText(`法阵Lv${this._auraLevel(this.combo)}`, 46, 1);
+        } else {
+          // 12-15 岁：克制成熟的墨色牌
+          ui.roundRectPath(ctx, -56, -12, 112, 24, 6);
+          ctx.fillStyle = 'rgba(28, 26, 42, 0.88)';
+          ctx.fill();
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = '#8CF4FF';
+          ctx.stroke();
+          ctx.font = '900 13px "PingFang SC", sans-serif';
+          ctx.fillStyle = '#E9FBFF';
+          ctx.fillText(`连击 ${this.combo}`, 0, 0.5);
+        }
+        ctx.restore();
+      }
+
+      if (this.isThreePhaseBoss) {
+        this._renderBossPhaseHud(ctx, W, topY, stageH);
+      }
+
+      // 60 关轻量随机变化入场提示（低龄段：图片+极短词+语音；高龄段：短文字）
+      if (this.eventBannerTimer > 0 && this.eventPresentation) {
+        const ep = this.eventPresentation;
+        const alpha = Math.min(1, this.eventBannerTimer * 2.2);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        if (ep.isJunior) {
+          const bw = 112;
+          const bh = 38;
+          const bx = (W - bw) * 0.5;
+          const by = stageH - 78;
+          ui.roundRectPath(ctx, bx, by, bw, bh, 19);
+          ctx.fillStyle = 'rgba(255, 249, 232, 0.96)';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#C8922E';
+          ctx.stroke();
+          ui.drawIcon(ctx, ep.icon, bx + 10, by + 6, 26, 26);
+          ctx.font = '900 13px "Songti SC", "PingFang SC", serif';
+          ctx.fillStyle = '#3B2310';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(ep.caption, bx + 42, by + 19.5);
+        } else {
+          ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
+          const bw = Math.min(W - 28, ctx.measureText(ep.text).width + 24);
+          const bx = (W - bw) * 0.5;
+          const by = stageH - 68;
+          ui.roundRectPath(ctx, bx, by, bw, 24, 12);
+          ctx.fillStyle = 'rgba(38, 28, 46, 0.88)';
+          ctx.fill();
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = '#FFE08A';
+          ctx.stroke();
+          ctx.fillStyle = '#FFF6E3';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(ep.text, W * 0.5, by + 12.5);
+        }
         ctx.restore();
       }
 
@@ -661,10 +1744,22 @@
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillText(
-        `【${subjMeta.shortName} · ${modeTag}】${q.subPrompt ? ' ' + q.subPrompt : ''}${q.isReviewInsert ? ' · 错题重现' : ''}`,
+        `【${subjMeta.shortName} · ${this.treasureMode ? '宝箱加分题' : modeTag}】${q.subPrompt ? ' ' + q.subPrompt : ''}${q.isReviewInsert ? ' · 错题重现' : ''}`,
         scrollX + 18,
         scrollY + 11
       );
+
+      // 英语题专属【朗读】小喇叭按钮
+      if (q.subject === 'english') {
+        const spkX = scrollX + scrollW - 64;
+        const spkY = scrollY + 7;
+        ui.drawGoldButton(ctx, spkX, spkY, 52, 22, '朗读', { fontSize: 10.5, r: 10 });
+        hitZones.add('quiz-speak-en', spkX - 4, spkY - 4, 60, 30, () => {
+          if (this.app.audio && this.app.audio.speakEnglish) {
+            this.app.audio.speakEnglish(q.prompt || q.answerText);
+          }
+        });
+      }
 
       let displayStem = q.prompt || q.stem || '';
       if (q.qType === 'cloze' && this.answered && displayStem.indexOf('[ ___ ]') !== -1) {
@@ -824,36 +1919,85 @@
           ctx.strokeStyle = innerBorder;
           ctx.stroke();
 
-          // 左侧符石小图标
+          // 左侧符石小图标 + 自动换行/缩放防超出按钮框
           ui.drawIcon(ctx, `assets/ui/rune-tile-${i % 4}.png`, ox + 10, drawY + (optH - 28) * 0.5, 28, 28);
 
-          ctx.font = '900 14.5px "Songti SC", "PingFang SC", serif';
-          ctx.fillStyle = '#FFF9EC';
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(String(optText), ox + 46, drawY + optH * 0.5 + 0.5);
+          ctx.save();
+          ui.roundRectPath(ctx, ox + 42, drawY + 3, ow - 50, optH - 6, 8);
+          ctx.clip();
+          const strOpt = String(optText);
+          const maxTextW = ow - 54;
+          ctx.font = '900 14px "Songti SC", "PingFang SC", serif';
+          if (ctx.measureText(strOpt).width <= maxTextW) {
+            ctx.fillStyle = '#FFF9EC';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(strOpt, ox + 44, drawY + optH * 0.5 + 0.5);
+          } else {
+            // 超长答案自动降字号并最多双行居中排版，彻底杜绝溢出！
+            const smallFont = strOpt.length > 22 ? '800 11px "Songti SC", "PingFang SC", serif' : '800 12px "Songti SC", "PingFang SC", serif';
+            ui.drawWrappedText(ctx, strOpt, ox + 44, drawY + Math.max(5, (optH - 30) * 0.5), maxTextW, 14.5, {
+              font: smallFont,
+              color: '#FFF9EC',
+              maxLines: 2
+            });
+          }
+          ctx.restore();
           ctx.restore();
 
           hitZones.add(`opt-${i}`, ox, oy, ow, optH, () => this._pickOption(i));
         });
       }
 
-      // 作答后底部浮出真言解析与【下一卷】按钮
+      // 迷雾天气：选项被薄雾遮住 1 秒后显现
+      if (this.mistVeilTimer > 0 && !this.answered && this.optRects.length > 0) {
+        const dur = (this.stageEvent && this.stageEvent.mistSeconds) || 1.0;
+        const k = Math.min(1, this.mistVeilTimer / dur);
+        const topMist = this.optRects[0].y - 6;
+        const mistH = Math.max(120, H - topMist - 8);
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.95, 0.35 + k * 0.65);
+        ui.roundRectPath(ctx, 10, topMist, W - 20, mistH, 16);
+        ctx.fillStyle = '#E4E9F0';
+        ctx.fill();
+        ctx.font = '900 13px "Songti SC", "PingFang SC", serif';
+        ctx.fillStyle = '#4B5568';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('迷雾缓缓散开中...', W * 0.5, topMist + mistH * 0.45);
+        ctx.restore();
+      }
+
+      // 作答后底部浮出真言解析与【下一卷 / 超时自动跳转倒计时】按钮
       if (this.answered) {
         const expH = 74;
         const expY = H - expH - Math.max(8, runtime.safeBottom * 0.4);
         ui.drawWoodPlaque(ctx, 14, expY, W - 28, expH, 14, { dark: true });
 
-        const tipPrefix = this.lastCorrect ? '破障命中：' : `正解【${q.answerText}】：`;
+        const fbLines = BATTLE_FEEDBACK.lines;
+        const tipPrefix = formatLine(
+          this.timedOut
+            ? fbLines.explainTimeoutPrefix
+            : this.lastCorrect
+            ? fbLines.explainCorrectPrefix
+            : fbLines.explainWrongPrefix,
+          { answer: q.answerText }
+        );
         ui.drawWrappedText(ctx, `${tipPrefix}${q.explain || q.explanation || ''}`, 24, expY + 10, W - 134, 16, {
           font: '800 11.5px "Songti SC", "PingFang SC", serif',
           color: '#FFF6E3',
           maxLines: 3
         });
 
-        const nextLbl = this.idx + 1 >= this.questions.length ? '查看战果' : '下一卷';
+        const nextLbl = this.stageFailed
+          ? '查看战果'
+          : this.autoNextTimer > 0
+          ? `${Math.ceil(this.autoNextTimer)}s后继续`
+          : this.idx + 1 >= this.questions.length
+          ? '查看战果'
+          : '下一卷';
         ui.drawGoldButton(ctx, W - 98, expY + 17, 74, 40, nextLbl, {
-          fontSize: 13,
+          fontSize: 12.5,
           pressed: hitZones.isPressed('quiz-next')
         });
         hitZones.add('quiz-next', W - 98, expY + 17, 74, 40, () => this._nextOrFinish());

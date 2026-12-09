@@ -1,15 +1,30 @@
 /**
  * 绘本古卷弹层系统：
  * 1. CreatorModal: 《入学缔约古卷》—— 实时渲染动态呼吸眨眼的图2小女孩（默认）与图1小男孩，支持微信原生键盘输入名讳
- * 2. NotebookModal: 《魔导错题手札》—— 学科筛选、滑动翻阅错题解析、火漆封印、发起错题讨伐战
+ * 2. NotebookModal: 《魔导错题手札·迷雾小精灵净化》—— 学科小精灵、净化小远征、真言衣橱与图鉴故事（渲染见 purifyNotebook.js）
  * 3. CampModal: 《魔导学徒营地》—— 实时骨骼角色展示、一键切换男女形象、阶位经验、三科掌握度与 6 枚火漆勋章墙
- * 4. SettlementModal: 《试炼通关结算古卷》—— 小法师欢呼跳跃动画、三星木雕星章、晋升与勋章奖励
+ * 4. SettlementModal: 《试炼通关结算古卷》—— 5 秒结算小剧场（三星 / 一二星 / 失败三套剧本，可轻触跳过），渲染见 settlementTheater.js
  */
 (function () {
   const mods = (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES) || {};
   const bridge = mods.bridge || require('../platform/bridge');
   const ui = mods.storybookUi || require('../ui/storybookUi');
-  const { MagePuppetRig } = mods.actors || require('../actors/magePuppet');
+  const { MagePuppetRig, BossActor, OwlActor } = mods.actors || require('../actors/magePuppet');
+  const { VfxSystem } = mods.cameraAndVfx || require('../core/cameraAndVfx');
+  const settleCfg = mods.settlementConfig || require('../../data/settlementConfig');
+  const { SETTLEMENT_THEATER } = settleCfg;
+  const settlementTheater = mods.settlementTheater || require('./settlementTheater');
+  const purifyNotebook = mods.purifyNotebook || require('./purifyNotebook');
+  const bossPhaseCfg = mods.bossPhaseConfig || require('../../data/bossPhaseConfig');
+  const campHome = mods.campHome || require('./campHome');
+  const stageStoryCfg = mods.stageStoryConfig || require('../../data/stageStoryConfig');
+
+  function clamp01(v) {
+    return Math.max(0, Math.min(1, v));
+  }
+  function easeOutCubic(p) {
+    return 1 - Math.pow(1 - p, 3);
+  }
 
   class StorybookModals {
     constructor(app) {
@@ -30,6 +45,12 @@
       this.campMage.scale = 0.38;
       this.settleMage = new MagePuppetRig('girl');
       this.settleMage.scale = 0.4;
+      // 结算小剧场演员与独立粒子层（绘制于弹层之上）
+      this.settleBoss = new BossActor('junior');
+      this.settleOwl = new OwlActor();
+      this.theaterVfx = new VfxSystem();
+      this.theater = null;
+      this.theaterLayout = null;
 
       // 错题手札筛选与分页/滚动
       this.nbSubject = 'all';
@@ -50,21 +71,224 @@
     openNotebook() {
       this.nbSubject = 'all';
       this.nbPage = 0;
+      this.nbView = 'list';
+      this.nbStoryIdx = 0;
+      this.nbTime = 0;
+      const p = this.app.storage.loadProfile();
+      this.campMage.setGender(p.gender);
       this.activeModal = 'notebook';
     }
 
     openCamp() {
       const p = this.app.storage.loadProfile();
       this.campMage.setGender(p.gender);
+      this.campMage.cosmeticsOverride = undefined;
+      this.campView = 'home';
+      this.campBadgeId = null;
+      this.campMageBubble = '';
+      this.campMageBubbleTimer = 0;
       this.activeModal = 'camp';
+    }
+
+    openShop() {
+      this.activeModal = 'shop';
+    }
+
+    openRest(reason = 'time') {
+      this.restReason = reason;
+      this.activeModal = 'rest';
+    }
+
+    openBestiary() {
+      this.bestiaryStoryId = null;
+      this.bestiaryPage = 0;
+      this.activeModal = 'bestiary';
+    }
+
+    openParent() {
+      this.parentUnlocked = false;
+      this.activeModal = 'parent';
     }
 
     openSettlement(payload) {
       const p = this.app.storage.loadProfile();
       this.settleMage.setGender(p.gender);
-      this.settleMage.playWin();
+      this.settleMage.charmGlow = 0;
       this.settlementData = payload;
       this.activeModal = 'settlement';
+      this._initTheater(payload || {});
+    }
+
+    /** 初始化 5 秒结算小剧场（三星 / 一二星 / 失败 三套剧本） */
+    _initTheater(data) {
+      const { storage } = this.app;
+      const cfg = SETTLEMENT_THEATER;
+      const stars = Math.max(0, Math.min(3, Number(data.stars) || 0));
+      const res = data.settlement || {};
+      const xpGain = res.earnedXp !== undefined ? res.earnedXp : res.xpGain || 0;
+      const xpNow = res.profile && typeof res.profile.xp === 'number' ? res.profile.xp : storage.loadProfile().xp;
+      const xpPrev = Math.max(0, xpNow - xpGain);
+      const kind = stars === 0 ? 'fail' : stars === 3 ? 'three' : stars === 2 ? 'two' : 'one';
+      this.theater = {
+        t: 0,
+        dur: cfg.duration,
+        kind,
+        stars,
+        // 净化小远征不出现图鉴卡（避免误以为收录了怪兽图鉴），小精灵统一化作星尘消散
+        bossMode: kind === 'fail' ? 'stay' : data.expedition ? 'fade' : stars === 3 || data.bestiaryNew ? 'card' : 'fade',
+        xpGain,
+        xpPrev,
+        xpNow,
+        prevRankLevel: storage.getRankInfo(xpPrev).level,
+        rankUpFired: false,
+        starLanded: [false, false, false],
+        cardLanded: false,
+        cheer2: false,
+        satchelBounce: 0,
+        sparkleTimer: 0,
+        mistTimer: 0,
+        owlCheerTimer: 0,
+        storyUnlock:
+          stars >= 1 && !data.expedition && data.regionId && data.stageIndex
+            ? (stageStoryCfg.getStageNarrative(data.regionId, data.stageIndex) || {}).unlock || ''
+            : '',
+        line:
+          (stars >= 1 && !data.expedition && data.regionId && data.stageIndex
+            ? stageStoryCfg.getChapterClearLine(data.regionId, data.stageIndex)
+            : '') || settleCfg.pickLine(cfg.lines[kind])
+      };
+      this.settleBoss.setAppearance(data.bossKind || 'lantern', data.bossName || '');
+      this.settleOwl.cheerTimer = 0;
+      this.theaterVfx.clear();
+      if (kind === 'fail') this.settleMage.playHit();
+      else this.settleMage.playWin();
+      // 6-8 岁低龄段：结算小剧场同步语音朗读鼓励语，减少认字压力
+      const profileNow = storage.loadProfile();
+      if (profileNow.ageTier === 'junior' && this.theater.line && this.app.audio && this.app.audio.speakPraise) {
+        this.app.audio.speakPraise(this.theater.line);
+      }
+    }
+
+    _theaterXpAt(t) {
+      const th = this.theater;
+      const tl = SETTLEMENT_THEATER.timeline;
+      const s = th.kind === 'fail' ? tl.failXpStart : tl.xpStart;
+      const e = th.kind === 'fail' ? tl.failXpEnd : tl.xpEnd;
+      const p = easeOutCubic(clamp01((t - s) / Math.max(0.01, e - s)));
+      return th.xpPrev + (th.xpNow - th.xpPrev) * p;
+    }
+
+    _starLandTime(i) {
+      const tl = SETTLEMENT_THEATER.timeline;
+      return tl.starFirstPop + i * tl.starInterval + tl.starPopDur + tl.starFlyDur;
+    }
+
+    /** 时间轴事件（落星 / 卡片入包 / 晋升发光 / 猫头鹰撒星）；silent=true 用于跳过时只结算状态 */
+    _theaterEvents(dt, silent) {
+      const th = this.theater;
+      const L = this.theaterLayout;
+      if (!th || !L) return;
+      const tl = SETTLEMENT_THEATER.timeline;
+      const { audio } = this.app;
+      const fx = this.theaterVfx;
+      const t = th.t;
+
+      if (th.kind !== 'fail' && !th.cheer2 && t >= 1.95) {
+        th.cheer2 = true;
+        if (!silent) this.settleMage.playWin();
+      }
+
+      // 怪兽变小消散：飘散星尘
+      if (th.bossMode === 'fade' && !silent && t >= tl.bossStart && t <= tl.bossEnd) {
+        th.mistTimer -= dt;
+        if (th.mistTimer <= 0) {
+          th.mistTimer = 0.1;
+          fx.spawnBurst(L.bossX + (Math.random() - 0.5) * 30, L.bossY + (Math.random() - 0.5) * 30, 'cyan', 4);
+        }
+      }
+
+      // 图鉴卡飞入背包
+      if (th.bossMode === 'card' && !th.cardLanded && t >= tl.bossEnd) {
+        th.cardLanded = true;
+        if (!silent) {
+          th.satchelBounce = 1;
+          fx.spawnBurst(L.bagX, L.bagY - 8, 'gold', 16);
+          if (audio) audio.playMatch();
+        }
+      }
+
+      // 星章落入背包
+      for (let i = 0; i < th.stars; i++) {
+        if (!th.starLanded[i] && t >= this._starLandTime(i)) {
+          th.starLanded[i] = true;
+          if (!silent) {
+            th.satchelBounce = 1;
+            fx.spawnBurst(L.bagX, L.bagY - 10, 'gold', 12);
+            if (audio) audio.playTap();
+          }
+        }
+      }
+
+      // 经验条上涨过程中跨过阶位线 -> 帽尖吊坠发光
+      if (!th.rankUpFired) {
+        const lv = this.app.storage.getRankInfo(this._theaterXpAt(t)).level;
+        if (lv > th.prevRankLevel) {
+          th.rankUpFired = true;
+          this.settleMage.charmGlow = 1;
+          if (!silent) {
+            const cw = this.settleMage.charmWorld;
+            fx.spawnBurst(cw.x, cw.y, 'gold', 22);
+            if (audio) audio.playVictory();
+          }
+        }
+      }
+
+      // 三星：猫头鹰扑翼撒星辉
+      if (th.kind === 'three' && t >= tl.owlStart && !silent) {
+        th.owlCheerTimer -= dt;
+        if (th.owlCheerTimer <= 0) {
+          th.owlCheerTimer = 0.85;
+          this.settleOwl.cheer();
+        }
+        th.sparkleTimer -= dt;
+        if (th.sparkleTimer <= 0 && L.owlX !== undefined) {
+          th.sparkleTimer = 0.07;
+          fx.spawnBurst(L.owlX + (Math.random() - 0.5) * 40, L.owlY + 18, Math.random() < 0.5 ? 'gold' : 'cyan', 3);
+        }
+      }
+    }
+
+    _updateTheater(dt) {
+      const th = this.theater;
+      if (!th) return;
+      this.settleMage.update(dt, null);
+      this.settleBoss.update(dt);
+      this.settleOwl.update(dt);
+      this.theaterVfx.update(dt);
+      if (th.satchelBounce > 0) th.satchelBounce = Math.max(0, th.satchelBounce - dt * 3);
+      // 晋升后吊坠保持柔和微光
+      if (th.rankUpFired && this.settleMage.charmGlow > 0.65) {
+        this.settleMage.charmGlow = Math.max(0.65, this.settleMage.charmGlow - dt * 0.25);
+      }
+      if (th.t >= th.dur) return;
+      th.t = Math.min(th.dur, th.t + dt);
+      this._theaterEvents(dt, false);
+    }
+
+    /** 轻触跳过：直接进入剧终状态（奖励早已发放，跳过不影响任何数值） */
+    skipSettlementTheater() {
+      const th = this.theater;
+      if (!th || th.t >= th.dur) return false;
+      th.t = th.dur;
+      th.skipped = true;
+      this._theaterEvents(0, true);
+      this.theaterVfx.clear();
+      if (th.rankUpFired) this.settleMage.charmGlow = 0.8;
+      return true;
+    }
+
+    isSettlementTheaterPlaying() {
+      return Boolean(this.theater && this.theater.t < this.theater.dur);
     }
 
     close() {
@@ -78,8 +302,15 @@
         this.previewBoy.update(dt, null);
       } else if (this.activeModal === 'camp') {
         this.campMage.update(dt, null);
+        this.settleOwl.update(dt);
+        if (this.campMageBubbleTimer > 0) this.campMageBubbleTimer = Math.max(0, this.campMageBubbleTimer - dt);
+      } else if (this.activeModal === 'notebook') {
+        this.nbTime = (this.nbTime || 0) + dt;
+        if (this.nbView === 'wardrobe') this.campMage.update(dt, null);
       } else if (this.activeModal === 'settlement') {
-        this.settleMage.update(dt, this.app.vfx);
+        this._updateTheater(dt);
+      } else if (this.activeModal === 'bestiary') {
+        this.settleBoss.update(dt);
       }
     }
 
@@ -104,6 +335,14 @@
         this._renderCamp(ctx, hitZones, W, H);
       } else if (this.activeModal === 'settlement') {
         this._renderSettlement(ctx, hitZones, W, H);
+      } else if (this.activeModal === 'shop') {
+        this._renderShop(ctx, hitZones, W, H);
+      } else if (this.activeModal === 'rest') {
+        this._renderRest(ctx, hitZones, W, H);
+      } else if (this.activeModal === 'bestiary') {
+        this._renderBestiary(ctx, hitZones, W, H);
+      } else if (this.activeModal === 'parent') {
+        this._renderParent(ctx, hitZones, W, H);
       }
       return true;
     }
@@ -262,164 +501,23 @@
     }
 
     _renderNotebook(ctx, hitZones, W, H) {
-      const { storage, audio } = this.app;
-      const profile = storage.loadProfile();
-      const pw = W - 24;
-      const ph = Math.min(610, H - 48);
-      const px = 12;
-      const py = (H - ph) * 0.5;
-
-      ui.drawParchmentPanel(ctx, px, py, pw, ph, 20);
-
-      ctx.font = '900 18px "Songti SC", "PingFang SC", serif';
-      ctx.fillStyle = '#321F13';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillText('魔导错题手札', px + 18, py + 16);
-
-      ui.drawGoldButton(ctx, px + pw - 74, py + 12, 58, 30, '关闭', {
-        secondary: true,
-        fontSize: 12,
-        pressed: hitZones.isPressed('close-nb')
-      });
-      hitZones.add('close-nb', px + pw - 74, py + 12, 58, 30, () => {
-        if (audio) audio.playTap();
-        this.close();
-      });
-
-      // 学科筛选签
-      const tabs = [
-        { id: 'all', label: '全部' },
-        { id: 'english', label: '语灵' },
-        { id: 'math', label: '数理' },
-        { id: 'general', label: '文史' }
-      ];
-      const tw = (pw - 36 - 18) / 4;
-      tabs.forEach((t, i) => {
-        const tx = px + 18 + i * (tw + 6);
-        const on = this.nbSubject === t.id;
-        ui.roundRectPath(ctx, tx, py + 50, tw, 30, 9);
-        ctx.fillStyle = on ? '#7A512D' : '#EAD8B7';
-        ctx.fill();
-        ctx.lineWidth = 1.8;
-        ctx.strokeStyle = '#3B2516';
-        ctx.stroke();
-
-        ctx.font = '800 12px "Songti SC", "PingFang SC", serif';
-        ctx.fillStyle = on ? '#FFF7E5' : '#4E3723';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(t.label, tx + tw * 0.5, py + 65);
-
-        hitZones.add(`nb-tab-${t.id}`, tx, py + 50, tw, 30, () => {
-          this.nbSubject = t.id;
-          this.nbPage = 0;
-          if (audio) audio.playTap();
-        });
-      });
-
-      const list = profile.mistakes.filter(
-        (m) => this.nbSubject === 'all' || m.subject === this.nbSubject
-      );
-
-      if (list.length === 0) {
-        ctx.font = '800 14px "Songti SC", "PingFang SC", serif';
-        ctx.fillStyle = '#6E543C';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('当前分卷清澈无暇，没有待净化的迷雾错题！', W * 0.5, py + ph * 0.5);
-        return;
-      }
-
-      const pageSize = 3;
-      const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
-      if (this.nbPage >= totalPages) this.nbPage = totalPages - 1;
-      const pageItems = list.slice(this.nbPage * pageSize, (this.nbPage + 1) * pageSize);
-
-      let cy = py + 92;
-      for (const item of pageItems) {
-        const cardH = 122;
-        ui.roundRectPath(ctx, px + 16, cy, pw - 32, cardH, 13);
-        ctx.fillStyle = '#FFFDF8';
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#8C6A46';
-        ctx.stroke();
-
-        ui.drawWrappedText(ctx, item.stem || item.prompt || '秘境题目', px + 26, cy + 10, pw - 118, 17, {
-          font: '900 13px "Songti SC", "PingFang SC", serif',
-          color: '#321F13',
-          maxLines: 2
-        });
-
-        ctx.font = '800 12px "Songti SC", "PingFang SC", serif';
-        ctx.fillStyle = '#2F6E41';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        ctx.fillText(`正解：${item.answerText || ''}`, px + 26, cy + 48);
-
-        ui.drawWrappedText(ctx, `解析：${item.explain || item.explanation || '熟记规律即可破障'}`, px + 26, cy + 68, pw - 52, 15, {
-          font: '700 11px "Songti SC", "PingFang SC", serif',
-          color: '#6E543C',
-          maxLines: 3
-        });
-
-        // 火漆封印移除按钮
-        ui.drawGoldButton(ctx, px + pw - 86, cy + 10, 60, 28, '封印', {
-          secondary: true,
-          fontSize: 11.5,
-          pressed: hitZones.isPressed(`seal-${item.id}`)
-        });
-        hitZones.add(`seal-${item.id}`, px + pw - 86, cy + 10, 60, 28, () => {
-          storage.removeMistake(item.id);
-          if (audio) audio.playMatch();
-          this.app.showToast('已施加火漆封印！');
-        });
-
-        cy += cardH + 10;
-      }
-
-      // 分页与发起错题讨伐战
-      const botY = py + ph - 54;
-      if (totalPages > 1) {
-        ui.drawGoldButton(ctx, px + 16, botY, 64, 38, '上一页', {
-          secondary: true,
-          fontSize: 12
-        });
-        hitZones.add('nb-prev', px + 16, botY, 64, 38, () => {
-          this.nbPage = Math.max(0, this.nbPage - 1);
-          if (audio) audio.playTap();
-        });
-
-        ui.drawGoldButton(ctx, px + 86, botY, 64, 38, '下一页', {
-          secondary: true,
-          fontSize: 12
-        });
-        hitZones.add('nb-next', px + 86, botY, 64, 38, () => {
-          this.nbPage = Math.min(totalPages - 1, this.nbPage + 1);
-          if (audio) audio.playTap();
-        });
-      }
-
-      const battleBtnX = totalPages > 1 ? px + 158 : px + 16;
-      const battleBtnW = pw - (battleBtnX - px) - 16;
-      ui.drawGoldButton(ctx, battleBtnX, botY, battleBtnW, 38, `讨伐错题 (${list.length})`, {
-        fontSize: 13.5,
-        pressed: hitZones.isPressed('nb-battle')
-      });
-      hitZones.add('nb-battle', battleBtnX, botY, battleBtnW, 38, () => {
-        this.close();
-        this.app.startTrial('quiz', { subject: this.nbSubject, reviewOnly: true });
-      });
+      return purifyNotebook.renderNotebook(this, ctx, hitZones, W, H);
     }
 
     _renderCamp(ctx, hitZones, W, H) {
+      return campHome.renderCamp(this, ctx, hitZones, W, H);
+    }
+
+    _renderSettlement(ctx, hitZones, W, H) {
+      return settlementTheater.renderSettlement(this, ctx, hitZones, W, H);
+    }
+
+    _renderShop(ctx, hitZones, W, H) {
       const { storage, audio } = this.app;
       const profile = storage.loadProfile();
-      const rank = storage.getRankInfo(profile.xp);
-      const pw = W - 24;
-      const ph = Math.min(590, H - 48);
-      const px = 12;
+      const pw = W - 26;
+      const ph = Math.min(540, H - 56);
+      const px = 13;
       const py = (H - ph) * 0.5;
 
       ui.drawParchmentPanel(ctx, px, py, pw, ph, 20);
@@ -428,231 +526,240 @@
       ctx.fillStyle = '#321F13';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillText('魔导学徒营地', px + 18, py + 16);
+      ctx.fillText('魔法道具坊 · 星辉兑换', px + 18, py + 16);
 
       ui.drawGoldButton(ctx, px + pw - 74, py + 12, 58, 30, '关闭', {
         secondary: true,
         fontSize: 12
       });
-      hitZones.add('close-camp', px + pw - 74, py + 12, 58, 30, () => {
+      hitZones.add('close-shop', px + pw - 74, py + 12, 58, 30, () => {
         if (audio) audio.playTap();
         this.close();
       });
 
-      // 顶部角色骨骼立绘与信息卡
-      ui.drawWoodPlaque(ctx, px + 16, py + 52, pw - 32, 132, 15);
-      this.campMage.x = px + 68;
-      this.campMage.y = py + 172;
-      this.campMage.render(ctx);
+      // 当前资产栏（星辉 / 水晶 / 最大生命值）
+      ui.drawWoodPlaque(ctx, px + 16, py + 50, pw - 32, 34, 12, { dark: true });
+      ctx.font = '900 12px "Songti SC", "PingFang SC", serif';
+      ctx.fillStyle = '#FFF6E3';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        `星辉 ${profile.stars}   |   魔力水晶 ${profile.coins}   |   生命上限 ${profile.playerMaxHp}/5 心`,
+        W * 0.5,
+        py + 67.5
+      );
 
-      ctx.font = '900 16px "Songti SC", "PingFang SC", serif';
-      ctx.fillStyle = '#FFF8E8';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillText(`${profile.nickname} · Lv.${rank.level}`, px + 124, py + 66);
-
-      const totalCorrect =
-        ((profile.subjectStats.english && profile.subjectStats.english.correct) || 0) +
-        ((profile.subjectStats.math && profile.subjectStats.math.correct) || 0) +
-        ((profile.subjectStats.general && profile.subjectStats.general.correct) || 0);
-      ctx.font = '800 12px "Songti SC", "PingFang SC", serif';
-      ctx.fillStyle = '#F7DFB2';
-      ctx.fillText(`${rank.title}  |  连续修行 ${profile.streakDays} 天`, px + 124, py + 90);
-      ctx.fillText(`累计答对 ${totalCorrect} 题  |  总经验 ${profile.xp} XP`, px + 124, py + 110);
-
-      // 一键切换男女形象按钮
-      const otherGender = profile.gender === 'boy' ? 'girl' : 'boy';
-      const switchLabel = profile.gender === 'boy' ? '切换为小女孩' : '切换为小男孩';
-      ui.drawGoldButton(ctx, px + 124, py + 136, 134, 34, switchLabel, {
-        fontSize: 12
-      });
-      hitZones.add('camp-switch-gender', px + 124, py + 136, 134, 34, () => {
-        storage.setGender(otherGender);
-        this.campMage.setGender(otherGender);
-        this.campMage.playCast();
-        this.app.worldScene.mage.setGender(otherGender);
-        if (this.app.regionScene) this.app.regionScene.mage.setGender(otherGender);
-        if (audio) audio.playCreate();
-        this.app.showToast('已切换小法师形象！');
-      });
-
-      // 三科掌握度
-      const subjects = [
-        { key: 'english', label: '语灵真言（英语）', col: '#8E62C7' },
-        { key: 'math', label: '数理符文（数学）', col: '#3B9FB3' },
-        { key: 'general', label: '云梦博物（语文百科）', col: '#4E9A5B' }
-      ];
-      let sy = py + 198;
-      for (const s of subjects) {
-        const st = profile.subjectStats[s.key] || { correct: 0, answered: 0 };
-        const pct = st.answered > 0 ? Math.round((st.correct / st.answered) * 100) : 0;
-        ctx.font = '800 12px "Songti SC", "PingFang SC", serif';
-        ctx.fillStyle = '#382314';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        ctx.fillText(`${s.label}：答对 ${st.correct} 题 (${pct}%)`, px + 20, sy);
-
-        ui.roundRectPath(ctx, px + 20, sy + 18, pw - 40, 10, 5);
-        ctx.fillStyle = '#E3D1B2';
+      let cy = py + 92;
+      const cardH = Math.min(72, Math.floor((ph - 108) / storage.SHOP_ITEMS.length) - 6);
+      storage.SHOP_ITEMS.forEach((item) => {
+        ui.roundRectPath(ctx, px + 14, cy, pw - 28, cardH, 12);
+        ctx.fillStyle = '#FFF8E6';
         ctx.fill();
-        if (pct > 0) {
-          ui.roundRectPath(ctx, px + 20, sy + 18, Math.max(10, ((pw - 40) * pct) / 100), 10, 5);
-          ctx.fillStyle = s.col;
-          ctx.fill();
-        }
-        sy += 38;
-      }
-
-      // 6 枚火漆荣誉勋章墙
-      ctx.font = '900 13.5px "Songti SC", "PingFang SC", serif';
-      ctx.fillStyle = '#321F13';
-      ctx.fillText('秘境荣誉勋章墙', px + 20, sy + 4);
-
-      const badgeW = (pw - 44) / 3;
-      const badgeY = sy + 26;
-      storage.ACHIEVEMENTS.forEach((ach, idx) => {
-        const col = idx % 3;
-        const row = Math.floor(idx / 3);
-        const bx = px + 16 + col * (badgeW + 6);
-        const by = badgeY + row * 68;
-        const unlockedList = profile.unlockedAchievements || [];
-        const unlocked = unlockedList.indexOf(ach.id) !== -1;
-
-        ui.roundRectPath(ctx, bx, by, badgeW, 60, 10);
-        ctx.fillStyle = unlocked ? '#FFF5D6' : '#E7DAC2';
-        ctx.fill();
-        ctx.lineWidth = 1.6;
-        ctx.strokeStyle = unlocked ? '#4A3120' : '#A68E72';
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = '#6B4829';
         ctx.stroke();
 
-        ui.drawIcon(ctx, `assets/ui/${ach.iconKey}.png`, bx + 8, by + 10, 22, 22);
-        ctx.font = '900 11px "Songti SC", "PingFang SC", serif';
-        ctx.fillStyle = unlocked ? '#382314' : '#8A755D';
+        const icoSize = Math.min(44, cardH - 16);
+        ui.drawWoodPlaque(ctx, px + 22, cy + (cardH - icoSize) * 0.5, icoSize, icoSize, 10, { dark: true });
+        ui.drawIcon(ctx, item.icon, px + 22 + 7, cy + (cardH - icoSize) * 0.5 + 7, icoSize - 14, icoSize - 14);
+
+        const isTrailUnlocked = item.type === 'trail' && (profile.unlockedTrails || []).indexOf(item.trailKey) !== -1;
+        const isTrailEquipped = item.type === 'trail' && profile.equippedTrail === item.trailKey;
+        const ownTxt =
+          item.id === 'max_hp_upgrade'
+            ? `${profile.playerMaxHp}/5`
+            : item.type === 'trail'
+            ? (isTrailEquipped ? '已装备' : isTrailUnlocked ? '已解锁' : '外观')
+            : `持有 ${(profile.inventory && profile.inventory[item.id]) || 0}`;
+
+        ctx.font = '900 13px "Songti SC", "PingFang SC", serif';
+        ctx.fillStyle = '#321F13';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillText(ach.title, bx + 33, by + 12);
+        ctx.fillText(`${item.name} (${ownTxt})`, px + 28 + icoSize, cy + 9);
 
-        ctx.font = '700 9.5px "Songti SC", "PingFang SC", serif';
-        ctx.fillStyle = unlocked ? '#7A542E' : '#9B8770';
-        ctx.fillText(unlocked ? '已授予' : '未解锁', bx + 33, by + 29);
-      });
+        ui.drawWrappedText(ctx, item.desc, px + 28 + icoSize, cy + 28, pw - 118 - icoSize, 13.5, {
+          font: '700 10.5px "Songti SC", "PingFang SC", serif',
+          color: '#6A4A2E',
+          maxLines: 2
+        });
 
-      // 重铸档案按钮
-      const rstY = py + ph - 46;
-      ui.drawGoldButton(ctx, px + 16, rstY, 118, 32, '重铸学习档案', {
-        secondary: true,
-        fontSize: 11.5
-      });
-      hitZones.add('camp-reset', px + 16, rstY, 118, 32, () => {
-        storage.resetProfile();
-        this.close();
-        this.app.openCreatorModal();
-        this.app.showToast('档案已重铸');
-      });
+        const costLabel =
+          item.id === 'max_hp_upgrade' && profile.playerMaxHp >= 5
+            ? '已满级'
+            : isTrailEquipped
+            ? '装备中'
+            : isTrailUnlocked
+            ? '点击装备'
+            : item.costStars > 0
+            ? `${item.costStars}星+${item.costCoins}晶`
+            : `${item.costCoins} 水晶`;
 
-      ui.drawGoldButton(ctx, px + pw - 144, rstY, 128, 32, '修改名讳与境界', {
-        fontSize: 11.5
-      });
-      hitZones.add('camp-edit', px + pw - 144, rstY, 128, 32, () => {
-        this.openCreator();
+        const bx = px + pw - 96;
+        const by = cy + (cardH - 34) * 0.5;
+        ui.drawGoldButton(ctx, bx, by, 74, 34, costLabel, {
+          fontSize: 10.5,
+          secondary: (item.id === 'max_hp_upgrade' && profile.playerMaxHp >= 5) || isTrailEquipped
+        });
+        hitZones.add(`shop-buy-${item.id}`, bx, by, 74, 34, () => {
+          const res = storage.buyShopItem(item.id);
+          if (audio) {
+            if (res.ok) audio.playWin();
+            else audio.playWrong();
+          }
+          this.app.showToast(res.msg);
+        });
+
+        cy += cardH + 6;
       });
     }
 
-    _renderSettlement(ctx, hitZones, W, H) {
-      const data = this.settlementData;
-      if (!data) return;
-      const pw = W - 36;
-      const ph = 420;
-      const px = 18;
+    _renderRest(ctx, hitZones, W, H) {
+      const { storage, audio } = this.app;
+      const anti = storage.getAntiAddictionStatus();
+      const pw = W - 40;
+      const ph = 310;
+      const px = 20;
       const py = (H - ph) * 0.5;
 
-      ui.drawParchmentPanel(ctx, px, py, pw, ph, 22);
-
-      ctx.font = '900 20px "Songti SC", "PingFang SC", serif';
+      ui.drawParchmentPanel(ctx, px, py, pw, ph, 20);
+      ctx.font = '900 19px "Songti SC", "PingFang SC", serif';
       ctx.fillStyle = '#321F13';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      ctx.fillText(data.title || '试炼圆满完成！', W * 0.5, py + 18);
+      ctx.fillText('护眼防沉迷 · 休息时刻', W * 0.5, py + 22);
 
-      // 三枚木雕星辉
-      for (let i = 0; i < 3; i++) {
-        const starPath = i < data.stars ? 'assets/ui/star-wood-on.png' : 'assets/ui/star-wood-off.png';
-        ui.drawIcon(ctx, starPath, W * 0.5 - 62 + i * 44, py + 48, 36, 36);
-      }
+      ui.drawIcon(ctx, 'assets/ui/hourglass.png', W * 0.5 - 26, py + 58, 52, 52);
 
-      // 动态欢呼跳跃小法师
-      this.settleMage.x = W * 0.5 + 4;
-      this.settleMage.y = py + 214;
-      this.settleMage.render(ctx);
+      const msg =
+        this.restReason === 'time'
+          ? '今日累计修行已满 30 分钟！为了保护小法师的视力，请放下屏幕远眺放松，明天再来探索秘境吧。'
+          : `今日冒险体力已用完（${anti.energy}/${anti.maxEnergy}）。每 15 分钟自动恢复 1 点体力（约 ${anti.nextEnergyMin} 分钟后恢复），先活动眼睛休息一下吧！`;
 
-      // 战果统计木匾
-      ui.drawWoodPlaque(ctx, px + 18, py + 226, pw - 36, 86, 13);
-      ctx.font = '900 14px "Songti SC", "PingFang SC", serif';
-      ctx.fillStyle = '#FFF8E8';
-      ctx.textAlign = 'center';
-      ctx.fillText(
-        `试炼得分 ${data.score}  |  答对 ${data.correctCount} 题  |  最高连击 ${data.maxCombo}`,
-        W * 0.5,
-        py + 244
-      );
-
-      const res = data.settlement || { earnedXp: 0, earnedCoins: 0 };
-      const xpGain = res.earnedXp !== undefined ? res.earnedXp : (res.xpGain || 0);
-      const coinsGain = res.earnedCoins !== undefined ? res.earnedCoins : (res.coinsGain || 0);
-      ctx.font = '800 13px "Songti SC", "PingFang SC", serif';
-      ctx.fillStyle = '#FFE38E';
-      ctx.fillText(
-        `奖励：+${xpGain} 魔导资历 XP   +${coinsGain} 魔力水晶`,
-        W * 0.5,
-        py + 270
-      );
-
-      if (res.newlyUnlockedStage) {
-        ctx.fillStyle = '#A8F5B8';
-        ctx.font = '900 12px "Songti SC", "PingFang SC", serif';
-        ctx.fillText(`新关卡已解锁：第 ${res.newlyUnlockedStage} 关已点亮！`, W * 0.5, py + 292);
-      } else if (res.rankUp) {
-        ctx.fillStyle = '#A8F5B8';
-        ctx.font = '900 12px "Songti SC", "PingFang SC", serif';
-        ctx.fillText(`晋升新阶位：${res.rankUp.title}！`, W * 0.5, py + 292);
-      } else if (res.newlyUnlockedBadges && res.newlyUnlockedBadges.length > 0) {
-        ctx.fillStyle = '#A8F5B8';
-        ctx.font = '900 12px "Songti SC", "PingFang SC", serif';
-        ctx.fillText(`解锁新勋章：${res.newlyUnlockedBadges[0].title}！`, W * 0.5, py + 292);
-      }
-
-      // 底部双按钮
-      const btnW = (pw - 46) * 0.5;
-      const btnY = py + ph - 64;
-      const backLabel = data.regionId ? '返回秘境地图' : '返回奇幻大陆';
-      ui.drawGoldButton(ctx, px + 18, btnY, btnW, 44, backLabel, {
-        secondary: true,
-        fontSize: 13.5
+      ui.drawWrappedText(ctx, msg, px + 24, py + 126, pw - 48, 22, {
+        font: '800 13.5px "Songti SC", "PingFang SC", serif',
+        color: '#4B311D',
+        align: 'left',
+        maxLines: 4
       });
-      hitZones.add('settle-home', px + 18, btnY, btnW, 44, () => {
-        if (this.app.audio) this.app.audio.playTap();
+
+      ui.drawGoldButton(ctx, px + 40, py + ph - 66, pw - 80, 44, '好的，去休息一下', {
+        fontSize: 14
+      });
+      hitZones.add('close-rest', px + 40, py + ph - 66, pw - 80, 44, () => {
+        if (audio) audio.playTap();
         this.close();
-        if (data.regionId) {
-          this.app.openRegionMap(data.regionId, {
-            focusStage: res.newlyUnlockedStage || data.stageIndex || 1,
-            walkFromStage: data.stageIndex || 1
+        this.app.switchScene('world');
+      });
+    }
+
+    _renderBestiary(ctx, hitZones, W, H) {
+      return campHome.renderBestiary(this, ctx, hitZones, W, H);
+    }
+
+    _renderParent(ctx, hitZones, W, H) {
+      const { storage, audio } = this.app;
+      const profile = storage.loadProfile();
+      const anti = storage.getAntiAddictionStatus();
+      const pw = W - 28;
+      const ph = 420;
+      const px = 14;
+      const py = (H - ph) * 0.5;
+
+      ui.drawParchmentPanel(ctx, px, py, pw, ph, 20);
+      ctx.font = '900 18px "Songti SC", "PingFang SC", serif';
+      ctx.fillStyle = '#321F13';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('家长小站 · 护眼与学情', px + 18, py + 16);
+
+      ui.drawGoldButton(ctx, px + pw - 74, py + 12, 58, 30, '返回', { secondary: true, fontSize: 12 });
+      hitZones.add('close-parent', px + pw - 74, py + 12, 58, 30, () => {
+        if (audio) audio.playTap();
+        this.openCamp();
+      });
+
+      if (!this.parentUnlocked) {
+        ctx.font = '900 15px "Songti SC", "PingFang SC", serif';
+        ctx.fillStyle = '#3B2314';
+        ctx.textAlign = 'center';
+        ctx.fillText('家长验证：请回答 7 × 8 等于多少？', W * 0.5, py + 96);
+
+        const opts = [54, 56, 63];
+        const bw = (pw - 56) / 3;
+        opts.forEach((val, idx) => {
+          const bx = px + 18 + idx * (bw + 10);
+          const by = py + 144;
+          ui.drawGoldButton(ctx, bx, by, bw, 46, String(val), { fontSize: 16 });
+          hitZones.add(`parent-gate-${val}`, bx, by, bw, 46, () => {
+            if (val === 56) {
+              this.parentUnlocked = true;
+              if (audio) audio.playWin();
+            } else {
+              if (audio) audio.playWrong();
+              this.app.showToast('验证未通过，请由家长操作哦~');
+            }
           });
-        } else {
-          this.app.switchScene('world');
-        }
+        });
+        return;
+      }
+
+      // 已通过家长验证：设置每日防沉迷时长 + 今日学习简报
+      ctx.font = '900 13.5px "Songti SC", "PingFang SC", serif';
+      ctx.fillStyle = '#321F13';
+      ctx.textAlign = 'left';
+      ctx.fillText(`每日护眼时长上限（当前：${anti.dailyLimitMinutes} 分钟）`, px + 20, py + 62);
+
+      const limits = [15, 30, 45, 60];
+      const lw = (pw - 58) / 4;
+      limits.forEach((m, idx) => {
+        const lx = px + 18 + idx * (lw + 7);
+        const ly = py + 88;
+        const active = anti.dailyLimitMinutes === m;
+        ui.drawGoldButton(ctx, lx, ly, lw, 34, `${m}分钟`, { secondary: !active, fontSize: 12 });
+        hitZones.add(`parent-limit-${m}`, lx, ly, lw, 34, () => {
+          storage.setDailyLimitMinutes(m);
+          if (audio) audio.playTap();
+          this.app.showToast(`已将每日护眼上限调整为 ${m} 分钟`);
+        });
       });
 
-      const canNext = Boolean(data.onNextStage && data.stars >= 1);
-      const rightLabel = canNext ? '挑战下一关' : '再次挑战试炼';
-      ui.drawGoldButton(ctx, px + 28 + btnW, btnY, btnW, 44, rightLabel, {
-        fontSize: 13.5
-      });
-      hitZones.add('settle-replay', px + 28 + btnW, btnY, btnW, 44, () => {
-        if (this.app.audio) this.app.audio.playTap();
-        const nextFn = canNext ? data.onNextStage : data.onReplay;
-        this.close();
-        if (nextFn) nextFn();
-      });
+      ui.drawWoodPlaque(ctx, px + 18, py + 138, pw - 36, 196, 14, { dark: true });
+      ctx.font = '900 13.5px "Songti SC", "PingFang SC", serif';
+      ctx.fillStyle = '#FFE499';
+      ctx.textAlign = 'left';
+      ctx.fillText('今日学情简报', px + 32, py + 152);
+
+      ctx.font = '800 12px "Songti SC", "PingFang SC", serif';
+      ctx.fillStyle = '#FFF6E3';
+      ctx.fillText(
+        `今日已完成 ${profile.todayGames} 局试炼 · 答对 ${profile.todayCorrect} 题 · 已修行 ${Math.ceil((profile.dailyPlaySeconds || 0) / 60)} 分钟`,
+        px + 32,
+        py + 178
+      );
+      ctx.fillText(
+        `错题手札待巩固：${profile.mistakes.length} 题  |  连续打卡：${profile.streakDays} 天`,
+        px + 32,
+        py + 202
+      );
+      ctx.fillText(
+        `已收录怪兽图鉴：${(profile.defeatedMonsters || []).length}/6  |  总星辉：${profile.stars}`,
+        px + 32,
+        py + 226
+      );
+      ui.drawWrappedText(
+        ctx,
+        '建议：可在手札中点击“免体力讨伐错题”陪伴孩子复习薄弱知识点，不消耗每日冒险体力。',
+        px + 32,
+        py + 256,
+        pw - 64,
+        18,
+        {
+          font: '700 11.5px "Songti SC", "PingFang SC", serif',
+          color: '#F5DFB6',
+          maxLines: 3
+        }
+      );
     }
   }
 
