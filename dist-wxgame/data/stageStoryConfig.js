@@ -263,6 +263,108 @@
       }
     },
 
+    logic: {
+      realmId: 'clockwork_logic_citadel',
+      regionId: 'logic',
+      realmName: '奇巧机关城',
+      chapterTitle: '云端齿轮 · 逻辑密码与算法推演',
+      stageTint: 'rgba(218, 166, 76, 0.12)',
+      levels: [
+        { level: 1, name: '停摆钟塔', storyNode: '发现异常', monster: '发条小偶', monsterLine: '嘀嗒……少了一环推理，指针就停了。', settleLine: '第一枚黄铜齿轮重新转动！', unlock: '发条小偶·初见' },
+        { level: 2, name: '齿轮契合', storyNode: '线索', monster: '啮合精灵', monsterLine: '因果要咬合，就像大小齿轮。', settleLine: '因果链条扣合，云桥发条蓄能！', unlock: '真言碎片·一' },
+        { level: 3, name: '洛书铜盘', storyNode: '线索', monster: '铜盘星灵', monsterLine: '横竖和相等，机关门才会开。', settleLine: '洛书铜盘绽放金光，秘门缓启！', unlock: '洛书线索' },
+        { level: 4, name: '真假守门人', storyNode: '线索', monster: '命题幻灵', monsterLine: '一句真一句假，别被绕晕啦。', settleLine: '看破真假悖论，天机殿轮廓浮现！', unlock: '命题线索' },
+        { level: 5, name: '卡壳天机偶', storyNode: '中章Boss', monster: '卡壳天机偶', monsterLine: '我不是拦路，是错乱指令卡住了发条。', settleLine: '天机偶吐出错乱芯片，清脆敬礼让路！', unlock: '卡壳天机偶·半封印' },
+        { level: 6, name: '密电残卷', storyNode: '收集真言', monster: '密电小灵', monsterLine: '每个符号都按规律藏好了真意。', settleLine: '密电破译成功，传讯灯塔亮起！', unlock: '真言碎片·二' },
+        { level: 7, name: '符文密码锁', storyNode: '收集真言', monster: '星锁守卫', monsterLine: '看懂周期与对称，锁芯自会弹开。', settleLine: '千年星锁应声开启，露出主脑旧忆！', unlock: '图鉴：机关旧忆' },
+        { level: 8, name: '指令炼金术', storyNode: '收集真言', monster: '流程小灵', monsterLine: '先判断再执行，步骤一步不乱。', settleLine: '算法轨道畅通无阻，直抵核心钟楼！', unlock: '真言碎片·三' },
+        { level: 9, name: '主脑前夜', storyNode: 'Boss前史', monster: '奇巧星核主脑', monsterLine: '我算了千万遍，只怕算漏了守护大家的方法。', settleLine: '小法师读懂了星核主脑精密背后的温柔。', unlock: 'Boss前史已解锁' },
+        { level: 10, name: '奇巧星核主脑', storyNode: '终极Boss', monster: '奇巧星核主脑', monsterLine: '迷雾干扰了逻辑回路，帮我重新校准！', settleLine: '万千黄铜齿轮齐鸣，机关城重焕璀璨星辉！', unlock: '奇巧发条傀儡·净化后' }
+      ],
+      stage8Foreshadow: '猫头鹰轻声说：奇巧星核主脑日夜演算，只是想为云海旅人守住最准时的灯塔。',
+      stage7ConstellationStory: {
+        junior: '天机座转起亮晶晶的金齿轮，云端钟塔叮当唱起歌啦！',
+        senior: '天机座后章精密啮合，机关城古老的逻辑星轨再度精准运转。'
+      },
+      microSurprise: {
+        9: { triggerAt: 3, type: 'shield_flash', text: '发条共鸣闪烁！严密推理预热破盾' }
+      },
+      midBoss: {
+        level: 5,
+        name: '卡壳天机偶',
+        phases: [
+          { phase: 1, name: '破盾', line: '错乱指令卡住了发条，先破开外层护甲！', juniorLine: '发条卡住啦！', helperRole: 'owl', helperLine: '先帮它打碎错乱护盾！' },
+          { phase: 2, name: '封印', line: '把缺失的密码指令补全，齿轮就能归位！', juniorLine: '补全密码！', helperRole: 'mage', helperLine: '天机偶，听我校准指令！' },
+          { phase: 3, name: '合击', line: '最后一轮推演，让核心重新转起来吧！', juniorLine: '重启核心！', helperRole: 'owl_spark', helperLine: '星辉大招蓄满，清脆解锁！' }
+        ]
+      },
+      boss: {
+        level: 10,
+        name: '奇巧星核主脑',
+        phases: [
+          { phase: 1, name: '破盾', line: '迷雾干扰了逻辑回路，先辨清真假命题！', juniorLine: '辨清真假！', helperRole: 'owl', helperLine: '先打碎迷雾回路！' },
+          { phase: 2, name: '封印', line: '补全核心算法参数，星核就能恢复稳定！', juniorLine: '补全规律！', helperRole: 'mage', helperLine: '主脑，听我推演真言！' },
+          { phase: 3, name: '合击', line: '最后一击，清除伪代码，唤醒万千齿轮！', juniorLine: '唤醒齿轮！', helperRole: 'owl_spark', helperLine: '猫头鹰撒下星辉，机关城复苏！' }
+        ],
+        codex: {
+          first: '悬浮在云端钟楼中央的黄铜发条傀儡，胸口琥珀星核被乱码薄雾缠绕。',
+          halfSealed: '它原本是机关城的报时与导航管家，因试图计算迷雾来源而陷入死循环。',
+          purified: '发条傀儡轻快运转，留下一句：再复杂的谜题，拆成小步就能一步步解开。'
+        }
+      }
+    },
+
+    art: {
+      realmId: 'symphony_art_gallery',
+      regionId: 'art',
+      realmName: '幻彩音画廊',
+      chapterTitle: '虹桥画境 · 音乐美学与非遗人文',
+      stageTint: 'rgba(214, 118, 178, 0.12)',
+      levels: [
+        { level: 1, name: '褪色画轴', storyNode: '发现异常', monster: '调色小灵', monsterLine: '雾把颜色吸走了，连彩虹都灰蒙蒙的。', settleLine: '三原色重新亮起，第一幅画卷复苏！', unlock: '调色小灵·初见' },
+        { level: 2, name: '琴瑟和鸣', storyNode: '线索', monster: '弦音小灵', monsterLine: '找到合拍的知音，琴弦才会发光。', settleLine: '琴瑟共鸣，虹桥流淌出清脆乐音！', unlock: '真言碎片·一' },
+        { level: 3, name: '霓裳织锦', storyNode: '线索', monster: '织锦仙灵', monsterLine: '一针一线有先后，一音一拍有章法。', settleLine: '云锦织就，化作通往内廊的彩霞小径！', unlock: '织锦线索' },
+        { level: 4, name: '幻音迷廊', storyNode: '线索', monster: '走音雾灵', monsterLine: '哪个是真名作，哪个是伪传说？', settleLine: '走音消散，琉璃大厅映出守卫身影！', unlock: '幻音线索' },
+        { level: 5, name: '断弦琉璃兽', storyNode: '中章Boss', monster: '断弦琉璃兽', monsterLine: '我不是吵闹，是浓雾缠紧了我的琴弦。', settleLine: '琉璃兽轻拨清音，送出半枚虹彩音符！', unlock: '断弦琉璃兽·半封印' },
+        { level: 6, name: '非遗匠心', storyNode: '收集真言', monster: '青花瓷灵', monsterLine: '千年手艺藏在细节里，帮我补全它。', settleLine: '青花流光溢彩，非遗长廊灯火通明！', unlock: '真言碎片·二' },
+        { level: 7, name: '色彩韵律阵', storyNode: '收集真言', monster: '花窗精灵', monsterLine: '冷暖与节拍交替，找出下一格花色吧。', settleLine: '琉璃花窗透出七彩晨光！', unlock: '图鉴：画廊旧忆' },
+        { level: 8, name: '交响乐章', storyNode: '收集真言', monster: '和弦回音', monsterLine: '记住星音闪烁的位置，合奏华彩乐段。', settleLine: '交响轰鸣，天籁圣殿大门洞开！', unlock: '真言碎片·三' },
+        { level: 9, name: '仙灵前夜', storyNode: 'Boss前史', monster: '天籁虹彩仙王', monsterLine: '我把名画名曲藏进雾里，只是怕没人再欣赏。', settleLine: '小法师与猫头鹰聆听夜曲，读懂仙王的珍视。', unlock: 'Boss前史已解锁' },
+        { level: 10, name: '天籁虹彩仙王', storyNode: '终极Boss', monster: '天籁虹彩仙王', monsterLine: '雾锁住了画框与乐谱，用真知唤醒它们吧！', settleLine: '万千色彩与乐音齐绽，音画廊重现梦幻华彩！', unlock: '幻彩音律灵·净化后' }
+      ],
+      stage8Foreshadow: '猫头鹰轻声说：天籁虹彩仙王守护着人间所有美好的旋律与色彩。',
+      stage7ConstellationStory: {
+        junior: '竖琴座弹出七彩泡泡，整座画廊都开满会唱歌的花啦！',
+        senior: '竖琴座后章华彩奏响，中西艺术与千年非遗在星空下交相辉映。'
+      },
+      microSurprise: {
+        7: { triggerAt: 2, type: 'gold_ring', text: '天籁和弦共鸣！绽放虹彩星环' }
+      },
+      midBoss: {
+        level: 5,
+        name: '断弦琉璃兽',
+        phases: [
+          { phase: 1, name: '破盾', line: '浓雾缠紧了我的琴弦，先帮我拨开迷雾！', juniorLine: '琴弦缠住啦！', helperRole: 'owl', helperLine: '先打碎迷雾护盾！' },
+          { phase: 2, name: '封印', line: '把遗落的乐理与美学真言补全吧！', juniorLine: '补全音符！', helperRole: 'mage', helperLine: '琉璃兽，听我吟唱华章！' },
+          { phase: 3, name: '合击', line: '最后合奏一曲，震散所有走音浓雾！', juniorLine: '合奏破雾！', helperRole: 'owl_spark', helperLine: '星辉大招蓄满，清音绽放！' }
+        ]
+      },
+      boss: {
+        level: 10,
+        name: '天籁虹彩仙王',
+        phases: [
+          { phase: 1, name: '破盾', line: '雾锁住了画框与乐谱，先辨清艺术真伪！', juniorLine: '辨清真伪！', helperRole: 'owl', helperLine: '先打碎尘雾护盾！' },
+          { phase: 2, name: '封印', line: '补全传世名作与非遗真言，唤醒色彩！', juniorLine: '唤醒色彩！', helperRole: 'mage', helperLine: '仙王，看我点亮丹青！' },
+          { phase: 3, name: '合击', line: '终章合奏，打碎迷雾，让美永驻人间！', juniorLine: '点亮画廊！', helperRole: 'owl_spark', helperLine: '猫头鹰撒下星辉，万彩齐放！' }
+        ],
+        codex: {
+          first: '轻舞在虹桥画卷之上的琉璃仙灵，琴弦双翼被灰白迷雾掩去了光泽。',
+          halfSealed: '它由历代画师与乐师的灵感凝聚而成，因害怕美好被遗忘才筑起雾障。',
+          purified: '仙灵展翼洒下七彩音符，留下一句：懂得欣赏美的心，走到哪里都有光。'
+        }
+      }
+    },
+
     all: {
       realmId: 'omni_star_altar',
       regionId: 'all',
@@ -315,13 +417,15 @@
     }
   };
 
-  // 怪兽图鉴三页模板映射（对应 storage.MONSTER_BESTIARY 的 6 种怪兽 ID）
+  // 怪兽图鉴三页模板映射（对应 storage.MONSTER_BESTIARY 的 8 种怪兽 ID）
   const MONSTER_CODEX_MAP = {
     lantern: REALM_NARRATIVES.english.boss.codex,
     crystal_drake: REALM_NARRATIVES.math.boss.codex,
     golem: REALM_NARRATIVES.general.boss.codex,
     flame_imp: REALM_NARRATIVES.life.boss.codex,
     star_whale: REALM_NARRATIVES.science.boss.codex,
+    clockwork_gear: REALM_NARRATIVES.logic.boss.codex,
+    prism_muse: REALM_NARRATIVES.art.boss.codex,
     mist_wisp: {
       first: '漂浮在迷雾渡口与书页间的紫青小雾团，藏着真真假假的纸船。',
       halfSealed: '它诞生于翻书时的微风，因把传闻折成纸船放进水里才变成谜题。',
@@ -335,8 +439,29 @@
 
   function getStageNarrative(regionId, stageIndex) {
     const r = getRegionStory(regionId);
-    const idx = Math.max(1, Math.min(10, Number(stageIndex) || 1));
-    return (r.levels && r.levels[idx - 1]) || null;
+    const num = Math.max(1, Math.floor(Number(stageIndex) || 1));
+    if (num <= 10) {
+      return (r.levels && r.levels[num - 1]) || null;
+    }
+    // 无尽云途 (第 11 关及以后) 动态叙事支持，让每一次攀登都有鲜活回响
+    const stageCamp = typeof globalThis !== 'undefined' && globalThis.FLA_MODULES && globalThis.FLA_MODULES.stageCampaign;
+    const st = stageCamp ? stageCamp.getStageConfig(regionId, num) : null;
+    const stName = (st && st.name) || `云途第${num}阶`;
+    const monName = (st && st.bossName) || '星渊守卫';
+    const isBoss = Boolean(st && st.isBoss);
+    return {
+      level: num,
+      name: stName,
+      storyNode: isBoss ? '无尽星渊领主' : '无尽云途远征',
+      monster: monName,
+      monsterLine: isBoss
+        ? `能闯到云海第 ${num} 重天，让我检验你的真正实力吧！`
+        : `第 ${num} 阶的云雾更深了，用真言点亮前方的星标吧！`,
+      settleLine: isBoss
+        ? `成功突破第 ${num} 关领主试炼，上方云海展开了全新的星路！`
+        : `点亮第 ${num} 座云途星标，山径继续向苍穹深处延伸！`,
+      unlock: isBoss ? `星渊第${num}阶领主印记` : `无尽云途·第${num}阶`
+    };
   }
 
   function getStageOpenLine(regionId, stageIndex) {
@@ -346,7 +471,8 @@
 
   function getBossPhaseNarrative(regionId, stageIndex, phaseNum, ageTier) {
     const r = getRegionStory(regionId);
-    const group = stageIndex === 5 ? r.midBoss : r.boss;
+    const num = Math.max(1, Math.floor(Number(stageIndex) || 1));
+    const group = num % 10 === 5 ? r.midBoss : r.boss;
     const ph = group && Array.isArray(group.phases) ? group.phases.find((p) => p.phase === phaseNum) : null;
     if (!ph) return null;
     return {

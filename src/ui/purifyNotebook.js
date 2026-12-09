@@ -79,30 +79,34 @@
     const { storage, audio } = m.app;
     const t = m.nbTime || 0;
 
-    // 学科筛选签（保留）
+    // 学科筛选签（自适应 8 大领域，紧凑清晰）
     const tabs = PURIFY.tabs;
-    const gap = 5;
+    const gap = tabs.length >= 8 ? 3.5 : 5;
     const tw = (pw - 32 - gap * (tabs.length - 1)) / tabs.length;
     tabs.forEach((tb, i) => {
       const tx = px + 16 + i * (tw + gap);
       const on = m.nbSubject === tb.id;
-      ui.roundRectPath(ctx, tx, py + 84, tw, 28, 9);
+      ui.roundRectPath(ctx, tx, py + 84, tw, 28, 8);
       ctx.fillStyle = on ? '#7A512D' : '#EAD8B7';
       ctx.fill();
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.5;
       ctx.strokeStyle = '#3B2516';
       ctx.stroke();
       if (tb.id !== 'all') {
         ctx.fillStyle = subjectColor(tb.id).mid;
         ctx.beginPath();
-        ctx.arc(tx + 8, py + 98, 3.5, 0, Math.PI * 2);
+        if (tw < 42) {
+          ctx.arc(tx + tw * 0.5, py + 88.5, 2.4, 0, Math.PI * 2);
+        } else {
+          ctx.arc(tx + 8, py + 98, 3.5, 0, Math.PI * 2);
+        }
         ctx.fill();
       }
-      ctx.font = '800 11px "Songti SC", "PingFang SC", serif';
+      ctx.font = tw < 42 ? '800 10px "Songti SC", "PingFang SC", serif' : '800 11px "Songti SC", "PingFang SC", serif';
       ctx.fillStyle = on ? '#FFF7E5' : '#4E3723';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(tb.label, tx + tw * 0.5 + (tb.id !== 'all' ? 3 : 0), py + 98.5);
+      ctx.fillText(tb.label, tx + tw * 0.5 + (tb.id !== 'all' && tw >= 42 ? 3 : 0), py + (tw < 42 && tb.id !== 'all' ? 100.5 : 98.5));
       hitZones.add(`nb-tab-${tb.id}`, tx, py + 84, tw, 28, () => {
         m.nbSubject = tb.id;
         m.nbPage = 0;

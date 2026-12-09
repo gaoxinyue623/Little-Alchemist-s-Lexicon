@@ -360,6 +360,69 @@ function testWxMiniGameRuntime() {
     liveApp.openRegionMap('science');
     stepFrames(2);
     assert(liveApp.regionScene.regionId === 'science' && liveApp.regionScene.campaign.stages.length === 10, 'Science region map failed');
+    liveApp.openRegionMap('logic');
+    stepFrames(2);
+    assert(liveApp.regionScene.regionId === 'logic' && liveApp.regionScene._getVisibleStages().length >= 15, 'Logic endless region map failed');
+    liveApp.openRegionMap('art');
+    stepFrames(2);
+    assert(liveApp.regionScene.regionId === 'art' && liveApp.regionScene._getVisibleStages().length >= 15, 'Art endless region map failed');
+
+    // 校验新增两大领域（奇巧机关城 logic / 幻彩音画廊 art）全题型覆盖
+    const logicChoice = liveApp.gameEngine.getQuizRound({ subject: 'logic', ageTier: 'middle', count: 5, questionStyle: 'choice' });
+    const artCloze = liveApp.gameEngine.getQuizRound({ subject: 'art', ageTier: 'senior', count: 5, questionStyle: 'cloze' });
+    const logicMatch = liveApp.gameEngine.getMatchBoard({ subject: 'logic', ageTier: 'junior' });
+    const artSpell = liveApp.gameEngine.getSpellRound({ subject: 'art', ageTier: 'middle', count: 3 });
+    assert(logicChoice.length === 5 && logicChoice[0].subject === 'logic', 'Logic choice bank failed');
+    assert(artCloze.length === 5 && artCloze[0].subject === 'art', 'Art cloze bank failed');
+    assert(logicMatch.pairCount >= 4, 'Logic match board failed');
+    assert(artSpell.length === 3, 'Art spell round failed');
+
+    // 校验「无尽云途」突破第 10 关后无缝解锁第 11 关、地图天际线动态向上无限延伸
+    liveApp.storage.settleGameSession({
+      mode: 'quiz',
+      ageTier: 'middle',
+      score: 360,
+      stars: 3,
+      correctCount: 10,
+      maxCombo: 10,
+      regionId: 'logic',
+      stageIndex: 10
+    });
+    const logicProg = liveApp.storage.getRegionProgressSummary(liveApp.storage.loadProfile(), 'logic');
+    assert(logicProg.unlockedStage >= 11, `Expected Stage 11 unlocked after clearing Stage 10, got ${logicProg.unlockedStage}`);
+    liveApp.openRegionMap('logic');
+    stepFrames(3);
+    const visAfter11 = liveApp.regionScene._getVisibleStages(logicProg.unlockedStage);
+    assert(visAfter11.length >= 19, `Expected endless horizon to extend to >=19 stages, got ${visAfter11.length}`);
+    const stage25 = liveApp.stageCampaign.getStageConfig('logic', 25);
+    assert(stage25 && stage25.index === 25 && stage25.isBoss === true && stage25.isEndless === true, 'Procedural Stage 25 Boss generation failed');
+
+    // 校验全新思维解谜玩法（洛书星盘等和阵 magic_square + 秘卷符文密码阵 pattern_cipher）与新怪兽渲染
+    liveApp.startCampaignStage({ regionId: 'logic', stageIndex: 3 });
+    stepFrames(2);
+    assert(liveApp.currentSceneKey === 'mind' && liveApp.mindScene.puzzleKind === 'magic_square', 'Expected magic_square MindTrialScene');
+    while (liveApp.mindScene.selCell && !liveApp.mindScene.finished) {
+      const { r, c } = liveApp.mindScene.selCell;
+      const ansVal = liveApp.mindScene.puzzle.solution[r][c];
+      liveApp.mindScene._tapMagicSquareKey(ansVal, 180, 320);
+      liveApp.tick(0.016, mockCtx);
+    }
+    assert(liveApp.mindScene.finished && liveApp.modals.activeModal === 'settlement', 'Magic square completion failed');
+    liveApp.modals.close();
+
+    liveApp.storage.saveProfile({ ...liveApp.storage.loadProfile(), energy: 8 });
+    liveApp.startCampaignStage({ regionId: 'art', stageIndex: 7 });
+    stepFrames(2);
+    assert(liveApp.currentSceneKey === 'mind' && liveApp.mindScene.puzzleKind === 'pattern_cipher', 'Expected pattern_cipher MindTrialScene');
+    for (let rIdx = 0; rIdx < 3; rIdx++) {
+      const rd = liveApp.mindScene.puzzle.rounds[liveApp.mindScene.cipherRoundIdx];
+      const rightOpt = rd.options.findIndex((o) => o.shape === rd.answer.shape && o.num === rd.answer.num);
+      tapZone(liveApp, `cipher-opt-${rightOpt}`);
+      liveApp.tick(0.016, mockCtx);
+    }
+    assert(liveApp.mindScene.finished && liveApp.modals.activeModal === 'settlement', 'Pattern cipher completion failed');
+    liveApp.modals.close();
+    liveApp.storage.saveProfile({ ...liveApp.storage.loadProfile(), energy: 8 });
 
     // 校验答完最后一题点击【查看战果】正常弹出结算古卷并支持返回秘境地图/挑战下一关
     liveApp.startCampaignStage({ regionId: 'general', stageIndex: 1 });

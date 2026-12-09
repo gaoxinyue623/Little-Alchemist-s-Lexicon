@@ -18,6 +18,8 @@
       general: { light: '#E9FBE6', mid: '#6CBF73', body: '#4A9A52', line: '#1F4422', name: '竹青文灵' },
       life: { light: '#FFE9DA', mid: '#F08A4B', body: '#D2692C', line: '#5A2A10', name: '暖橘生活灵' },
       science: { light: '#E8EAFF', mid: '#7C8CF0', body: '#5A68D0', line: '#1E2660', name: '星蓝博物灵' },
+      logic: { light: '#FFF4D4', mid: '#DDA348', body: '#B57B24', line: '#4A2F0C', name: '黄铜发条灵' },
+      art: { light: '#FFE6F4', mid: '#E07AB8', body: '#BC5493', line: '#4E1C3A', name: '琉璃音画灵' },
       default: { light: '#E8DCFF', mid: '#8A74C8', body: '#6B58A6', line: '#2D1E4A', name: '迷雾小精灵' }
     },
 
@@ -27,7 +29,9 @@
       { id: 'math', label: '数理' },
       { id: 'general', label: '文史' },
       { id: 'life', label: '生活' },
-      { id: 'science', label: '博物' }
+      { id: 'science', label: '博物' },
+      { id: 'logic', label: '机关' },
+      { id: 'art', label: '音画' }
     ],
 
     // 装扮：帽饰（hat）与魔杖光效（staff）

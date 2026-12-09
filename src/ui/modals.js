@@ -153,7 +153,7 @@
             ? (stageStoryCfg.getStageNarrative(data.regionId, data.stageIndex) || {}).unlock || ''
             : '',
         nextPreview:
-          stars >= 1 && !data.expedition && data.regionId && data.stageIndex && data.stageIndex < 10
+          stars >= 1 && !data.expedition && data.regionId && data.stageIndex
             ? (() => {
                 const nl = stageStoryCfg.getStageNarrative(data.regionId, data.stageIndex + 1);
                 return nl ? `下一关：${nl.name}，${nl.monsterLine}` : '';

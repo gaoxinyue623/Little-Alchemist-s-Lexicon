@@ -127,6 +127,24 @@ const SUBJECT_META = {
     shortName: '博物',
     iconKey: 'star-gem',
     tagClass: 'tag-science'
+  },
+  logic: {
+    id: 'logic',
+    name: '奇巧机关城',
+    biomeName: '云端发条机关城',
+    biomeDesc: '精密黄铜齿轮与符文密码运转之城，淬炼逻辑推理、密码破译与算法思维',
+    shortName: '机关',
+    iconKey: 'mode-runes',
+    tagClass: 'tag-logic'
+  },
+  art: {
+    id: 'art',
+    name: '幻彩音画廊',
+    biomeName: '虹桥琉璃音画廊',
+    biomeDesc: '流淌五线星音与水彩画卷的艺术圣殿，漫游音乐乐理、美学名作与非遗人文',
+    shortName: '音画',
+    iconKey: 'prism-core',
+    tagClass: 'tag-art'
   }
 };
 
@@ -135,16 +153,24 @@ const RANKS = [
   { level: 2, minXp: 120, title: '星火吟唱者', iconKey: 'mode-battle' },
   { level: 3, minXp: 300, title: '符文巡林客', iconKey: 'mode-runes' },
   { level: 4, minXp: 600, title: '秘境炼金师', iconKey: 'mode-cauldron' },
-  { level: 5, minXp: 1000, title: '万象大贤者', iconKey: 'wax-medal' }
+  { level: 5, minXp: 1000, title: '万象大贤者', iconKey: 'wax-medal' },
+  { level: 6, minXp: 1550, title: '星轨破译师', iconKey: 'prism-core' },
+  { level: 7, minXp: 2250, title: '奇巧大宗师', iconKey: 'star-gem' },
+  { level: 8, minXp: 3100, title: '幻彩咏叹者', iconKey: 'mana-crystal' },
+  { level: 9, minXp: 4200, title: '无尽巡界使', iconKey: 'biome-all' },
+  { level: 10, minXp: 5600, title: '寰宇至高贤者', iconKey: 'wax-medal' }
 ];
 
 const ACHIEVEMENTS = [
   { id: 'first_win', title: '初踏秘境', desc: '完成第 1 场奇幻学习试炼', iconKey: 'mode-battle' },
   { id: 'combo_5', title: '五重咏唱', desc: '单局达成 5 次以上连续吟唱命中', iconKey: 'star-gem' },
-  { id: 'all_rounder', title: '三界旅人', desc: '浮空岛、竹林、沼泽各答对至少 3 题', iconKey: 'biome-all' },
+  { id: 'all_rounder', title: '八界旅人', desc: '在至少 4 座不同秘境各答对 3 题以上', iconKey: 'biome-all' },
   { id: 'mistake_slayer', title: '破障封印师', desc: '在魔导手札讨伐战中净化错题', iconKey: 'quill-scroll' },
   { id: 'star_20', title: '星辉满囊', desc: '累计收集 20 枚星辉宝石', iconKey: 'mana-crystal' },
-  { id: 'senior_clear', title: '贤者试炼印', desc: '在 12-15岁 秘境贤者难度下完成试炼', iconKey: 'wax-medal' }
+  { id: 'senior_clear', title: '贤者试炼印', desc: '在 12-15岁 秘境贤者难度下完成试炼', iconKey: 'wax-medal' },
+  { id: 'endless_pioneer', title: '无尽破雾者', desc: '在任意秘境突破第 10 关踏入无尽云途', iconKey: 'prism-ring' },
+  { id: 'combo_10', title: '十连星陨', desc: '单局达成 10 次以上无瑕连击', iconKey: 'prism-core' },
+  { id: 'star_60', title: '苍穹星冠', desc: '累计收集 60 枚星辉宝石', iconKey: 'star-wood-on' }
 ];
 
 const DAILY_ENERGY_MAX = 8;
@@ -217,7 +243,9 @@ const MONSTER_BESTIARY = [
   { id: 'crystal_drake', name: '星环虹晶龙', title: '浮空岛天穹龙', desc: '双翼由透明棱晶凝成，常在数理浮岛盘旋巡游。' },
   { id: 'mist_wisp', name: '迷雾幻灵', title: '伪咒迷雾编织者', desc: '擅长制造似是而非的伪常识陷阱，最怕火眼金睛。' },
   { id: 'flame_imp', name: '烟火小精', title: '集市灶火精灵', desc: '活力满满的暖橙火苗精，最喜欢在生活百科镇捣蛋。' },
-  { id: 'star_whale', name: '深海星鲸', title: '星海博物湾神兽', desc: '背负璀璨星座遨游云海，守护着宇宙与地理奥秘。' }
+  { id: 'star_whale', name: '深海星鲸', title: '星海博物湾神兽', desc: '背负璀璨星座遨游云海，守护着宇宙与地理奥秘。' },
+  { id: 'clockwork_gear', name: '奇巧发条傀儡', title: '云端机关城守卫', desc: '由精密黄铜齿轮与琥珀星核驱动，唯有用严密逻辑方能解开它的锁扣。' },
+  { id: 'prism_muse', name: '幻彩音律灵', title: '琉璃音画廊仙灵', desc: '双翼流淌五彩水墨与琴弦星音，最欣赏懂乐理与美学的知音法师。' }
 ];
 
 let memoryFallback = null;
@@ -353,14 +381,17 @@ function createDefaultProfile() {
     bestScores: {
       quiz: 0,
       match: 0,
-      spell: 0
+      spell: 0,
+      mind: 0
     },
     subjectStats: {
       english: { answered: 0, correct: 0 },
       math: { answered: 0, correct: 0 },
       general: { answered: 0, correct: 0 },
       life: { answered: 0, correct: 0 },
-      science: { answered: 0, correct: 0 }
+      science: { answered: 0, correct: 0 },
+      logic: { answered: 0, correct: 0 },
+      art: { answered: 0, correct: 0 }
     },
     stageProgress: {
       english: { unlockedStage: 1, stars: {} },
@@ -368,6 +399,8 @@ function createDefaultProfile() {
       general: { unlockedStage: 1, stars: {} },
       life: { unlockedStage: 1, stars: {} },
       science: { unlockedStage: 1, stars: {} },
+      logic: { unlockedStage: 1, stars: {} },
+      art: { unlockedStage: 1, stars: {} },
       all: { unlockedStage: 1, stars: {} }
     },
     unlockedAchievements: [],
@@ -421,7 +454,9 @@ function loadProfile() {
       math: { ...defaults.subjectStats.math, ...(raw.subjectStats && raw.subjectStats.math) },
       general: { ...defaults.subjectStats.general, ...(raw.subjectStats && raw.subjectStats.general) },
       life: { ...defaults.subjectStats.life, ...(raw.subjectStats && raw.subjectStats.life) },
-      science: { ...defaults.subjectStats.science, ...(raw.subjectStats && raw.subjectStats.science) }
+      science: { ...defaults.subjectStats.science, ...(raw.subjectStats && raw.subjectStats.science) },
+      logic: { ...defaults.subjectStats.logic, ...(raw.subjectStats && raw.subjectStats.logic) },
+      art: { ...defaults.subjectStats.art, ...(raw.subjectStats && raw.subjectStats.art) }
     },
     stageProgress: {
       english: {
@@ -443,6 +478,14 @@ function loadProfile() {
       science: {
         unlockedStage: Math.max(1, Number(raw.stageProgress && raw.stageProgress.science && raw.stageProgress.science.unlockedStage) || 1),
         stars: { ...((raw.stageProgress && raw.stageProgress.science && raw.stageProgress.science.stars) || {}) }
+      },
+      logic: {
+        unlockedStage: Math.max(1, Number(raw.stageProgress && raw.stageProgress.logic && raw.stageProgress.logic.unlockedStage) || 1),
+        stars: { ...((raw.stageProgress && raw.stageProgress.logic && raw.stageProgress.logic.stars) || {}) }
+      },
+      art: {
+        unlockedStage: Math.max(1, Number(raw.stageProgress && raw.stageProgress.art && raw.stageProgress.art.unlockedStage) || 1),
+        stars: { ...((raw.stageProgress && raw.stageProgress.art && raw.stageProgress.art.stars) || {}) }
       },
       all: {
         unlockedStage: Math.max(1, Number(raw.stageProgress && raw.stageProgress.all && raw.stageProgress.all.unlockedStage) || 1),
@@ -1147,15 +1190,25 @@ function evaluateAchievements(profile, sessionContext) {
 
   if (profile.gamesPlayed >= 1) unlock('first_win');
   if (profile.maxComboEver >= 5) unlock('combo_5');
+  if (profile.maxComboEver >= 10) unlock('combo_10');
+  const activeRealms = Object.keys(profile.subjectStats || {}).filter(
+    (k) => profile.subjectStats[k] && profile.subjectStats[k].correct >= 3
+  );
   if (
-    profile.subjectStats.english.correct >= 3 &&
-    profile.subjectStats.math.correct >= 3 &&
-    profile.subjectStats.general.correct >= 3
+    activeRealms.length >= 4 ||
+    (profile.subjectStats.english.correct >= 3 &&
+      profile.subjectStats.math.correct >= 3 &&
+      profile.subjectStats.general.correct >= 3)
   ) {
     unlock('all_rounder');
   }
   if (profile.mistakesCleared >= 1) unlock('mistake_slayer');
   if (profile.stars >= 20) unlock('star_20');
+  if (profile.stars >= 60) unlock('star_60');
+  const anyEndless = Object.keys(profile.stageProgress || {}).some(
+    (rk) => Number(profile.stageProgress[rk] && profile.stageProgress[rk].unlockedStage) > 10
+  );
+  if (anyEndless) unlock('endless_pioneer');
   if (sessionContext && sessionContext.ageTier === 'senior' && sessionContext.stars >= 1) {
     unlock('senior_clear');
   }
@@ -1200,19 +1253,26 @@ function getRegionProgressSummary(profile, regionId) {
   const starsMap = sp.stars || {};
   let earnedStars = 0;
   let clearedCount = 0;
-  for (let i = 1; i <= TOTAL_STAGES_PER_REGION; i++) {
-    const s = Number(starsMap[String(i)] || 0);
-    if (s > 0) {
+  let highestCleared = 0;
+  Object.keys(starsMap).forEach((k) => {
+    const idx = Number(k);
+    const s = Number(starsMap[k] || 0);
+    if (idx >= 1 && s > 0) {
       earnedStars += Math.min(3, s);
       clearedCount += 1;
+      if (idx > highestCleared) highestCleared = idx;
     }
-  }
+  });
+  const unlockedStage = Math.max(1, Number(sp.unlockedStage) || 1, highestCleared + (highestCleared > 0 ? 1 : 0));
+  const horizonStages = Math.max(15, unlockedStage + 8);
   return {
-    unlockedStage: Math.max(1, Math.min(TOTAL_STAGES_PER_REGION, Number(sp.unlockedStage) || 1)),
+    unlockedStage,
     starsMap,
     earnedStars,
-    maxStars: TOTAL_STAGES_PER_REGION * 3,
+    maxStars: Math.max(TOTAL_STAGES_PER_REGION, clearedCount) * 3,
     clearedCount,
+    highestCleared,
+    horizonStages,
     totalStages: TOTAL_STAGES_PER_REGION
   };
 }
@@ -1258,7 +1318,7 @@ function settleGameSession({
     if (clampedStars > prevBest) {
       rp.stars[key] = clampedStars;
     }
-    if (clampedStars >= 1 && stageIndex < TOTAL_STAGES_PER_REGION && rp.unlockedStage <= stageIndex) {
+    if (clampedStars >= 1 && rp.unlockedStage <= stageIndex) {
       rp.unlockedStage = stageIndex + 1;
       newlyUnlockedStage = stageIndex + 1;
     }

@@ -16,36 +16,45 @@
 
   const MAP_NATIVE_ASPECT = 768 / 1376;
 
-  // 六大秘境路标（锁定在 768:1376 原画归一化坐标，均匀分布全岛，涵盖语数外、诗词、生活常识与星海博物）
+  // 八大秘境路标（锁定在 768:1376 原画归一化坐标，错落有致覆盖全岛八大知识与思维艺术领域）
   const BIOME_NODES = [
-    { id: 'math', rx: 0.48, ry: 0.19, standNode: 'n_math', label: '数理浮岛', icon: 'assets/ui/biome-math.png' },
-    { id: 'science', rx: 0.78, ry: 0.31, standNode: 'n_science', label: '星海博物湾', icon: 'assets/ui/star-gem.png' },
-    { id: 'general', rx: 0.22, ry: 0.43, standNode: 'n_general', label: '云梦竹林', icon: 'assets/ui/biome-general.png' },
-    { id: 'all', rx: 0.53, ry: 0.49, standNode: 'n_center', label: '万象星坛', icon: 'assets/ui/biome-all.png' },
-    { id: 'life', rx: 0.24, ry: 0.71, standNode: 'n_life', label: '生活百科镇', icon: 'assets/ui/mode-cauldron.png' },
-    { id: 'english', rx: 0.74, ry: 0.73, standNode: 'n_english', label: '语灵溪谷', icon: 'assets/ui/biome-english.png' }
+    { id: 'logic', rx: 0.21, ry: 0.22, standNode: 'n_logic', label: '奇巧机关城', icon: 'assets/ui/mode-runes.png' },
+    { id: 'math', rx: 0.50, ry: 0.18, standNode: 'n_math', label: '数理浮岛', icon: 'assets/ui/biome-math.png' },
+    { id: 'science', rx: 0.79, ry: 0.29, standNode: 'n_science', label: '星海博物湾', icon: 'assets/ui/star-gem.png' },
+    { id: 'general', rx: 0.20, ry: 0.45, standNode: 'n_general', label: '云梦竹林', icon: 'assets/ui/biome-general.png' },
+    { id: 'all', rx: 0.51, ry: 0.48, standNode: 'n_center', label: '万象星坛', icon: 'assets/ui/biome-all.png' },
+    { id: 'art', rx: 0.80, ry: 0.52, standNode: 'n_art', label: '幻彩音画廊', icon: 'assets/ui/prism-core.png' },
+    { id: 'life', rx: 0.24, ry: 0.72, standNode: 'n_life', label: '生活百科镇', icon: 'assets/ui/mode-cauldron.png' },
+    { id: 'english', rx: 0.74, ry: 0.75, standNode: 'n_english', label: '语灵溪谷', icon: 'assets/ui/biome-english.png' }
   ];
 
   // 石板山径与木桥折线寻路拓扑图
   const WAYPOINTS = {
-    n_math: { rx: 0.45, ry: 0.23, edges: ['n_upper_stair', 'n_science'] },
-    n_science: { rx: 0.70, ry: 0.35, edges: ['n_math', 'n_center'] },
-    n_upper_stair: { rx: 0.48, ry: 0.36, edges: ['n_math', 'n_center'] },
-    n_general: { rx: 0.30, ry: 0.47, edges: ['n_bamboo_bridge', 'n_life_bridge'] },
+    n_logic: { rx: 0.27, ry: 0.26, edges: ['n_math', 'n_general', 'n_upper_stair'] },
+    n_math: { rx: 0.47, ry: 0.22, edges: ['n_upper_stair', 'n_science', 'n_logic'] },
+    n_science: { rx: 0.71, ry: 0.33, edges: ['n_math', 'n_center', 'n_art'] },
+    n_upper_stair: { rx: 0.48, ry: 0.35, edges: ['n_math', 'n_center', 'n_logic'] },
+    n_general: { rx: 0.29, ry: 0.48, edges: ['n_bamboo_bridge', 'n_life_bridge', 'n_logic'] },
     n_bamboo_bridge: { rx: 0.39, ry: 0.49, edges: ['n_general', 'n_center'] },
-    n_center: { rx: 0.46, ry: 0.52, edges: ['n_upper_stair', 'n_bamboo_bridge', 'n_river_bend', 'n_science'] },
+    n_center: { rx: 0.47, ry: 0.51, edges: ['n_upper_stair', 'n_bamboo_bridge', 'n_river_bend', 'n_science', 'n_art'] },
+    n_art: { rx: 0.72, ry: 0.54, edges: ['n_science', 'n_center', 'n_english'] },
     n_life_bridge: { rx: 0.34, ry: 0.62, edges: ['n_general', 'n_life', 'n_center'] },
     n_life: { rx: 0.30, ry: 0.73, edges: ['n_life_bridge', 'n_river_bend'] },
-    n_river_bend: { rx: 0.55, ry: 0.64, edges: ['n_center', 'n_english', 'n_life'] },
-    n_english: { rx: 0.65, ry: 0.75, edges: ['n_river_bend'] }
+    n_river_bend: { rx: 0.55, ry: 0.65, edges: ['n_center', 'n_english', 'n_life'] },
+    n_english: { rx: 0.66, ry: 0.76, edges: ['n_river_bend', 'n_art'] }
   };
 
   // 用于在地面绘制 2.5D 立体砂岩踏步石的边列表
   const PATH_SEGMENTS = [
+    ['n_logic', 'n_math', 5],
+    ['n_logic', 'n_general', 5],
     ['n_math', 'n_upper_stair', 5],
     ['n_upper_stair', 'n_center', 5],
     ['n_math', 'n_science', 5],
     ['n_science', 'n_center', 5],
+    ['n_science', 'n_art', 5],
+    ['n_center', 'n_art', 5],
+    ['n_art', 'n_english', 5],
     ['n_general', 'n_bamboo_bridge', 4],
     ['n_bamboo_bridge', 'n_center', 3],
     ['n_general', 'n_life_bridge', 4],
@@ -607,6 +616,37 @@
         ctx.restore();
       }
 
+      // 5.5 左上奇巧机关城：云端自转黄铜双齿轮微缩地标 + 右中幻彩音画廊：水彩虹桥与漂浮金音符
+      const gearPos = this._normToWorld(0.17, 0.20, wf);
+      ctx.save();
+      ctx.translate(gearPos.x, gearPos.y);
+      ctx.rotate(t * 0.55);
+      ctx.strokeStyle = 'rgba(242, 198, 108, 0.62)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let g = 0; g < 8; g++) {
+        const ga = (g * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ga) * 16, Math.sin(ga) * 16);
+        ctx.lineTo(Math.cos(ga) * 22, Math.sin(ga) * 22);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      const artPos = this._normToWorld(0.82, 0.50, wf);
+      ctx.save();
+      const rainbowCols = ['rgba(255,148,184,0.42)', 'rgba(255,220,128,0.42)', 'rgba(132,226,248,0.42)'];
+      rainbowCols.forEach((rc, ri) => {
+        ctx.strokeStyle = rc;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(artPos.x, artPos.y + 14, 26 - ri * 3.5, Math.PI * 1.08, Math.PI * 1.92);
+        ctx.stroke();
+      });
+      ctx.restore();
+
       // 6. 御风飞行时的发光星辉弧线航迹
       if (this.flightAnim) {
         const fa = this.flightAnim;
@@ -752,16 +792,17 @@
       ctx.textBaseline = 'middle';
       ctx.fillText(b.label, 0, 24.5);
 
-      // 秘境独立地图星级进度徽章
+      // 秘境独立地图无尽进度徽章
       const profile = this.app.storage.loadProfile();
       const summary = this.app.storage.getRegionProgressSummary(profile, b.id);
-      const progW = 54;
+      const progText = summary.clearedCount > 0 ? `第${summary.unlockedStage}关 · ${summary.earnedStars}星` : '无尽云途';
+      const progW = Math.max(56, progText.length * 8.2 + 8);
       ui.roundRectPath(ctx, -progW * 0.5, 35.5, progW, 13.5, 6.5);
       ctx.fillStyle = active ? 'rgba(58, 36, 18, 0.92)' : 'rgba(42, 28, 16, 0.78)';
       ctx.fill();
-      ctx.font = '800 9px "PingFang SC", sans-serif';
+      ctx.font = '800 8.8px "PingFang SC", sans-serif';
       ctx.fillStyle = '#FFE484';
-      ctx.fillText(`${summary.clearedCount}/${summary.totalStages}关`, 0, 42.5);
+      ctx.fillText(progText, 0, 42.5);
       ctx.restore();
     }
 
@@ -1168,10 +1209,10 @@
       ctx.textBaseline = 'top';
       ctx.fillText(subjMeta.name, 68, dockY + 15);
 
-      ctx.font = '800 11px "Songti SC", "PingFang SC", serif';
+      ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
       ctx.fillStyle = '#FFE499';
       ctx.fillText(
-        `已通关 ${regionSummary.clearedCount}/${regionSummary.totalStages}关 · 体力 ${anti.energy}/${anti.maxEnergy} · 剩余${anti.remainMinutes}分`,
+        `无尽第 ${regionSummary.unlockedStage} 关(已破${regionSummary.clearedCount}关) · 体力 ${anti.energy}/${anti.maxEnergy} · 剩${anti.remainMinutes}分`,
         68,
         dockY + 34
       );

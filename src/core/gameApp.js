@@ -10,12 +10,14 @@
   const audio = mods.audioManager || require('../../utils/audioManager');
   const bridge = mods.bridge || require('../platform/bridge');
   const { Camera2D, VfxSystem } = mods.cameraAndVfx || require('./cameraAndVfx');
-  const { HitZoneRegistry, roundRectPath } = mods.storybookUi || require('../ui/storybookUi');
+  const ui = mods.storybookUi || require('../ui/storybookUi');
+  const { HitZoneRegistry, roundRectPath } = ui;
   const { WorldMapScene } = mods.worldMapScene || require('../scenes/worldMapScene');
   const { RegionMapScene } = mods.regionMapScene || require('../scenes/regionMapScene');
   const { InkBattleScene } = mods.inkBattleScene || require('../scenes/inkBattleScene');
   const { AstrolabeMatchScene } = mods.astrolabeMatchScene || require('../scenes/astrolabeMatchScene');
   const { AlchemyWorkshopScene } = mods.alchemyWorkshopScene || require('../scenes/alchemyWorkshopScene');
+  const { MindTrialScene } = mods.mindTrialScene || require('../scenes/mindTrialScene');
   const { StorybookModals } = mods.modals || require('../ui/modals');
 
   const CORE_TEXTURES = [
@@ -68,32 +70,61 @@
       this.quizScene = new InkBattleScene(this);
       this.matchScene = new AstrolabeMatchScene(this);
       this.spellScene = new AlchemyWorkshopScene(this);
+      this.mindScene = new MindTrialScene(this);
       this.scenes = {
         world: this.worldScene,
         region: this.regionScene,
         quiz: this.quizScene,
         match: this.matchScene,
-        spell: this.spellScene
+        spell: this.spellScene,
+        mind: this.mindScene
       };
 
       this.currentSceneKey = 'world';
       this.currentScene = this.worldScene;
       this.modals = new StorybookModals(this);
 
-      // 水墨云雾转场遮罩与防沉迷游玩计时累加器
+      // 水墨云雾转场遮罩、全局触控星芒涟漪与防沉迷游玩计时累加器
       this.fadeAlpha = 0;
       this.toastText = '';
       this.toastTimer = 0;
       this.playTimeAccum = 0;
       this.warned25Min = false;
+      this.touchRipples = [];
 
       this._bindEvents();
+    }
+
+    spawnTouchRipple(x, y, strong = false) {
+      if (this.touchRipples.length > 10) this.touchRipples.shift();
+      const motes = [];
+      const n = strong ? 5 : 3;
+      for (let i = 0; i < n; i++) {
+        const a = (Math.PI * 2 * i) / n + Math.random() * 0.6;
+        const spd = (strong ? 34 : 22) + Math.random() * 18;
+        motes.push({
+          dx: 0,
+          dy: 0,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd - 10,
+          r: (strong ? 2.8 : 2.1) + Math.random() * 1.2
+        });
+      }
+      this.touchRipples.push({
+        x,
+        y,
+        life: 0,
+        maxLife: strong ? 0.44 : 0.34,
+        maxR: strong ? 28 : 20,
+        motes
+      });
     }
 
     _bindEvents() {
       this.runtime.onPointerDown = (x, y) => {
         const hit = this.hitZones.hitTest(x, y);
         this.hitZones.activeId = hit ? hit.id : null;
+        this.spawnTouchRipple(x, y, Boolean(hit));
         if (!this.modals.activeModal && this.currentScene.onPointerDown) {
           this.currentScene.onPointerDown(x, y);
         }
@@ -212,12 +243,15 @@
       const rid = regionId || profile.selectedSubject || 'all';
       const campaign = this.stageCampaign.getRegionCampaign(rid);
       const st = this.stageCampaign.getStageConfig(rid, stageIndex || 1);
+      const visList = this.stageCampaign.getVisibleStages
+        ? this.stageCampaign.getVisibleStages(rid, Math.max(st.index, 10))
+        : campaign.stages;
       const stageEvMod = (globalThis.FLA_MODULES && globalThis.FLA_MODULES.stageEventConfig) || require('../../data/stageEventConfig');
       const stageEvent = stageEvMod.getStageEvent({
         dateKey: this.storage.getTodayKey(),
         regionId: rid,
         stageIndex: st.index,
-        stageModes: campaign.stages.map((s) => s.mode)
+        stageModes: visList.map((s) => s.mode)
       });
       this.switchScene(st.mode, {
         subject: rid,
@@ -302,10 +336,24 @@
     }
 
     tick(dt, ctx) {
+      if (ui && ui.tickUiClock) ui.tickUiClock(dt);
       this.camera.update(dt);
       this.vfx.update(dt);
       this.currentScene.update(dt);
       this.modals.update(dt);
+
+      for (let i = this.touchRipples.length - 1; i >= 0; i--) {
+        const rp = this.touchRipples[i];
+        rp.life += dt;
+        if (rp.life >= rp.maxLife) {
+          this.touchRipples.splice(i, 1);
+          continue;
+        }
+        for (const m of rp.motes) {
+          m.dx += m.vx * dt;
+          m.dy += m.vy * dt;
+        }
+      }
 
       // 防沉迷健康时长统计（每累计 5 秒落盘一次，满 25 分钟提醒，满 30 分钟温和护眼休息）
       if (this.currentSceneKey !== 'world' && !this.modals.activeModal) {
@@ -346,25 +394,60 @@
         ctx.restore();
       }
 
-      // 顶部轻盈木签提示 Toast
+      // 全局绘本水墨星芒触控涟漪（指尖点处漾开温润金环与细碎星尘）
+      if (this.touchRipples.length > 0) {
+        for (const rp of this.touchRipples) {
+          const p = rp.life / rp.maxLife;
+          const ease = 1 - Math.pow(1 - p, 3);
+          const alpha = (1 - p) * 0.72;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.strokeStyle = '#FFE48F';
+          ctx.lineWidth = Math.max(0.8, 2.4 * (1 - p));
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, 4 + (rp.maxR - 4) * ease, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#FFF6C8';
+          for (const m of rp.motes) {
+            const sr = m.r * (1 - p * 0.65);
+            const mx = rp.x + m.dx;
+            const my = rp.y + m.dy;
+            ctx.beginPath();
+            ctx.moveTo(mx, my - sr);
+            ctx.lineTo(mx + sr * 0.4, my);
+            ctx.lineTo(mx, my + sr);
+            ctx.lineTo(mx - sr * 0.4, my);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      // 绘本描金卷轴轻提示 Toast（带柔和浮升动画）
       if (this.toastTimer > 0 && this.toastText) {
         const alpha = Math.min(1, this.toastTimer * 3.5);
+        const lift = (1 - alpha) * 8;
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.font = '900 12.5px "Songti SC", "PingFang SC", serif';
-        const tw = Math.min(W - 40, ctx.measureText(this.toastText).width + 32);
+        const tw = Math.min(W - 36, ctx.measureText(this.toastText).width + 38);
         const tx = (W - tw) * 0.5;
-        const ty = H - 140;
-        roundRectPath(ctx, tx, ty, tw, 34, 17);
-        ctx.fillStyle = 'rgba(58, 36, 20, 0.92)';
+        const ty = H - 142 + lift;
+        roundRectPath(ctx, tx, ty, tw, 36, 18);
+        ctx.fillStyle = 'rgba(52, 32, 18, 0.94)';
+        ctx.shadowColor = 'rgba(24, 14, 6, 0.35)';
+        ctx.shadowBlur = 10;
         ctx.fill();
+        ctx.shadowColor = 'transparent';
         ctx.lineWidth = 2;
-        ctx.strokeStyle = '#E5BE6E';
+        ctx.strokeStyle = '#ECC674';
         ctx.stroke();
-        ctx.fillStyle = '#FFF7E5';
+        ctx.fillStyle = '#FFF8E8';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(this.toastText, W * 0.5, ty + 17.5);
+        ctx.fillText(this.toastText, W * 0.5, ty + 18.5);
         ctx.restore();
       }
     }

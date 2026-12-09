@@ -407,7 +407,7 @@
         regionId: this.regionId,
         stageIndex: this.stageIndex,
         onNextStage:
-          stars >= 1 && this.regionId && this.stageIndex && this.stageIndex < 10
+          stars >= 1 && this.regionId && this.stageIndex
             ? () => this.app.startCampaignStage({ regionId: this.regionId, stageIndex: this.stageIndex + 1 })
             : null,
         onReplay: () =>

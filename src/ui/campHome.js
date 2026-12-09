@@ -202,7 +202,8 @@
       m.campView = 'wardrobe';
     });
 
-    ui.drawGoldButton(ctx, px + 14 + bW + btnGap, curY, bW, 34, `怪兽图鉴 ${monCount}/6`, { fontSize: 11.5, r: 11 });
+    const totalMons = storage.MONSTER_BESTIARY.length;
+    ui.drawGoldButton(ctx, px + 14 + bW + btnGap, curY, bW, 34, `怪兽图鉴 ${monCount}/${totalMons}`, { fontSize: 11.5, r: 11 });
     hitZones.add('camp-bestiary', px + 14 + bW + btnGap, curY, bW, 34, () => {
       tap(m);
       m.openBestiary();
@@ -230,9 +231,14 @@
     ctx.textBaseline = 'top';
     ctx.fillText('火漆勋章陈列墙（点击查看日期与故事）', px + 16, curY + 2);
 
-    const wallY = curY + 22;
+    const wallY = curY + 20;
     const badgeW = (pw - 40) / 3;
-    const badgeH = 74;
+    const rowsCount = Math.max(2, Math.ceil(storage.ACHIEVEMENTS.length / 3));
+    const botY = py + ph - 46;
+    const availWallH = Math.max(120, botY - wallY - 8);
+    const rowGap = rowsCount >= 3 ? 5 : 8;
+    const badgeH = Math.min(72, Math.floor((availWallH - rowGap * (rowsCount - 1)) / rowsCount));
+    const compact = badgeH < 60;
     const unlockedList = profile.unlockedAchievements || [];
     const dates = profile.achievementDates || {};
 
@@ -240,10 +246,10 @@
       const col = idx % 3;
       const row = Math.floor(idx / 3);
       const bx = px + 14 + col * (badgeW + 6);
-      const by = wallY + row * (badgeH + 8);
+      const by = wallY + row * (badgeH + rowGap);
       const unlocked = unlockedList.indexOf(ach.id) !== -1;
 
-      ui.roundRectPath(ctx, bx, by, badgeW, badgeH, 11);
+      ui.roundRectPath(ctx, bx, by, badgeW, badgeH, 10);
       ctx.fillStyle = unlocked ? '#FFF4D2' : '#E7DAC2';
       ctx.fill();
       ctx.lineWidth = unlocked ? 2 : 1.4;
@@ -251,23 +257,28 @@
       ctx.stroke();
 
       // 火漆圆托底
+      const sealR = compact ? 11.5 : 16;
+      const sealCy = compact ? by + 15 : by + 22;
+      const iconSz = compact ? 16 : 22;
       ctx.save();
       ctx.fillStyle = unlocked ? '#B93E2C' : '#B5A38C';
       ctx.beginPath();
-      ctx.arc(bx + badgeW * 0.5, by + 22, 16, 0, Math.PI * 2);
+      ctx.arc(bx + badgeW * 0.5, sealCy, sealR, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
-      ui.drawIcon(ctx, `assets/ui/${ach.iconKey}.png`, bx + badgeW * 0.5 - 11, by + 11, 22, 22);
+      ui.drawIcon(ctx, `assets/ui/${ach.iconKey}.png`, bx + badgeW * 0.5 - iconSz * 0.5, sealCy - iconSz * 0.5, iconSz, iconSz);
 
-      ctx.font = '900 10.5px "Songti SC", "PingFang SC", serif';
+      ctx.font = compact ? '900 10px "Songti SC", "PingFang SC", serif' : '900 10.5px "Songti SC", "PingFang SC", serif';
       ctx.fillStyle = unlocked ? '#321F13' : '#8A755D';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      ctx.fillText(ach.title, bx + badgeW * 0.5, by + 42);
+      ctx.fillText(ach.title, bx + badgeW * 0.5, compact ? by + 29 : by + 42);
 
-      ctx.font = '700 9px "PingFang SC", sans-serif';
-      ctx.fillStyle = unlocked ? '#8B5B2C' : '#9C8A76';
-      ctx.fillText(unlocked ? (dates[ach.id] || '已点亮 · 看故事') : '待点亮', bx + badgeW * 0.5, by + 57);
+      if (!compact || badgeH >= 48) {
+        ctx.font = '700 8.5px "PingFang SC", sans-serif';
+        ctx.fillStyle = unlocked ? '#8B5B2C' : '#9C8A76';
+        ctx.fillText(unlocked ? (dates[ach.id] || '已点亮') : '待点亮', bx + badgeW * 0.5, compact ? by + badgeH - 12 : by + 57);
+      }
 
       hitZones.add(`camp-badge-${ach.id}`, bx, by, badgeW, badgeH, () => {
         tap(m);
@@ -276,7 +287,6 @@
     });
 
     // ====== 4. 底部快捷入口（修改名讳 / 家长小站 / 错题手札） ======
-    const botY = py + ph - 48;
     const fW = (pw - 40) / 3;
     ui.drawGoldButton(ctx, px + 14, botY, fW, 34, '去错题手札', { secondary: true, fontSize: 11.5 });
     hitZones.add('camp-open-notebook', px + 14, botY, fW, 34, () => {
@@ -631,7 +641,7 @@
     ctx.fillStyle = '#321F13';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText(`秘境怪兽图鉴 (${defeated.length}/6)`, px + 18, py + 16);
+    ctx.fillText(`秘境怪兽图鉴 (${defeated.length}/${all.length})`, px + 18, py + 16);
 
     ui.drawGoldButton(ctx, px + pw - 74, py + 12, 58, 30, '返回', { secondary: true, fontSize: 12 });
     hitZones.add('close-bestiary', px + pw - 74, py + 12, 58, 30, () => {

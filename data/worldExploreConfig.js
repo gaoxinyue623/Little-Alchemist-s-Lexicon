@@ -104,7 +104,9 @@
       { id: 'fog_creek', rx: 0.62, ry: 0.86, subject: 'english', name: '溪谷迷雾小径' },
       { id: 'fog_cloud', rx: 0.66, ry: 0.18, subject: 'math', name: '云海迷雾小径' },
       { id: 'fog_town', rx: 0.12, ry: 0.80, subject: 'life', name: '集市迷雾小径' },
-      { id: 'fog_coast', rx: 0.90, ry: 0.55, subject: 'science', name: '海岸迷雾小径' }
+      { id: 'fog_coast', rx: 0.90, ry: 0.55, subject: 'science', name: '海岸迷雾小径' },
+      { id: 'fog_gear', rx: 0.33, ry: 0.27, subject: 'logic', name: '钟塔迷雾小径' },
+      { id: 'fog_gallery', rx: 0.84, ry: 0.63, subject: 'art', name: '虹廊迷雾小径' }
     ],
 
     // 秘境今日高光（{spark}：小女巫=星露，小男巫=星尘）
@@ -130,8 +132,16 @@
         { text: '星海博物湾今夜星光璀璨，适合认识星座' },
         { text: '星海博物湾潮汐涌动，连击更容易触发{spark}特效', fx: 'comboEasy' }
       ],
+      logic: [
+        { text: '奇巧机关城发条轻鸣，逻辑推演灵感倍增', fx: 'comboEasy' },
+        { text: '奇巧机关城钟声清脆，适合挑战无尽密码阵' }
+      ],
+      art: [
+        { text: '幻彩音画廊今日虹光流淌，连击更容易触发{spark}特效', fx: 'comboEasy' },
+        { text: '幻彩音画廊琴音悠扬，适合漫步赏画听曲' }
+      ],
       all: [
-        { text: '万象星坛今日五界交汇，各科秘卷轮流登场' },
+        { text: '万象星坛今日八界交汇，各科秘卷轮流登场' },
         { text: '万象星坛星盘转得快，连击更容易点亮法阵', fx: 'comboEasy' }
       ]
     }

@@ -31,6 +31,22 @@
       reward: { kind: 'try_on_ticket', amount: 1, label: '装扮试穿券 +1' }
     },
     {
+      id: 'region_logic_1',
+      eventType: 'stage_clear',
+      regionId: 'logic',
+      target: 1,
+      title: '今天在奇巧机关城破解 1 关',
+      reward: { kind: 'truth_shards', amount: 2, label: '光效碎片 +2' }
+    },
+    {
+      id: 'region_art_1',
+      eventType: 'stage_clear',
+      regionId: 'art',
+      target: 1,
+      title: '今天在幻彩音画廊漫游 1 关',
+      reward: { kind: 'try_on_ticket', amount: 1, label: '装扮试穿券 +1' }
+    },
+    {
       id: 'choice_streak_3',
       eventType: 'choice_streak',
       target: 3,

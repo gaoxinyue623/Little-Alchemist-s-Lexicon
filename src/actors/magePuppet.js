@@ -762,7 +762,7 @@
   }
 
   /**
-   * 战斗关卡动态怪物组件 (迷雾灯笼精 / 星环虹晶兽 / 古林岩巨像)
+   * - 战斗关卡动态怪物组件 (迷雾灯笼精 / 星环虹晶兽 / 古林岩巨像 / 迷雾幻灵 / 烟火小精 / 深海星鲸 / 奇巧发条傀儡 / 幻彩音律灵)
    */
   class BossActor {
     constructor(ageTier = 'junior') {
@@ -1030,6 +1030,153 @@
         ctx.beginPath();
         ctx.arc(-28, -2, 3.5, 0, Math.PI * 2);
         ctx.fill();
+      } else if (this.kind === 'clockwork_gear') {
+        // 奇巧发条傀儡：双层反向啮合旋转黄铜齿轮 + 顶部旋转发条钥匙 + 琥珀发光独眼星核
+        const drawGear = (radius, teeth, angle, fillCol, strokeCol) => {
+          ctx.save();
+          ctx.rotate(angle);
+          ctx.fillStyle = fillCol;
+          ctx.strokeStyle = strokeCol;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          const step = (Math.PI * 2) / teeth;
+          for (let i = 0; i < teeth; i++) {
+            const a0 = i * step;
+            const a1 = a0 + step * 0.22;
+            const a2 = a0 + step * 0.52;
+            const a3 = a0 + step * 0.74;
+            const rIn = radius * 0.82;
+            const rOut = radius;
+            if (i === 0) ctx.moveTo(Math.cos(a0) * rIn, Math.sin(a0) * rIn);
+            else ctx.lineTo(Math.cos(a0) * rIn, Math.sin(a0) * rIn);
+            ctx.lineTo(Math.cos(a1) * rOut, Math.sin(a1) * rOut);
+            ctx.lineTo(Math.cos(a2) * rOut, Math.sin(a2) * rOut);
+            ctx.lineTo(Math.cos(a3) * rIn, Math.sin(a3) * rIn);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        };
+
+        // 顶部发条小钥匙
+        ctx.save();
+        ctx.translate(0, -46);
+        const keyScaleX = Math.cos(this.time * 3.4);
+        ctx.scale(Math.max(0.2, Math.abs(keyScaleX)), 1);
+        ctx.strokeStyle = '#5A3814';
+        ctx.fillStyle = '#F2C56B';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.rect(-3, 0, 6, 12);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(-8, -4, 6, 0, Math.PI * 2);
+        ctx.arc(8, -4, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        drawGear(44, 10, this.time * 0.75, '#C89242', '#472B12');
+        drawGear(31, 8, -this.time * 1.15, '#E6BA6C', '#472B12');
+
+        // 中心琥珀星核透镜独眼
+        const eyeGrad = ctx.createRadialGradient(-3, -4, 2, 0, 0, 17);
+        eyeGrad.addColorStop(0, '#FFFBE0');
+        eyeGrad.addColorStop(0.55, '#62E3F7');
+        eyeGrad.addColorStop(1, '#1E6482');
+        ctx.fillStyle = eyeGrad;
+        ctx.strokeStyle = '#3B2310';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(-5, -5, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (this.kind === 'prism_muse') {
+        // 幻彩音律灵：极光琉璃光环 + 竖琴双翼金色琴弦 + 律动漂浮音符冠冕
+        const aura = ctx.createRadialGradient(0, -2, 6, 0, 0, 56);
+        aura.addColorStop(0, 'rgba(255, 244, 252, 0.95)');
+        aura.addColorStop(0.52, 'rgba(232, 134, 198, 0.55)');
+        aura.addColorStop(1, 'rgba(138, 92, 210, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, 56, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 竖琴琉璃羽翼与金弦
+        const wingFlap = Math.sin(this.time * 5.2) * 0.18;
+        [-1, 1].forEach((side) => {
+          ctx.save();
+          ctx.scale(side, 1);
+          ctx.rotate(wingFlap);
+          ctx.fillStyle = 'rgba(255, 214, 240, 0.85)';
+          ctx.strokeStyle = '#6A305E';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(16, -6);
+          ctx.quadraticCurveTo(52, -36, 56, -6);
+          ctx.quadraticCurveTo(46, 20, 16, 14);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // 琴弦细线
+          ctx.strokeStyle = '#FFE28A';
+          ctx.lineWidth = 1.2;
+          for (let s = 1; s <= 3; s++) {
+            ctx.beginPath();
+            ctx.moveTo(22 + s * 7, -14 - s * 2);
+            ctx.lineTo(22 + s * 6, 8);
+            ctx.stroke();
+          }
+          ctx.restore();
+        });
+
+        // 温润琉璃灵体与微笑眼眸
+        const bodyG = ctx.createLinearGradient(0, -28, 0, 28);
+        bodyG.addColorStop(0, '#FFF6FB');
+        bodyG.addColorStop(0.6, '#F4B6DC');
+        bodyG.addColorStop(1, '#B87CE0');
+        ctx.fillStyle = bodyG;
+        ctx.strokeStyle = '#52244A';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 24, 27, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 弯弯笑眼
+        ctx.strokeStyle = '#4A1E40';
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(-8, 0, 4.5, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.moveTo(4, -1);
+        ctx.arc(8, 0, 4.5, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+
+        // 头顶环绕跃动的双八分音符星冠
+        for (let n = -1; n <= 1; n += 2) {
+          const nx = n * 16;
+          const ny = -34 + Math.sin(this.time * 4.5 + n) * 4;
+          ctx.fillStyle = '#FFE47A';
+          ctx.strokeStyle = '#5C3812';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(nx, ny + 6, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(nx + 3, ny + 6);
+          ctx.lineTo(nx + 3, ny - 5);
+          ctx.lineTo(nx + 9, ny - 3);
+          ctx.stroke();
+        }
       } else if (this.kind === 'golem') {
         const tex = bridge.getTexture('assets/sprites/boss-golem.png');
         if (tex && tex.loaded) {

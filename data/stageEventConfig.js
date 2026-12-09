@@ -23,7 +23,7 @@
       mist_weather: {
         id: 'mist_weather',
         enabled: true,
-        modes: ['quiz', 'match', 'spell'],
+        modes: ['quiz', 'match', 'spell', 'mind'],
         name: '迷雾天气',
         icon: 'assets/ui/cloud-spirit.png',
         mistSeconds: 1.0,
@@ -34,7 +34,7 @@
       star_blessing: {
         id: 'star_blessing',
         enabled: true,
-        modes: ['quiz', 'match', 'spell'],
+        modes: ['quiz', 'match', 'spell', 'mind'],
         name: '星辉祝福',
         icon: 'assets/ui/star-gem.png',
         juniorCaption: '星辉保护',
@@ -55,7 +55,7 @@
       lost_lantern: {
         id: 'lost_lantern',
         enabled: true,
-        modes: ['quiz', 'match', 'spell'],
+        modes: ['quiz', 'match', 'spell', 'mind'],
         name: '迷路灯笼精',
         icon: 'assets/ui/mana-crystal.png',
         juniorCaption: '小灯笼迷路',
@@ -104,10 +104,10 @@
    * - 保证每 2~3 关出现一次，任意连续 3 关窗口内至少 1 次
    * - 相邻触发的事件类型尽量不重复
    */
-  function buildRegionEventPlan(dateKey, regionId, stageModes = []) {
+  function buildRegionEventPlan(dateKey, regionId, stageModes = [], maxStage = 10) {
     const plan = {};
     if (!STAGE_EVENTS.enabled) return plan;
-    const total = Math.max(10, stageModes.length || 10);
+    const total = Math.max(10, stageModes.length || 10, Number(maxStage) || 10);
     const rng = mulberry32(hashString(`${dateKey}|stage_events|${regionId}`));
 
     // 首个触发点落在第 1~3 关之间，之后每次推进 2 或 3 关 -> 保证任意连续 3 关必有 >= 1 次事件
@@ -138,7 +138,7 @@
   function getStageEvent({ dateKey, regionId = 'english', stageIndex = 1, stageModes = [] }) {
     if (!STAGE_EVENTS.enabled) return null;
     const idx = Math.max(1, Number(stageIndex) || 1);
-    const plan = buildRegionEventPlan(dateKey, regionId, stageModes);
+    const plan = buildRegionEventPlan(dateKey, regionId, stageModes, idx + 3);
     return plan[idx] || null;
   }
 

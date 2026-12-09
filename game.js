@@ -10,6 +10,7 @@ require('./data/richQuestionExpansion');
 require('./data/megaQuestionBank');
 require('./data/lifeAndScienceBank');
 require('./data/importedCuratedBank');
+require('./data/omniverseExpansionBank');
 require('./data/battleFeedbackConfig');
 require('./data/settlementConfig');
 require('./data/worldExploreConfig');
@@ -22,6 +23,7 @@ require('./data/trialFeedbackConfig');
 require('./data/stageStoryConfig');
 require('./utils/storage');
 require('./utils/stageCampaign');
+require('./utils/mindPuzzles');
 require('./utils/audioManager');
 require('./utils/gameEngine');
 
@@ -40,6 +42,7 @@ require('./src/scenes/regionMapScene');
 require('./src/scenes/inkBattleScene');
 require('./src/scenes/astrolabeMatchScene');
 require('./src/scenes/alchemyWorkshopScene');
+require('./src/scenes/mindTrialScene');
 const { GameApp } = require('./src/core/gameApp');
 
 const app = new GameApp({ assetPrefix: '' });

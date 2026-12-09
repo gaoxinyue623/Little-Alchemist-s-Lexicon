@@ -47,17 +47,28 @@
       },
       senior_clear: {
         story: '在最深沉的秘境试炼中，你沉住气看破了层层伪咒与残卷。这一枚火漆印，见证着小法师真正独当一面。'
+      },
+      endless_pioneer: {
+        story: '穿过第十关的终章薄雾后，你才发现真正的云海没有尽头。你迈向第十一阶星梯的那一刻，整片苍穹都为你亮起了引路星芒。'
+      },
+      combo_10: {
+        story: '十道真言如流星般一气呵成，连击法阵绽放出璀璨双环金芒。这份专注与笃定，已是大师级法师的风范。'
+      },
+      star_60: {
+        story: '六十枚星辉汇聚成一顶柔和的星冠，照亮了树屋的每一格书架。知识的银河没有终点，而你正乐在其中。'
       }
     },
 
-    // 6 只怪兽图鉴的 1 句弱点提示
+    // 8 只怪兽图鉴的 1 句弱点提示
     monsterWeaknessTips: {
       lantern: '弱点提示：先看清题干里的冠词与单复数，连击最容易吹散它的灯雾。',
       golem: '弱点提示：遇到长题别急，先抓关键词再填真言，护盾会很快裂开。',
       crystal_drake: '弱点提示：心算先看尾数与规律，连续答对 3 题就能震碎它的星环。',
       mist_wisp: '弱点提示：真伪辨识最怕惯性直觉，停半秒核对反例即可一眼看穿。',
       flame_imp: '弱点提示：生活安全题记住「先断电、先通风、先冷水」，稳拿满分。',
-      star_whale: '弱点提示：地理与天文题抓准单位和方位，别把光年当成时间单位。'
+      star_whale: '弱点提示：地理与天文题抓准单位和方位，别把光年当成时间单位。',
+      clockwork_gear: '弱点提示：逻辑推理先找确定条件与周期差值，按排除法顺藤摸瓜。',
+      prism_muse: '弱点提示：音画人文题留意乐器分类、冷暖色彩与传统非遗代表特征。'
     },
 
     // 飞行光尾中文名与颜色（用于试衣镜预览）
@@ -116,7 +127,7 @@
     const stats = profile.subjectStats || {};
     let weakSubj = null;
     let lowestRate = 1.1;
-    ['english', 'math', 'general', 'life', 'science'].forEach((k) => {
+    ['english', 'math', 'general', 'life', 'science', 'logic', 'art'].forEach((k) => {
       const st = stats[k];
       if (st && st.answered >= 3) {
         const rate = st.correct / st.answered;

@@ -92,7 +92,7 @@
 
       if (this.subject === 'english' || this.subject === 'life') {
         this.stageBgArt = 'assets/art/workshop-stage.jpg';
-      } else if (this.subject === 'math' || this.subject === 'science') {
+      } else if (this.subject === 'math' || this.subject === 'science' || this.subject === 'logic') {
         this.stageBgArt = 'assets/art/sky-stage.jpg';
       } else {
         this.stageBgArt = 'assets/art/bamboo-stage.jpg';
@@ -849,7 +849,7 @@
         regionId: this.regionId,
         stageIndex: this.stageIndex,
         onNextStage:
-          stars >= 1 && this.regionId && this.stageIndex && this.stageIndex < 10
+          stars >= 1 && this.regionId && this.stageIndex
             ? () => this.app.startCampaignStage({ regionId: this.regionId, stageIndex: this.stageIndex + 1 })
             : null,
         onReplay: () =>

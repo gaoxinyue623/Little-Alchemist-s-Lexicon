@@ -18,6 +18,7 @@
   const megaBank = flaMods.megaQuestionBank || require('../data/megaQuestionBank');
   const lifeSciBank = flaMods.lifeAndScienceBank || require('../data/lifeAndScienceBank');
   const importedBank = flaMods.importedCuratedBank || require('../data/importedCuratedBank');
+  const omniBank = flaMods.omniverseExpansionBank || require('../data/omniverseExpansionBank');
   const bossPhaseCfg = flaMods.bossPhaseConfig || require('../data/bossPhaseConfig');
   const storage = flaMods.storage || require('./storage');
 
@@ -34,7 +35,7 @@
 
   function getActiveSubjects(subject) {
     if (!subject || subject === 'all') {
-      return ['english', 'math', 'general', 'life', 'science'];
+      return ['english', 'math', 'general', 'life', 'science', 'logic', 'art'];
     }
     return [subject];
   }
@@ -100,30 +101,41 @@
       pool = pool
         .concat(englishBank.QUIZ.filter((q) => q.ageTier === ageTier))
         .concat(richExp.ENGLISH_EXTRA_CHOICE.filter((q) => q.ageTier === ageTier))
-        .concat(megaBank.getSubjectMegaPool('english', ageTier).choice);
+        .concat(megaBank.getSubjectMegaPool('english', ageTier).choice)
+        .concat(omniBank.getOmniversePool('english', ageTier).choice);
     }
     if (subjects.indexOf('math') !== -1) {
       pool = pool
         .concat(mathBank.QUIZ.filter((q) => q.ageTier === ageTier))
         .concat(richExp.MATH_EXTRA_CHOICE.filter((q) => q.ageTier === ageTier))
         .concat(mathBank.generateDynamicMathQuiz(ageTier, 5))
-        .concat(megaBank.getSubjectMegaPool('math', ageTier).choice);
+        .concat(megaBank.getSubjectMegaPool('math', ageTier).choice)
+        .concat(omniBank.getOmniversePool('math', ageTier).choice);
     }
     if (subjects.indexOf('general') !== -1) {
       pool = pool
         .concat(filterByExactSubject(rawGeneralAndSci, 'general'))
-        .concat(importedBank.getImportedBySubjectAndTier('general', ageTier));
+        .concat(importedBank.getImportedBySubjectAndTier('general', ageTier))
+        .concat(omniBank.getOmniversePool('general', ageTier).choice);
     }
     if (subjects.indexOf('life') !== -1) {
       pool = pool
         .concat(lifeSciBank.getLifeOrSciencePool('life', ageTier).choice)
-        .concat(importedBank.getImportedBySubjectAndTier('life', ageTier));
+        .concat(importedBank.getImportedBySubjectAndTier('life', ageTier))
+        .concat(omniBank.getOmniversePool('life', ageTier).choice);
     }
     if (subjects.indexOf('science') !== -1) {
       pool = pool
         .concat(filterByExactSubject(rawGeneralAndSci, 'science'))
         .concat(lifeSciBank.getLifeOrSciencePool('science', ageTier).choice)
-        .concat(importedBank.getImportedBySubjectAndTier('science', ageTier));
+        .concat(importedBank.getImportedBySubjectAndTier('science', ageTier))
+        .concat(omniBank.getOmniversePool('science', ageTier).choice);
+    }
+    if (subjects.indexOf('logic') !== -1) {
+      pool = pool.concat(omniBank.getOmniversePool('logic', ageTier).choice);
+    }
+    if (subjects.indexOf('art') !== -1) {
+      pool = pool.concat(omniBank.getOmniversePool('art', ageTier).choice);
     }
     return pool;
   }
@@ -136,7 +148,8 @@
     if (subjects.indexOf('english') !== -1) {
       pool = pool
         .concat(richExp.ENGLISH_JUDGE.filter((q) => q.ageTier === ageTier))
-        .concat(megaBank.getSubjectMegaPool('english', ageTier).judge);
+        .concat(megaBank.getSubjectMegaPool('english', ageTier).judge)
+        .concat(omniBank.getOmniversePool('english', ageTier).judge);
     }
     if (subjects.indexOf('math') !== -1) {
       pool = pool
@@ -144,15 +157,26 @@
         .concat(richExp.generateDynamicMathJudge(ageTier, 8));
     }
     if (subjects.indexOf('general') !== -1) {
-      pool = pool.concat(filterByExactSubject(rawGeneralAndSci, 'general'));
+      pool = pool
+        .concat(filterByExactSubject(rawGeneralAndSci, 'general'))
+        .concat(omniBank.getOmniversePool('general', ageTier).judge);
     }
     if (subjects.indexOf('life') !== -1) {
-      pool = pool.concat(lifeSciBank.getLifeOrSciencePool('life', ageTier).judge);
+      pool = pool
+        .concat(lifeSciBank.getLifeOrSciencePool('life', ageTier).judge)
+        .concat(omniBank.getOmniversePool('life', ageTier).judge);
     }
     if (subjects.indexOf('science') !== -1) {
       pool = pool
         .concat(filterByExactSubject(rawGeneralAndSci, 'science'))
-        .concat(lifeSciBank.getLifeOrSciencePool('science', ageTier).judge);
+        .concat(lifeSciBank.getLifeOrSciencePool('science', ageTier).judge)
+        .concat(omniBank.getOmniversePool('science', ageTier).judge);
+    }
+    if (subjects.indexOf('logic') !== -1) {
+      pool = pool.concat(omniBank.getOmniversePool('logic', ageTier).judge);
+    }
+    if (subjects.indexOf('art') !== -1) {
+      pool = pool.concat(omniBank.getOmniversePool('art', ageTier).judge);
     }
     return pool;
   }
@@ -165,23 +189,36 @@
     if (subjects.indexOf('english') !== -1) {
       pool = pool
         .concat(richExp.ENGLISH_CLOZE.filter((q) => q.ageTier === ageTier))
-        .concat(megaBank.getSubjectMegaPool('english', ageTier).cloze);
+        .concat(megaBank.getSubjectMegaPool('english', ageTier).cloze)
+        .concat(omniBank.getOmniversePool('english', ageTier).cloze);
     }
     if (subjects.indexOf('math') !== -1) {
       pool = pool
         .concat(richExp.MATH_CLOZE.filter((q) => q.ageTier === ageTier))
-        .concat(richExp.generateDynamicMathCloze(ageTier, 8));
+        .concat(richExp.generateDynamicMathCloze(ageTier, 8))
+        .concat(omniBank.getOmniversePool('math', ageTier).cloze);
     }
     if (subjects.indexOf('general') !== -1) {
-      pool = pool.concat(filterByExactSubject(rawGeneralAndSci, 'general'));
+      pool = pool
+        .concat(filterByExactSubject(rawGeneralAndSci, 'general'))
+        .concat(omniBank.getOmniversePool('general', ageTier).cloze);
     }
     if (subjects.indexOf('life') !== -1) {
-      pool = pool.concat(lifeSciBank.getLifeOrSciencePool('life', ageTier).cloze);
+      pool = pool
+        .concat(lifeSciBank.getLifeOrSciencePool('life', ageTier).cloze)
+        .concat(omniBank.getOmniversePool('life', ageTier).cloze);
     }
     if (subjects.indexOf('science') !== -1) {
       pool = pool
         .concat(filterByExactSubject(rawGeneralAndSci, 'science'))
-        .concat(lifeSciBank.getLifeOrSciencePool('science', ageTier).cloze);
+        .concat(lifeSciBank.getLifeOrSciencePool('science', ageTier).cloze)
+        .concat(omniBank.getOmniversePool('science', ageTier).cloze);
+    }
+    if (subjects.indexOf('logic') !== -1) {
+      pool = pool.concat(omniBank.getOmniversePool('logic', ageTier).cloze);
+    }
+    if (subjects.indexOf('art') !== -1) {
+      pool = pool.concat(omniBank.getOmniversePool('art', ageTier).cloze);
     }
     return pool;
   }
@@ -336,7 +373,8 @@
     if (subjects.indexOf('english') !== -1) {
       pool = pool
         .concat(englishBank.MATCH.filter((m) => m.ageTier === ageTier))
-        .concat(megaBank.getSubjectMegaPool('english', ageTier).match);
+        .concat(megaBank.getSubjectMegaPool('english', ageTier).match)
+        .concat(omniBank.getOmniversePool('english', ageTier).match);
     }
     if (subjects.indexOf('math') !== -1) {
       pool = pool
@@ -346,13 +384,24 @@
     if (subjects.indexOf('general') !== -1) {
       pool = pool
         .concat(generalBank.MATCH.filter((m) => m.ageTier === ageTier))
-        .concat(megaBank.getSubjectMegaPool('general', ageTier).match);
+        .concat(megaBank.getSubjectMegaPool('general', ageTier).match)
+        .concat(omniBank.getOmniversePool('general', ageTier).match);
     }
     if (subjects.indexOf('life') !== -1) {
-      pool = pool.concat(lifeSciBank.getLifeOrSciencePool('life', ageTier).match);
+      pool = pool
+        .concat(lifeSciBank.getLifeOrSciencePool('life', ageTier).match)
+        .concat(omniBank.getOmniversePool('life', ageTier).match);
     }
     if (subjects.indexOf('science') !== -1) {
-      pool = pool.concat(lifeSciBank.getLifeOrSciencePool('science', ageTier).match);
+      pool = pool
+        .concat(lifeSciBank.getLifeOrSciencePool('science', ageTier).match)
+        .concat(omniBank.getOmniversePool('science', ageTier).match);
+    }
+    if (subjects.indexOf('logic') !== -1) {
+      pool = pool.concat(omniBank.getOmniversePool('logic', ageTier).match);
+    }
+    if (subjects.indexOf('art') !== -1) {
+      pool = pool.concat(omniBank.getOmniversePool('art', ageTier).match);
     }
 
     const fresh = pool.filter((p) => !recentSet.has(p.id));
@@ -423,7 +472,8 @@
       pool = pool
         .concat(englishBank.SPELL.filter((s) => s.ageTier === ageTier))
         .concat(richExp.ENGLISH_EXTRA_SPELL.filter((s) => s.ageTier === ageTier))
-        .concat(megaBank.getSubjectMegaPool('english', ageTier).spell);
+        .concat(megaBank.getSubjectMegaPool('english', ageTier).spell)
+        .concat(omniBank.getOmniversePool('english', ageTier).spell);
     }
     if (subjects.indexOf('math') !== -1) {
       pool = pool
@@ -435,13 +485,24 @@
       pool = pool
         .concat(generalBank.SPELL.filter((s) => s.ageTier === ageTier))
         .concat(richExp.GENERAL_EXTRA_SPELL.filter((s) => s.ageTier === ageTier))
-        .concat(megaBank.getSubjectMegaPool('general', ageTier).spell);
+        .concat(megaBank.getSubjectMegaPool('general', ageTier).spell)
+        .concat(omniBank.getOmniversePool('general', ageTier).spell);
     }
     if (subjects.indexOf('life') !== -1) {
-      pool = pool.concat(lifeSciBank.getLifeOrSciencePool('life', ageTier).spell);
+      pool = pool
+        .concat(lifeSciBank.getLifeOrSciencePool('life', ageTier).spell)
+        .concat(omniBank.getOmniversePool('life', ageTier).spell);
     }
     if (subjects.indexOf('science') !== -1) {
-      pool = pool.concat(lifeSciBank.getLifeOrSciencePool('science', ageTier).spell);
+      pool = pool
+        .concat(lifeSciBank.getLifeOrSciencePool('science', ageTier).spell)
+        .concat(omniBank.getOmniversePool('science', ageTier).spell);
+    }
+    if (subjects.indexOf('logic') !== -1) {
+      pool = pool.concat(omniBank.getOmniversePool('logic', ageTier).spell);
+    }
+    if (subjects.indexOf('art') !== -1) {
+      pool = pool.concat(omniBank.getOmniversePool('art', ageTier).spell);
     }
 
     if (pool.length < count) {
