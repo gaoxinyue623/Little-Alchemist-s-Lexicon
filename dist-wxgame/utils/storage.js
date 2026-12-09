@@ -394,6 +394,7 @@ function createDefaultProfile() {
     dailyExplore: null,
     dailyLantern: null,
     dailyCommissions: null,
+    todayHighlight: null,
     purify: createDefaultPurify()
   };
 }
@@ -472,6 +473,7 @@ function loadProfile() {
     dailyExplore: raw.dailyExplore && typeof raw.dailyExplore === 'object' ? raw.dailyExplore : null,
     dailyLantern: raw.dailyLantern && typeof raw.dailyLantern === 'object' ? raw.dailyLantern : null,
     dailyCommissions: raw.dailyCommissions && typeof raw.dailyCommissions === 'object' ? raw.dailyCommissions : null,
+    todayHighlight: raw.todayHighlight && typeof raw.todayHighlight === 'object' ? raw.todayHighlight : null,
     purify: normalizePurify(raw.purify)
   };
 }
@@ -545,6 +547,14 @@ function recordPurification(subject) {
   if (shouldPages > ps.storyPages) {
     ps.storyPages = shouldPages;
     newStoryPage = shouldPages;
+  }
+  const subjName = (SUBJECT_META[subject] && SUBJECT_META[subject].name) || '秘境';
+  if (!profile.todayHighlight || profile.todayHighlight.dateKey !== today || (profile.todayHighlight.priority || 0) <= 2) {
+    profile.todayHighlight = {
+      dateKey: today,
+      priority: 2,
+      text: `今天在${subjName}净化了 ${Math.max(1, ps.dailyShards)} 只迷雾小精灵`
+    };
   }
   saveProfile(profile);
   const newlyCompletedCommissions = recordCommissionProgress({ type: 'purify', value: 1 });
@@ -1258,6 +1268,22 @@ function settleGameSession({
   const currentRank = getRankInfo(profile.xp);
   const rankUp = currentRank.level > prevRank.level ? currentRank : null;
 
+  // 记录家长报告「今日高光」（复用营地/秘境日记口吻，只保留当日最亮眼一句）
+  const today = getTodayKey();
+  const rName = (SUBJECT_META[regionId] && SUBJECT_META[regionId].name) || '奇幻秘境';
+  let hlText = '';
+  let hlPri = 0;
+  if (maxCombo >= 3) {
+    hlText = `今天在${rName}连续 ${maxCombo} 题全对`;
+    hlPri = 3 + Math.min(5, maxCombo) * 0.01;
+  } else if (clampedStars >= 1) {
+    hlText = stageIndex ? `今天在${rName}点亮了第 ${stageIndex} 关` : `今天在${rName}完成了试炼`;
+    hlPri = 2;
+  }
+  if (hlText && (!profile.todayHighlight || profile.todayHighlight.dateKey !== today || hlPri >= (profile.todayHighlight.priority || 0))) {
+    profile.todayHighlight = { dateKey: today, priority: hlPri, text: hlText };
+  }
+
   saveProfile(profile);
 
   // 推进每日星辉委托（仅通关时推进，不奖励体力）
@@ -1289,7 +1315,20 @@ function settleGameSession({
   };
 }
 
+function getTodayHighlight() {
+  const today = getTodayKey();
+  const profile = loadProfile();
+  if (profile.todayHighlight && profile.todayHighlight.dateKey === today && profile.todayHighlight.text) {
+    return profile.todayHighlight.text;
+  }
+  if (profile.todayCorrect > 0) {
+    return `今天在秘境一共答对了 ${profile.todayCorrect} 道题`;
+  }
+  return '今天刚推开树屋木门，准备开始第一场冒险';
+}
+
 const storageExport = {
+  getTodayHighlight,
   getDailyCommissionStatus,
   recordCommissionProgress,
   isLanternClaimed,

@@ -113,6 +113,8 @@
       this.camStartY = 0;
       this.zoomedIn = false;
       this.commissionCardOpen = false;
+      this.firstGuideStarted = false;
+      this.firstGuideTimer = 0;
       // 探索趣味层：装饰物点击、每日迷雾小径、今日高光、轻量环境动效
       this.explore = new WorldExploreLayer(this);
     }
@@ -184,6 +186,8 @@
       this.explore.cancelDetour();
       this.explore.fogEvent = null;
       this.commissionCardOpen = false;
+      this.firstGuideStarted = false;
+      this.firstGuideTimer = 0;
       this.explore.refreshPlan();
 
       // 初始将摄像机柔和对齐到当前所在秘境附近
@@ -214,6 +218,10 @@
       bridge.vibrate(true);
 
       const targetBiome = BIOME_NODES.find((b) => b.id === subjectId) || BIOME_NODES[3];
+      if ((storage.loadProfile().onboardingStep || 0) < 1) {
+        storage.advanceOnboarding(1);
+        this.firstGuideTimer = 0;
+      }
       const wasDetour = this.explore.controlsMage;
       this.explore.cancelDetour();
       if (prevSubj === subjectId && !this.flightAnim && this.pathQueue.length === 0 && !wasDetour) {
@@ -392,6 +400,28 @@
 
       this.mage.update(dt, this.app.vfx);
       this.explore.update(dt);
+
+      // 首关 30 秒轻引导：缔约完成后仅触发一次，小法师跑向第一块路标，猫头鹰说「点路标，我陪你进去」
+      const gProf = this.app.storage.loadProfile();
+      if (gProf.characterCreated && (gProf.onboardingStep || 0) < 1 && !this.app.modals.activeModal) {
+        if (!this.firstGuideStarted && !this.flightAnim) {
+          this.firstGuideStarted = true;
+          this.firstGuideTimer = 30;
+          const firstSign = BIOME_NODES.find((b) => b.id === 'english') || BIOME_NODES[0];
+          this.app.storage.setSelectedSubject(firstSign.id);
+          this.explore._goTo(firstSign.rx - 0.05, firstSign.ry + 0.03, () => {
+            if (this.explore.detour) this.explore.detour.stayT = 30;
+            if (gProf.ageTier === 'junior' && this.app.audio && this.app.audio.speakPraise) {
+              this.app.audio.speakPraise('点路标，我陪你进去');
+            }
+          });
+        } else if (this.firstGuideTimer > 0) {
+          this.firstGuideTimer = Math.max(0, this.firstGuideTimer - dt);
+          if (this.firstGuideTimer <= 0) {
+            this.app.storage.advanceOnboarding(1);
+          }
+        }
+      }
     }
 
     /**
@@ -931,33 +961,29 @@
         });
       }
 
-      // 首次进入的极简猫头鹰轻引导气泡（按实际文字宽度自适应胶囊尺寸，绝不超出边框）
+      // 首关 30 秒猫头鹰轻引导（只做一次，不重复弹窗）
       if (profile.characterCreated && (profile.onboardingStep || 0) < 1 && !this.app.modals.activeModal) {
-        const tipText = '点选秘境飞往目的地，再点右下进关卡（点此关闭）';
+        const tipText = '猫头鹰：点路标，我陪你进去';
         ctx.save();
-        ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
-        const maxTipW = W - 24;
-        let measured = ctx.measureText(tipText).width;
-        if (measured > maxTipW - 24) {
-          ctx.font = '800 9.5px "Songti SC", "PingFang SC", serif';
-          measured = ctx.measureText(tipText).width;
-        }
-        const tipW = Math.min(maxTipW, Math.ceil(measured) + 26);
+        ctx.font = '900 11.5px "Songti SC", "PingFang SC", serif';
+        const tipW = Math.min(W - 24, Math.ceil(ctx.measureText(tipText).width) + 56);
         const tipX = (W - tipW) * 0.5;
-        const tipY = mapRect.h - 44;
-        ui.roundRectPath(ctx, tipX, tipY, tipW, 32, 16);
-        ctx.fillStyle = 'rgba(54, 34, 18, 0.90)';
+        const tipY = mapRect.h - 48;
+        ui.roundRectPath(ctx, tipX, tipY, tipW, 36, 18);
+        ctx.fillStyle = 'rgba(54, 34, 18, 0.92)';
         ctx.fill();
-        ctx.lineWidth = 1.8;
+        ctx.lineWidth = 2;
         ctx.strokeStyle = '#FFE496';
         ctx.stroke();
+        ui.drawIcon(ctx, 'assets/sprites/owl-scholar.png', tipX + 8, tipY + 2, 34, 30);
         ctx.fillStyle = '#FFF8E8';
-        ctx.textAlign = 'center';
+        ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(tipText, W * 0.5, tipY + 16.5);
+        ctx.fillText(tipText, tipX + 46, tipY + 18.5);
         ctx.restore();
-        hitZones.add('dismiss-onboarding', tipX, tipY, tipW, 32, () => {
+        hitZones.add('dismiss-onboarding', tipX, tipY, tipW, 36, () => {
           storage.advanceOnboarding(1);
+          this.firstGuideTimer = 0;
           if (this.app.audio) this.app.audio.playTap();
         });
       }
@@ -1168,6 +1194,10 @@
         pressed: hitZones.isPressed('enter-region-map')
       });
       hitZones.add('enter-region-map', enterBtnX, enterBtnY, enterBtnW, enterBtnH, () => {
+        if ((storage.loadProfile().onboardingStep || 0) < 1) {
+          storage.advanceOnboarding(1);
+          this.firstGuideTimer = 0;
+        }
         if (this.app.audio) this.app.audio.playTap();
         bridge.vibrate(true);
         this.app.openRegionMap(profile.selectedSubject || 'all');

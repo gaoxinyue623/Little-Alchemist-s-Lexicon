@@ -152,6 +152,13 @@
           stars >= 1 && !data.expedition && data.regionId && data.stageIndex
             ? (stageStoryCfg.getStageNarrative(data.regionId, data.stageIndex) || {}).unlock || ''
             : '',
+        nextPreview:
+          stars >= 1 && !data.expedition && data.regionId && data.stageIndex && data.stageIndex < 10
+            ? (() => {
+                const nl = stageStoryCfg.getStageNarrative(data.regionId, data.stageIndex + 1);
+                return nl ? `下一关：${nl.name}，${nl.monsterLine}` : '';
+              })()
+            : '',
         line:
           (stars >= 1 && !data.expedition && data.regionId && data.stageIndex
             ? stageStoryCfg.getChapterClearLine(data.regionId, data.stageIndex)
@@ -724,38 +731,44 @@
         });
       });
 
-      ui.drawWoodPlaque(ctx, px + 18, py + 138, pw - 36, 196, 14, { dark: true });
+      ui.drawWoodPlaque(ctx, px + 18, py + 138, pw - 36, 206, 14, { dark: true });
       ctx.font = '900 13.5px "Songti SC", "PingFang SC", serif';
       ctx.fillStyle = '#FFE499';
       ctx.textAlign = 'left';
-      ctx.fillText('今日学情简报', px + 32, py + 152);
+      ctx.fillText('今日学情简报', px + 32, py + 150);
 
-      ctx.font = '800 12px "Songti SC", "PingFang SC", serif';
+      // 家长报告「今日高光」（复用营地/秘境日记，一句就够）
+      const hl = storage.getTodayHighlight();
+      ctx.font = '900 12px "Songti SC", "PingFang SC", serif';
+      ctx.fillStyle = '#A8F5B8';
+      ctx.fillText(`今日高光：${hl}`.slice(0, 28), px + 32, py + 174);
+
+      ctx.font = '800 11.5px "Songti SC", "PingFang SC", serif';
       ctx.fillStyle = '#FFF6E3';
       ctx.fillText(
         `今日已完成 ${profile.todayGames} 局试炼 · 答对 ${profile.todayCorrect} 题 · 已修行 ${Math.ceil((profile.dailyPlaySeconds || 0) / 60)} 分钟`,
         px + 32,
-        py + 178
+        py + 198
       );
       ctx.fillText(
         `错题手札待巩固：${profile.mistakes.length} 题  |  连续打卡：${profile.streakDays} 天`,
         px + 32,
-        py + 202
+        py + 220
       );
       ctx.fillText(
         `已收录怪兽图鉴：${(profile.defeatedMonsters || []).length}/6  |  总星辉：${profile.stars}`,
         px + 32,
-        py + 226
+        py + 242
       );
       ui.drawWrappedText(
         ctx,
-        '建议：可在手札中点击“免体力讨伐错题”陪伴孩子复习薄弱知识点，不消耗每日冒险体力。',
+        '建议：可在手札中点击“净化小远征”陪伴孩子复习薄弱知识点，不消耗每日冒险体力。',
         px + 32,
-        py + 256,
+        py + 266,
         pw - 64,
-        18,
+        17,
         {
-          font: '700 11.5px "Songti SC", "PingFang SC", serif',
+          font: '700 11px "Songti SC", "PingFang SC", serif',
           color: '#F5DFB6',
           maxLines: 3
         }

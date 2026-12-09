@@ -366,6 +366,12 @@
         ctx.font = '900 11px "Songti SC", "PingFang SC", serif';
         ctx.fillText(extra, W * 0.5, y0 + 17);
       }
+      // 一星/二星/三星通关均显示「下一关预告」，给孩子继续探索的好奇心
+      if (th.nextPreview) {
+        ctx.fillStyle = '#7A4A12';
+        ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
+        ctx.fillText(th.nextPreview.slice(0, 28), W * 0.5, y0 + (extra ? 33 : 17));
+      }
       ctx.restore();
     }
 
