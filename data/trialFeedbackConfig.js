@@ -101,20 +101,23 @@
       science: '#9FA8DA',
       all: '#F48FB1'
     },
-    // 分龄卡住指路阈值（低龄提示更早更明显，高龄更克制）
+    // 按年级设定的卡住指路阈值（低年级提示更早更明显，高年级更克制）
     stuckSeconds: {
       junior: 6.0,
-      middle: 9.0,
-      senior: 12.0
+      middle: 8.5,
+      upper: 10.5,
+      senior: 12.5
     },
     owlGuideText: {
       junior: '点亮晶晶的这个瓶子哦！',
       middle: '先试试把发光的瓶子放进第一格吧',
+      upper: '留意首个发光瓶，顺着线索往下排',
       senior: '提示：留意首个高亮词块'
     },
     eggText: {
       junior: '嘭！彩虹炼金小爆炸！',
       middle: '炼金小爆炸！连击彩蛋触发！',
+      upper: '高阶炼金爆鸣 · 连击共鸣！',
       senior: '炼金共鸣爆裂 · 连续炼成'
     }
   };

@@ -9,6 +9,9 @@
 (function () {
   const flaMods = (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES) || {};
   const storage = flaMods.storage || (typeof require === 'function' ? require('./storage') : null);
+  const voicePack =
+    flaMods.voicePackManifest ||
+    (typeof require === 'function' ? require('../data/voicePackManifest') : null);
 
   const isWx = typeof wx !== 'undefined' && typeof wx.createInnerAudioContext === 'function';
   const hasWebAudio =
@@ -69,6 +72,11 @@
   let webCtx = null;
   let seqTimer = null;
   let seqStep = 0;
+  let bgmDuckFactor = 1.0;
+  let duckRestoreTimer = null;
+  let activeVoiceStopper = null;
+  let liveTtsState = 'unknown'; // 'unknown' | 'available' | 'unavailable'
+  let cachedVoices = [];
 
   const THEMES = {
     world: {
@@ -158,8 +166,8 @@
       const idx = seqStep % spec.melody.length;
       const mNote = spec.melody[idx];
       const bNote = spec.bass[idx % spec.bass.length];
-      if (mNote) playWebNote(mNote, 0.55, 0.045, 'triangle', 0);
-      if (bNote) playWebNote(bNote, 0.72, 0.032, 'sine', 0);
+      if (mNote) playWebNote(mNote, 0.55, 0.045 * bgmDuckFactor, 'triangle', 0);
+      if (bNote) playWebNote(bNote, 0.72, 0.032 * bgmDuckFactor, 'sine', 0);
       seqStep += 1;
     };
 
@@ -244,6 +252,7 @@
       playTap();
       if (currentTheme) playBgm(currentTheme);
     } else {
+      stopActiveVoice();
       stopAllBgm();
     }
     return enabled;
@@ -310,51 +319,367 @@
     [72, 79, 84, 91].forEach((n, i) => playWebNote(n, 0.35, 0.062, 'sine', i * 0.07));
   }
 
+  // ============ 三层高拟真小女孩（星露）语音系统 ============
+  // 第 1 层：离线预录制神经网络小女孩语音包 (assets/audio/voices/*.mp3，微信小游戏 + H5 双端零延迟直出)
+  // 第 2 层：H5 本地开发服务按需实时合成同音色童声 (/api/tts: zh-CN-XiaoyiNeural / en-US-AnaNeural)
+  // 第 3 层：智能挑选自然女童/女声并保留标点呼吸韵律的 Web Speech 优雅降级
+
+  function resolveVoiceUrl(relPath) {
+    const br = typeof globalThis !== 'undefined' && globalThis.FLA_MODULES && globalThis.FLA_MODULES.bridge;
+    if (br && typeof br.resolveAssetUrl === 'function') {
+      return br.resolveAssetUrl(relPath);
+    }
+    return relPath;
+  }
+
+  function setBgmDucked(ducked) {
+    if (duckRestoreTimer) {
+      clearTimeout(duckRestoreTimer);
+      duckRestoreTimer = null;
+    }
+    if (ducked) {
+      bgmDuckFactor = 0.38;
+      if (wxBgm) {
+        try { wxBgm.volume = 0.18; } catch (e) {}
+      }
+    } else {
+      duckRestoreTimer = setTimeout(() => {
+        bgmDuckFactor = 1.0;
+        if (wxBgm) {
+          try { wxBgm.volume = 0.44; } catch (e) {}
+        }
+      }, 180);
+    }
+  }
+
+  function stopActiveVoice() {
+    if (activeVoiceStopper) {
+      const fn = activeVoiceStopper;
+      activeVoiceStopper = null;
+      try { fn(); } catch (e) {}
+    }
+    if (!isWx && typeof window !== 'undefined' && window.speechSynthesis) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+    setBgmDucked(false);
+  }
+
+  function playLocalVoiceFile(relPath, onFail) {
+    if (!relPath || !isSoundEnabled()) return false;
+    stopActiveVoice();
+
+    if (isWx) {
+      try {
+        const ctx = wx.createInnerAudioContext();
+        const cleanRel = String(relPath).replace(/^\/+/, '');
+        ctx.src = cleanRel;
+        ctx.volume = 0.96;
+        if ('obeyMuteSwitch' in ctx) ctx.obeyMuteSwitch = false;
+        setBgmDucked(true);
+        const cleanup = () => {
+          if (activeVoiceStopper === cleanup) activeVoiceStopper = null;
+          setBgmDucked(false);
+          try { ctx.stop(); } catch (e) {}
+          try { ctx.destroy(); } catch (e) {}
+        };
+        activeVoiceStopper = cleanup;
+        ctx.onEnded(() => {
+          if (activeVoiceStopper === cleanup) activeVoiceStopper = null;
+          setBgmDucked(false);
+          try { ctx.destroy(); } catch (e) {}
+        });
+        ctx.onError(() => {
+          if (activeVoiceStopper === cleanup) activeVoiceStopper = null;
+          setBgmDucked(false);
+          try { ctx.destroy(); } catch (e) {}
+          if (onFail) onFail();
+        });
+        ctx.play();
+        return true;
+      } catch (e) {
+        setBgmDucked(false);
+        if (onFail) onFail();
+        return false;
+      }
+    }
+
+    const AudioCtor =
+      (typeof Audio === 'function' && Audio) ||
+      (typeof window !== 'undefined' && typeof window.Audio === 'function' && window.Audio);
+    if (AudioCtor) {
+      try {
+        const url = resolveVoiceUrl(relPath);
+        const el = new AudioCtor(url);
+        el.volume = 0.95;
+        setBgmDucked(true);
+        let settled = false;
+        const cleanup = () => {
+          if (activeVoiceStopper === cleanup) activeVoiceStopper = null;
+          setBgmDucked(false);
+          try {
+            el.pause();
+            el.src = '';
+          } catch (e) {}
+        };
+        activeVoiceStopper = cleanup;
+        el.onended = () => {
+          if (activeVoiceStopper === cleanup) activeVoiceStopper = null;
+          setBgmDucked(false);
+        };
+        el.onerror = () => {
+          if (settled) return;
+          settled = true;
+          if (activeVoiceStopper === cleanup) activeVoiceStopper = null;
+          setBgmDucked(false);
+          if (onFail) onFail();
+        };
+        const p = el.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            if (settled) return;
+            settled = true;
+            if (activeVoiceStopper === cleanup) activeVoiceStopper = null;
+            setBgmDucked(false);
+            if (onFail) onFail();
+          });
+        }
+        return true;
+      } catch (e) {
+        setBgmDucked(false);
+      }
+    }
+    if (onFail) onFail();
+    return false;
+  }
+
+  function tryPlayServerNeuralTts(text, lang, onFallback) {
+    if (isWx || liveTtsState === 'unavailable') {
+      if (onFallback) onFallback();
+      return false;
+    }
+    const canHttp =
+      typeof window !== 'undefined' &&
+      window.location &&
+      /^https?:$/i.test(window.location.protocol || '');
+    const AudioCtor =
+      (typeof Audio === 'function' && Audio) ||
+      (typeof window !== 'undefined' && typeof window.Audio === 'function' && window.Audio);
+    if (!canHttp || !AudioCtor) {
+      if (onFallback) onFallback();
+      return false;
+    }
+
+    stopActiveVoice();
+    try {
+      const endpoint = `/api/tts?lang=${encodeURIComponent(lang)}&text=${encodeURIComponent(text)}`;
+      const el = new AudioCtor(endpoint);
+      el.volume = 0.96;
+      setBgmDucked(true);
+      let failed = false;
+      const failOnce = () => {
+        if (failed) return;
+        failed = true;
+        if (liveTtsState === 'unknown') liveTtsState = 'unavailable';
+        if (activeVoiceStopper === cleanup) activeVoiceStopper = null;
+        setBgmDucked(false);
+        if (onFallback) onFallback();
+      };
+      const cleanup = () => {
+        if (activeVoiceStopper === cleanup) activeVoiceStopper = null;
+        setBgmDucked(false);
+        try {
+          el.pause();
+          el.src = '';
+        } catch (e) {}
+      };
+      activeVoiceStopper = cleanup;
+      el.onloadeddata = () => {
+        liveTtsState = 'available';
+      };
+      el.onended = () => {
+        if (activeVoiceStopper === cleanup) activeVoiceStopper = null;
+        setBgmDucked(false);
+      };
+      el.onerror = failOnce;
+      const p = el.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(failOnce);
+      }
+      return true;
+    } catch (e) {
+      setBgmDucked(false);
+      if (onFallback) onFallback();
+      return false;
+    }
+  }
+
+  // 智能遴选浏览器端最贴近自然女孩/甜美女声的发音人（坚决避开机械男声与生硬合成器）
+  if (!isWx && typeof window !== 'undefined' && window.speechSynthesis) {
+    const refreshVoices = () => {
+      try {
+        const list = window.speechSynthesis.getVoices();
+        if (Array.isArray(list) && list.length > 0) cachedVoices = list;
+      } catch (e) {}
+    };
+    refreshVoices();
+    if ('onvoiceschanged' in window.speechSynthesis) {
+      window.speechSynthesis.onvoiceschanged = refreshVoices;
+    }
+  }
+
+  function pickBestBrowserGirlVoice(langPrefix) {
+    if (!cachedVoices.length && typeof window !== 'undefined' && window.speechSynthesis) {
+      try { cachedVoices = window.speechSynthesis.getVoices() || []; } catch (e) {}
+    }
+    const isZh = langPrefix === 'zh';
+    let best = null;
+    let bestScore = -999;
+    for (const v of cachedVoices) {
+      const vLang = String(v.lang || '').toLowerCase();
+      if (isZh && !vLang.startsWith('zh')) continue;
+      if (!isZh && !vLang.startsWith('en')) continue;
+
+      const name = String(v.name || '');
+      let score = 0;
+      if (isZh) {
+        if (/Xiaoyi|Xiaoshuang/i.test(name)) score += 120;
+        else if (/Xiaoxiao|Xiaomeng|Xiaohan|Xiaomo/i.test(name)) score += 90;
+        else if (/Natural|Neural|Premium|Enhanced/i.test(name)) score += 65;
+        if (/Meijia|Sin-?Ji|Ting-?Ting|Tingting/i.test(name)) score += 35;
+        if (/zh-cn|cmn-hans/i.test(vLang)) score += 20;
+        if (/Yunjian|Yunyang|Yunxi|Kangkang|Danny/i.test(name)) score -= 80;
+      } else {
+        if (/\bAna\b/i.test(name)) score += 130;
+        else if (/Aria|Emma|Ava|Jenny|Michelle/i.test(name)) score += 90;
+        else if (/Natural|Neural|Premium|Enhanced/i.test(name)) score += 65;
+        if (/Samantha|Allison|Victoria|Karen|Tessa|Google US English/i.test(name)) score += 40;
+        if (/en-us/i.test(vLang)) score += 18;
+        if (/Guy|Christopher|Eric|Roger|Steffan|Alex|Daniel|Fred|Albert|Zarvox/i.test(name)) score -= 85;
+      }
+      if (!v.localService) score += 12; // 云端神经音色通常远比旧版离线共振峰自然
+      if (score > bestScore) {
+        bestScore = score;
+        best = v;
+      }
+    }
+    return best;
+  }
+
+  function speakBrowserHumanized(text, lang) {
+    if (isWx || typeof window === 'undefined' || !window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') {
+      return false;
+    }
+    try {
+      stopActiveVoice();
+      const utter = new window.SpeechSynthesisUtterance(text);
+      const isEn = lang === 'en';
+      utter.lang = isEn ? 'en-US' : 'zh-CN';
+      const chosen = pickBestBrowserGirlVoice(isEn ? 'en' : 'zh');
+      if (chosen) utter.voice = chosen;
+
+      // 拟人化呼吸微扰动，杜绝高倍变调(1.35)带来的刺耳电子花栗鼠感
+      const jitter = (Math.random() - 0.5) * 0.04;
+      const isAlreadyChildNeural = chosen && /Xiaoyi|Xiaoshuang|\bAna\b/i.test(chosen.name || '');
+      utter.rate = isEn ? 0.88 + jitter * 0.5 : (isAlreadyChildNeural ? 0.99 : 0.97) + jitter;
+      utter.pitch = isAlreadyChildNeural ? 1.04 : 1.13 + jitter;
+      utter.volume = 0.96;
+
+      setBgmDucked(true);
+      utter.onend = () => setBgmDucked(false);
+      utter.onerror = () => setBgmDucked(false);
+      window.speechSynthesis.speak(utter);
+      return true;
+    } catch (e) {
+      setBgmDucked(false);
+      return false;
+    }
+  }
+
   /**
-   * 英语单词/句型真人感朗读（H5 端原生 speechSynthesis 零包体朗读，微信端回退清脆提示音）
+   * 从英语题目对象或原始题干中提取最自然、完整的英语朗读语句（绝不机械念出 "blank"）
    */
-  function speakEnglish(rawText) {
-    if (!isSoundEnabled()) return false;
-    const text = String(rawText || '')
+  function extractEnglishSpeechText(input, isAnswered = false) {
+    if (!input) return '';
+    if (typeof input === 'object') {
+      const prompt = String(input.prompt || input.stem || '');
+      const ans = String(input.answerText || '').trim();
+      // 1. 填空题：已作答则自动填入正确单词读出完整地道句子；未作答则用自然气口停顿代替刺耳的 "blank"
+      if (prompt.indexOf('[ ___ ]') !== -1) {
+        const filled = isAnswered && ans ? prompt.replace(/\[ ___ \]/g, ans) : prompt.replace(/\[ ___ \]/g, ', ... ');
+        return extractEnglishSpeechText(filled, isAnswered);
+      }
+      // 2. 中文题干中带引号的英语词句（如：关于“piece of cake”，哪一项正确？）
+      const quoted = prompt.match(/[“"']([A-Za-z][A-Za-z0-9\s,'?!.-]{1,80})[”"']/);
+      if (quoted && quoted[1]) {
+        return quoted[1].trim();
+      }
+      return extractEnglishSpeechText(prompt || ans, isAnswered);
+    }
+
+    return String(input || '')
       .replace(/【[^】]*】/g, ' ')
-      .replace(/\[ ___ \]/g, ' blank ')
+      .replace(/\[ ___ \]/g, ', ... ')
       .replace(/[^\x20-\x7E]/g, ' ')
       .replace(/\s+/g, ' ')
+      .replace(/^[^A-Za-z0-9]+/, '')
       .trim();
+  }
+
+  /**
+   * 英语单词/句型拟人小女孩朗读（优先 H5 安娜神经童声 / 智能自然女童发音人）
+   */
+  function speakEnglish(rawInput, opts = {}) {
+    if (!isSoundEnabled()) return false;
+    const text = extractEnglishSpeechText(rawInput, Boolean(opts.isAnswered));
     if (!text) return false;
-    if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function') {
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new window.SpeechSynthesisUtterance(text);
-        utter.lang = 'en-US';
-        utter.rate = 0.88;
-        utter.pitch = 1.05;
-        window.speechSynthesis.speak(utter);
-        return true;
-      } catch (e) {}
+
+    if (!isWx) {
+      return tryPlayServerNeuralTts(text, 'en', () => {
+        if (!speakBrowserHumanized(text, 'en')) {
+          playTap();
+        }
+      });
     }
     playTap();
     return false;
   }
 
   /**
-   * 中文语音夸奖（低龄段答对反馈）：H5 端使用 speechSynthesis 朗读，
-   * 微信小游戏无原生 TTS，回退为欢快的胜利提示音
+   * 中文小女孩（星露）拟人化情感语音：
+   * - 精确命中离线精修童声包时，微信小游戏与 H5 双端均 0 延迟播放高表现力真童声录音
+   * - 动态特色台词在 H5 本地服务下自动实时合成同音色晓伊童声，离线环境平滑回退至对应情绪童声录音
    */
-  function speakPraise(rawText) {
+  function speakPraise(rawText, hint = '') {
     if (!isSoundEnabled()) return false;
-    const text = String(rawText || '').replace(/[!！~～]/g, '').trim();
-    if (!text) return false;
-    if (!isWx && typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function') {
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new window.SpeechSynthesisUtterance(text);
-        utter.lang = 'zh-CN';
-        utter.rate = 1.05;
-        utter.pitch = 1.35;
-        window.speechSynthesis.speak(utter);
-        return true;
-      } catch (e) {}
+    // 保留感叹号、问号、逗号等自然情感韵律标点，绝不再粗暴删掉导致平板机械音
+    const text = String(rawText || '')
+      .replace(/^猫头鹰[:：]\s*/, '')
+      .trim();
+    if (!text && !hint) return false;
+
+    const resolved = voicePack ? voicePack.resolveVoiceClip(text, hint) : { clip: null, exact: false };
+
+    if (resolved.clip && resolved.exact) {
+      return playLocalVoiceFile(resolved.clip.file, () => {
+        if (!speakBrowserHumanized(text || resolved.clip.text, 'zh')) {
+          playMatch();
+        }
+      });
+    }
+
+    // 动态长句（如大世界点击装饰物童谣）：H5 在线时用同一小女孩神经音色完整读出原文，离线则播放情绪契合的预录童声
+    if (!isWx && text) {
+      return tryPlayServerNeuralTts(text, 'zh', () => {
+        if (resolved.clip) {
+          playLocalVoiceFile(resolved.clip.file);
+        } else if (!speakBrowserHumanized(text, 'zh')) {
+          playMatch();
+        }
+      });
+    }
+
+    if (resolved.clip) {
+      return playLocalVoiceFile(resolved.clip.file);
     }
     if (isWx) {
       playWxSfx('win', 0.6);
@@ -380,6 +705,8 @@
     playVictory,
     playWin: playVictory,
     playCreate,
+    stopActiveVoice,
+    extractEnglishSpeechText,
     speakEnglish,
     speakPraise
   };

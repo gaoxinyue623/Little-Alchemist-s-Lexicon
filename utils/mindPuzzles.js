@@ -68,9 +68,11 @@
     const cfg =
       tier === 'senior'
         ? { size: 6, boxR: 2, boxC: 3, blanks: 15, timeLimit: 120, label: '6x6 贤者数独' }
+        : tier === 'upper'
+        ? { size: 6, boxR: 2, boxC: 3, blanks: 11, timeLimit: 115, label: '6x6 高阶数独' }
         : tier === 'middle'
         ? { size: 4, boxR: 2, boxC: 2, blanks: 8, timeLimit: 90, label: '4x4 进阶数独' }
-        : { size: 4, boxR: 2, boxC: 2, blanks: 5, timeLimit: 90, label: '4x4 迷你数独' };
+        : { size: 4, boxR: 2, boxC: 2, blanks: 5, timeLimit: 90, label: '4x4 启蒙数独' };
 
     const solution = buildValidSudokuSolution(cfg.size, cfg.boxR, cfg.boxC);
     const totalCells = cfg.size * cfg.size;
@@ -135,6 +137,8 @@
     const cfg =
       tier === 'senior'
         ? { size: 5, rounds: 1, timeLimit: 80, label: '5x5 舒尔特专注阵' }
+        : tier === 'upper'
+        ? { size: 4, rounds: 2, timeLimit: 85, label: '4x4 双轮专注阵' }
         : tier === 'middle'
         ? { size: 4, rounds: 1, timeLimit: 65, label: '4x4 舒尔特专注阵' }
         : { size: 3, rounds: 2, timeLimit: 60, label: '3x3 舒尔特专注阵' };
@@ -159,9 +163,11 @@
     const tier = ageTier || 'junior';
     const cfg =
       tier === 'senior'
-        ? { size: 4, counts: [5, 6, 7], previewSec: 2.0, timeLimit: 75, label: '4x4 贤者记忆阵' }
+        ? { size: 4, counts: [5, 6, 7], previewSec: 1.95, timeLimit: 75, label: '4x4 贤者记忆阵' }
+        : tier === 'upper'
+        ? { size: 4, counts: [5, 6, 6], previewSec: 2.15, timeLimit: 75, label: '4x4 高阶记忆阵' }
         : tier === 'middle'
-        ? { size: 4, counts: [4, 5, 6], previewSec: 2.3, timeLimit: 75, label: '4x4 星轨记忆阵' }
+        ? { size: 4, counts: [4, 5, 5], previewSec: 2.4, timeLimit: 75, label: '4x4 星轨记忆阵' }
         : { size: 3, counts: [3, 3, 4], previewSec: 2.6, timeLimit: 70, label: '3x3 迷你记忆阵' };
 
     const total = cfg.size * cfg.size;
@@ -204,7 +210,14 @@
       base = base.map((row) => row.slice().reverse());
     }
 
-    const offset = tier === 'senior' ? Math.floor(Math.random() * 4) + 2 : tier === 'middle' ? Math.floor(Math.random() * 2) + 1 : 0;
+    const offset =
+      tier === 'senior'
+        ? Math.floor(Math.random() * 4) + 3
+        : tier === 'upper'
+        ? Math.floor(Math.random() * 2) + 2
+        : tier === 'middle'
+        ? 1
+        : 0;
     const solution = base.map((row) => row.map((v) => v + offset));
     const targetSum = 15 + offset * 3;
 
@@ -216,6 +229,10 @@
         [[0, 0], [1, 2], [2, 1]]
       ],
       middle: [
+        [[0, 2], [1, 1], [2, 0], [2, 1]],
+        [[0, 1], [1, 1], [2, 1], [2, 2]]
+      ],
+      upper: [
         [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1]],
         [[0, 1], [1, 0], [1, 1], [2, 1], [2, 2]]
       ],
@@ -253,8 +270,15 @@
       size: 3,
       targetSum,
       blanks: missingPool.length,
-      timeLimit: tier === 'senior' ? 95 : 85,
-      label: tier === 'senior' ? '洛书高阶等和阵' : tier === 'middle' ? '洛书进阶等和阵' : '洛书九宫等和阵',
+      timeLimit: tier === 'senior' ? 95 : tier === 'upper' ? 90 : 85,
+      label:
+        tier === 'senior'
+          ? '洛书贤者等和阵'
+          : tier === 'upper'
+          ? '洛书高阶等和阵'
+          : tier === 'middle'
+          ? '洛书进阶等和阵'
+          : '洛书九宫等和阵',
       solution,
       grid,
       fixed,
@@ -284,7 +308,7 @@
       const sA = shapes[0];
       const sB = shapes[1];
       const sC = shapes[2];
-      const step = tier === 'junior' ? 1 : tier === 'middle' ? 2 : 3;
+      const step = tier === 'junior' ? 1 : tier === 'middle' ? 2 : tier === 'upper' ? 3 : 4;
       const start = Math.floor(Math.random() * 3) + 1;
       const cycle = tier === 'junior' ? [sA, sB] : [sA, sB, sC];
       const seq = [];
@@ -363,7 +387,7 @@
       const sX = shapes[0];
       const sY = shapes[3];
       const sZ = shapes[4];
-      const a = tier === 'senior' ? 2 : 1;
+      const a = tier === 'senior' || tier === 'upper' ? 2 : 1;
       const b = tier === 'senior' ? 3 : 2;
       const fib = [a, b, a + b, a + 2 * b, 2 * a + 3 * b, 3 * a + 5 * b];
       const tri = [sX, sY, sZ];
@@ -389,10 +413,316 @@
 
     return {
       kind: 'pattern_cipher',
-      timeLimit: tier === 'senior' ? 80 : 85,
-      label: tier === 'senior' ? '高阶符文密码阵' : '秘卷符文密码阵',
+      timeLimit: tier === 'senior' ? 80 : tier === 'upper' ? 82 : 85,
+      label: tier === 'senior' ? '贤者符文密码阵' : tier === 'upper' ? '高阶符文密码阵' : '秘卷符文密码阵',
       rounds
     };
+  }
+
+  /**
+   * 6. 巧算星盘 · 灵数凑标 (twenty_four)
+   * 严格按四档年级区分运算范围与牌数：
+   *   - junior (一二年级): 3 张牌仅用 + / - 巧凑 10 或 12 点（零乘除超纲）
+   *   - middle (三四年级): 3 张牌用 + / - / × 入门凑 24 点
+   *   - upper  (五六年级): 4 张牌用 + / - / × / ÷ 经典 24 点
+   *   - senior (初中)    : 4 张牌双括号多步逆向 24 点（连闯 3 局）
+   */
+  function generateTwentyFour(ageTier) {
+    const tier = ageTier || 'junior';
+    const BANK = {
+      junior: {
+        ops: ['+', '-'],
+        roundCount: 2,
+        timeLimit: 85,
+        label: '巧凑灵数盘 (加减凑标)',
+        decks: [
+          { cards: [6, 7, 3], target: 10, hint: '先算 6 + 7 = 13，再减 3 得 10', steps: [[0, '+', 1], [0, '-', 1]] },
+          { cards: [8, 5, 3], target: 10, hint: '先算 8 + 5 = 13，再减 3 得 10', steps: [[0, '+', 1], [0, '-', 1]] },
+          { cards: [9, 4, 3], target: 10, hint: '先算 9 + 4 = 13，再减 3 得 10', steps: [[0, '+', 1], [0, '-', 1]] },
+          { cards: [9, 6, 3], target: 12, hint: '先算 9 + 6 = 15，再减 3 得 12', steps: [[0, '+', 1], [0, '-', 1]] },
+          { cards: [7, 8, 3], target: 12, hint: '先算 7 + 8 = 15，再减 3 得 12', steps: [[0, '+', 1], [0, '-', 1]] },
+          { cards: [5, 9, 2], target: 12, hint: '先算 5 + 9 = 14，再减 2 得 12', steps: [[0, '+', 1], [0, '-', 1]] }
+        ]
+      },
+      middle: {
+        ops: ['+', '-', '×'],
+        roundCount: 2,
+        timeLimit: 90,
+        label: '三星巧算 24 点',
+        decks: [
+          { cards: [3, 4, 2], target: 24, hint: '连乘试试：3 × 4 × 2 = 24', steps: [[0, '×', 1], [0, '×', 1]] },
+          { cards: [6, 2, 3], target: 24, hint: '先算 6 + 2 = 8，再乘 3 得 24', steps: [[0, '+', 1], [0, '×', 1]] },
+          { cards: [5, 3, 9], target: 24, hint: '先算 5 × 3 = 15，再加 9 得 24', steps: [[0, '×', 1], [0, '+', 1]] },
+          { cards: [7, 4, 4], target: 24, hint: '先算 7 × 4 = 28，再减 4 得 24', steps: [[0, '×', 1], [0, '-', 1]] },
+          { cards: [9, 5, 6], target: 24, hint: '先算 9 - 5 = 4，再乘 6 得 24', steps: [[0, '-', 1], [0, '×', 1]] },
+          { cards: [8, 2, 4], target: 24, hint: '先算 8 - 2 = 6，再乘 4 得 24', steps: [[0, '-', 1], [0, '×', 1]] }
+        ]
+      },
+      upper: {
+        ops: ['+', '-', '×', '÷'],
+        roundCount: 2,
+        timeLimit: 95,
+        label: '经典四牌 24 点',
+        decks: [
+          { cards: [2, 3, 4, 1], target: 24, hint: '2 × 3 × 4 × 1 即可凑齐 24', steps: [[0, '×', 1], [0, '×', 1], [0, '×', 1]] },
+          { cards: [6, 3, 2, 4], target: 24, hint: '先算 6 - 3 = 3，再连乘 2 和 4', steps: [[0, '-', 1], [0, '×', 1], [0, '×', 1]] },
+          { cards: [9, 3, 4, 2], target: 24, hint: '先算 9 ÷ 3 = 3，再乘 4 乘 2', steps: [[0, '÷', 1], [0, '×', 1], [0, '×', 1]] },
+          { cards: [8, 4, 3, 4], target: 24, hint: '先算 8 ÷ 4 = 2，再乘 3 乘 4', steps: [[0, '÷', 1], [0, '×', 1], [0, '×', 1]] },
+          { cards: [5, 3, 2, 6], target: 24, hint: '先算 5 - 3 = 2，再算 2 × 2 × 6', steps: [[0, '-', 1], [0, '×', 1], [0, '×', 1]] }
+        ]
+      },
+      senior: {
+        ops: ['+', '-', '×', '÷'],
+        roundCount: 3,
+        timeLimit: 105,
+        label: '贤者智算 24 点',
+        decks: [
+          { cards: [9, 5, 2, 4], target: 24, hint: '两组括号：(9 - 5) × (2 + 4) = 24', steps: [[0, '-', 1], [1, '+', 2], [0, '×', 1]] },
+          { cards: [12, 7, 4, 6], target: 24, hint: '先算 7 - 4 = 3，再算 12 ÷ 3 × 6', steps: [[1, '-', 2], [0, '÷', 1], [0, '×', 1]] },
+          { cards: [8, 9, 6, 3], target: 24, hint: '先算 6 - 3 = 3，再算 9 ÷ 3 × 8', steps: [[2, '-', 3], [1, '÷', 2], [0, '×', 1]] },
+          { cards: [10, 4, 2, 2], target: 24, hint: '先算 10 + 4 - 2 = 12，再乘 2', steps: [[0, '+', 1], [0, '-', 1], [0, '×', 1]] },
+          { cards: [11, 3, 5, 2], target: 24, hint: '两组差相乘：(11 - 3) × (5 - 2) = 24', steps: [[0, '-', 1], [1, '-', 2], [0, '×', 1]] },
+          { cards: [13, 5, 9, 6], target: 24, hint: '两组差相乘：(13 - 5) × (9 - 6) = 24', steps: [[0, '-', 1], [1, '-', 2], [0, '×', 1]] }
+        ]
+      }
+    };
+    const cfg = BANK[tier] || BANK.junior;
+    const picked = shuffle(cfg.decks).slice(0, cfg.roundCount).map((d) => ({
+      cards: d.cards.slice(),
+      target: d.target,
+      hint: d.hint,
+      steps: d.steps
+    }));
+    return {
+      kind: 'twenty_four',
+      allowedOps: cfg.ops,
+      timeLimit: cfg.timeLimit,
+      label: cfg.label,
+      rounds: picked
+    };
+  }
+
+  /**
+   * 7. 星象知识翻牌配对 (memory_flip)
+   * 按四档年级匹配牌面数量与学科知识配对（反义词 / 乘法成语 / 分百国宝 / 初中数理化文言）
+   */
+  function generateMemoryFlip(ageTier) {
+    const tier = ageTier || 'junior';
+    const POOLS = {
+      junior: {
+        cols: 3,
+        rows: 2,
+        pairCount: 3,
+        peekSec: 2.5,
+        freeMisses: 4,
+        timeLimit: 75,
+        label: '3x2 启蒙反义翻牌阵',
+        pairs: [
+          ['big', 'small'],
+          ['soft', 'hard'],
+          ['clean', 'dirty'],
+          ['thick', 'thin'],
+          ['young', 'old'],
+          ['春暖', '秋凉'],
+          ['白天', '黑夜']
+        ]
+      },
+      middle: {
+        cols: 4,
+        rows: 3,
+        pairCount: 6,
+        peekSec: 2.8,
+        freeMisses: 5,
+        timeLimit: 85,
+        label: '4x3 进阶知识翻牌阵',
+        pairs: [
+          ['守株', '待兔'],
+          ['亡羊', '补牢'],
+          ['4 × 6', '24'],
+          ['7 × 8', '56'],
+          ['1千米', '1000米'],
+          ['library', '图书馆'],
+          ['winter', '冬天'],
+          ['掩耳', '盗铃']
+        ]
+      },
+      upper: {
+        cols: 4,
+        rows: 3,
+        pairCount: 6,
+        peekSec: 2.4,
+        freeMisses: 4,
+        timeLimit: 85,
+        label: '4x3 高阶星象翻牌阵',
+        pairs: [
+          ['1/4', '25%'],
+          ['3/5', '0.6'],
+          ['王希孟', '千里江山'],
+          ['张骞', '丝绸之路'],
+          ['毕昇', '活字印刷'],
+          ['最小质数', '2'],
+          ['榫卯', '无钉抗震'],
+          ['鲁智深', '水浒传']
+        ]
+      },
+      senior: {
+        cols: 4,
+        rows: 4,
+        pairCount: 8,
+        peekSec: 2.6,
+        freeMisses: 5,
+        timeLimit: 95,
+        label: '4x4 贤者万象翻牌阵',
+        pairs: [
+          ['√25', '5'],
+          ['(-3)²', '9'],
+          ['O₃', '臭氧层'],
+          ['CO', '一氧化碳'],
+          ['司马迁', '《史记》'],
+          ['范仲淹', '岳阳楼记'],
+          ['LIFO', '栈结构'],
+          ['FIFO', '队列'],
+          ['0.618', '黄金分割'],
+          ['巴赫', '音乐之父']
+        ]
+      }
+    };
+    const cfg = POOLS[tier] || POOLS.junior;
+    const chosen = shuffle(cfg.pairs).slice(0, cfg.pairCount);
+    const rawCards = [];
+    chosen.forEach((pr, idx) => {
+      rawCards.push({ pairId: idx, side: 0, text: pr[0] });
+      rawCards.push({ pairId: idx, side: 1, text: pr[1] });
+    });
+    const cards = shuffle(rawCards).map((c, i) => ({ ...c, index: i }));
+    return {
+      kind: 'memory_flip',
+      cols: cfg.cols,
+      rows: cfg.rows,
+      pairCount: cfg.pairCount,
+      peekSec: cfg.peekSec,
+      freeMisses: cfg.freeMisses,
+      timeLimit: cfg.timeLimit,
+      label: cfg.label,
+      cards
+    };
+  }
+
+  /**
+   * 8. 星轨迷宫寻钥 (star_maze)
+   * 程序化生成 100% 连通的奇偶石阵迷宫：收集全部星钥后抵达右下角传送门！
+   *   - junior (一二年级): 5x5 石阵，收集 1 把星钥
+   *   - middle (三四年级): 5x5 分支石阵，收集 2 把星钥
+   *   - upper  (五六年级): 7x7 机关迷城，收集 2 把星钥
+   *   - senior (初中)    : 7x7 深渊迷城，收集 3 把星钥
+   */
+  function generateStarMaze(ageTier) {
+    const tier = ageTier || 'junior';
+    const cfg =
+      tier === 'senior'
+        ? { size: 7, keyCount: 3, extraLoops: 2, timeLimit: 90, label: '7x7 深渊寻钥迷阵' }
+        : tier === 'upper'
+        ? { size: 7, keyCount: 2, extraLoops: 2, timeLimit: 85, label: '7x7 机关寻钥迷阵' }
+        : tier === 'middle'
+        ? { size: 5, keyCount: 2, extraLoops: 1, timeLimit: 75, label: '5x5 双钥星轨迷宫' }
+        : { size: 5, keyCount: 1, extraLoops: 1, timeLimit: 75, label: '5x5 启蒙寻钥迷宫' };
+
+    const n = cfg.size;
+    const grid = Array.from({ length: n }, () => new Array(n).fill(1));
+    const visited = Array.from({ length: n }, () => new Array(n).fill(false));
+
+    function carve(r, c) {
+      visited[r][c] = true;
+      grid[r][c] = 0;
+      const dirs = shuffle([
+        [-2, 0],
+        [2, 0],
+        [0, -2],
+        [0, 2]
+      ]);
+      for (const [dr, dc] of dirs) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr >= 0 && nr < n && nc >= 0 && nc < n && !visited[nr][nc]) {
+          grid[r + dr / 2][c + dc / 2] = 0;
+          carve(nr, nc);
+        }
+      }
+    }
+    carve(0, 0);
+
+    // 凿开少量附加回路，制造多路线选择乐趣
+    const wallCandidates = [];
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (grid[r][c] === 1) {
+          const hOpen = c > 0 && c < n - 1 && grid[r][c - 1] === 0 && grid[r][c + 1] === 0;
+          const vOpen = r > 0 && r < n - 1 && grid[r - 1][c] === 0 && grid[r + 1][c] === 0;
+          if (hOpen || vOpen) wallCandidates.push({ r, c });
+        }
+      }
+    }
+    shuffle(wallCandidates)
+      .slice(0, cfg.extraLoops)
+      .forEach((w) => {
+        grid[w.r][w.c] = 0;
+      });
+
+    // 挑选星钥坐标（优先选偶格拐角/分支，避开起点与终点）
+    const roomCandidates = [];
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (grid[r][c] === 0 && !(r === 0 && c === 0) && !(r === n - 1 && c === n - 1)) {
+          if (r % 2 === 0 && c % 2 === 0) {
+            roomCandidates.push({ r, c, pri: Math.abs(r - c) >= 2 ? 2 : 1 });
+          }
+        }
+      }
+    }
+    roomCandidates.sort((a, b) => b.pri - a.pri);
+    const topPool = shuffle(roomCandidates.slice(0, Math.max(cfg.keyCount + 2, 4)));
+    const keys = topPool.slice(0, cfg.keyCount).map((p, idx) => ({ id: idx, r: p.r, c: p.c }));
+
+    return {
+      kind: 'star_maze',
+      size: n,
+      keyCount: keys.length,
+      timeLimit: cfg.timeLimit,
+      label: cfg.label,
+      grid,
+      start: { r: 0, c: 0 },
+      exit: { r: n - 1, c: n - 1 },
+      keys
+    };
+  }
+
+  /** BFS 求迷宫最短下一步坐标（供提示与路径校验共用） */
+  function findMazeNextStep(grid, from, target) {
+    const n = grid.length;
+    if (from.r === target.r && from.c === target.c) return null;
+    const q = [{ r: from.r, c: from.c, first: null }];
+    const seen = new Set([`${from.r},${from.c}`]);
+    const dirs = [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1]
+    ];
+    while (q.length > 0) {
+      const cur = q.shift();
+      for (const [dr, dc] of dirs) {
+        const nr = cur.r + dr;
+        const nc = cur.c + dc;
+        const key = `${nr},${nc}`;
+        if (nr >= 0 && nr < n && nc >= 0 && nc < n && grid[nr][nc] === 0 && !seen.has(key)) {
+          const firstStep = cur.first || { r: nr, c: nc };
+          if (nr === target.r && nc === target.c) return firstStep;
+          seen.add(key);
+          q.push({ r: nr, c: nc, first: firstStep });
+        }
+      }
+    }
+    return null;
   }
 
   const exported = {
@@ -401,7 +731,11 @@
     generateSchulte,
     generateMemoryMatrix,
     generateMagicSquare,
-    generatePatternCipher
+    generatePatternCipher,
+    generateTwentyFour,
+    generateMemoryFlip,
+    generateStarMaze,
+    findMazeNextStep
   };
 
   if (typeof module !== 'undefined' && module.exports) {

@@ -15,8 +15,9 @@
       iconType: 'shield',
       accent: '#7EE8FA',
       juniorLabel: '碎盾!',
-      middleTip: '破盾：真伪辨识打碎迷雾护盾',
-      seniorTip: '破盾策略：速判真伪击碎护盾，留好道具应对合击'
+      middleTip: '破盾：真伪辨识与火眼破妄打碎迷雾护盾',
+      upperTip: '破盾阶段：速判真伪、揪出异类破绽，击碎迷雾护盾',
+      seniorTip: '破盾策略：真伪审判+火眼破妄，留好道具应对合击'
     },
     {
       phase: 2,
@@ -27,8 +28,9 @@
       iconType: 'scroll',
       accent: '#FFE07A',
       juniorLabel: '补卷!',
-      middleTip: '封印：情景秘卷填空补全真言',
-      seniorTip: '封印策略：抓准语境关键词补全真言，稳住连击'
+      middleTip: '封印：秘卷填空与三阶寻踪补全真言',
+      upperTip: '封印阶段：结合语境填空与渐进线索推理，保持连击',
+      seniorTip: '封印策略：秘卷补全+三阶线索寻踪，稳住连击节奏'
     },
     {
       phase: 3,
@@ -39,8 +41,9 @@
       iconType: 'burst',
       accent: '#FFAE6B',
       juniorLabel: '放大招!',
-      middleTip: '合击：多题型混合，星辉奥义已蓄满！',
-      seniorTip: '合击策略：多题型切换+奥义满格，把握时机双倍终结'
+      middleTip: '合击：多选星印+星轨连珠混合登场，奥义已满！',
+      upperTip: '合击阶段：多选、连珠与四选一轮换，择机释放星辉奥义！',
+      seniorTip: '合击策略：全题型大合击+奥义满格，把握时机双倍终结'
     }
   ];
 
@@ -173,6 +176,7 @@
     const meta = getPhaseMeta(phaseNum);
     if (ageTier === 'junior') return meta.juniorLabel;
     if (ageTier === 'senior') return meta.seniorTip;
+    if (ageTier === 'upper') return meta.upperTip || meta.middleTip;
     return meta.middleTip;
   }
 

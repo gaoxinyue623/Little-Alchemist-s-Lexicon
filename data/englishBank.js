@@ -1,13 +1,14 @@
 /**
- * 趣味英语分级题库
- * junior: 6-8岁（启蒙词汇、自然拼读入门）
- * middle: 9-11岁（核心短语、日常句型与基础语法）
- * senior: 12-15岁（进阶词汇辨析、时态语法与阅读语境）
+ * 趣味英语四档年级题库
+ * junior: 一二年级（启蒙词汇、自然拼读入门、日常礼貌问候）
+ * middle: 三四年级（校园家庭词汇、日常句型、现在进行时与基础三单）
+ * upper : 五六年级（一般过去时、将来计划、形容词比较级与高频动词短语）
+ * senior: 初中（状语/定语从句、现在完成时、非谓语搭配与构词辨析）
  */
 
 (function () {
 const QUIZ = [
-  // === 6-8岁 (junior) ===
+  // === 一二年级 (junior) ===
   {
     id:'en_j_q1',
     subject:'english',
@@ -63,7 +64,7 @@ const QUIZ = [
     answerText:'elephant',
     explain:'elephant 大象；monkey 猴子；tiger 老虎；rabbit 兔子。'},
 
-  // === 9-11岁 (middle) ===
+  // === 三四年级 (middle) ===
   {
     id:'en_m_q1',
     subject:'english',
@@ -101,9 +102,20 @@ const QUIZ = [
     answerText:'winter',
     explain:'四季：spring 春、summer 夏、autumn/fall 秋、winter 冬。'},
   {
-    id:'en_m_q5',
+    id:'en_m_q7',
     subject:'english',
     ageTier:'middle',
+    prompt:'— Where is my schoolbag?\n— It is ______ the chair.',
+    subPrompt:'方位介词 · 教室物品位置',
+    options: ['under','happy','seven','drink'],
+    answerText:'under',
+    explain:'询问物品在哪里，用方位介词 under（在……下面）、on 或 in 回答。'},
+
+  // === 五六年级 (upper) ===
+  {
+    id:'en_m_q5',
+    subject:'english',
+    ageTier:'upper',
     prompt:'We went to the museum ______.',
     subPrompt:'一般过去时 · 时间标志词',
     options: ['yesterday','tomorrow','next week','every day'],
@@ -112,14 +124,41 @@ const QUIZ = [
   {
     id:'en_m_q6',
     subject:'english',
-    ageTier:'middle',
+    ageTier:'upper',
     prompt:'"take care of"最贴近下列哪个短语的意思？',
     subPrompt:'高频动词短语 · 同义替换',
     options: ['look after（照顾）','look for（寻找）','look at（看）','put on（穿上）'],
     answerText:'look after（照顾）',
     explain:'take care of 与 look after 都表示“照顾、照料”。'},
+  {
+    id:'en_u_q1',
+    subject:'english',
+    ageTier:'upper',
+    prompt:'My brother is 165 cm. He is ______ than me.',
+    subPrompt:'形容词比较级 · than 标志',
+    options: ['taller','tall','tallest','short'],
+    answerText:'taller',
+    explain:'句中有比较标志词 than（比……），tall 的比较级是 taller。'},
+  {
+    id:'en_u_q2',
+    subject:'english',
+    ageTier:'upper',
+    prompt:'They are going to ______ a film this weekend.',
+    subPrompt:'一般将来时 · be going to 结构',
+    options: ['see','saw','seeing','sees'],
+    answerText:'see',
+    explain:'be going to 后接动词原形表示计划打算，故选 see。'},
+  {
+    id:'en_u_q3',
+    subject:'english',
+    ageTier:'upper',
+    prompt:'Turn right ______ the science museum, and you can see the post office.',
+    subPrompt:'问路指路 · 介词搭配',
+    options: ['at','for','with','of'],
+    answerText:'at',
+    explain:'指路固定表达：turn left / right at + 地点（在某处向左/右转）。'},
 
-  // === 12-15岁 (senior) ===
+  // === 初中 (senior) ===
   {
     id:'en_s_q1',
     subject:'english',
@@ -187,17 +226,26 @@ const MATCH = [
   { id:'en_j_m7', subject:'english', ageTier:'junior', left:'tree', right:'大树', note:'tree 大树'},
   { id:'en_j_m8', subject:'english', ageTier:'junior', left:'star', right:'星星', note:'star 星星'},
 
-  // middle
+  // middle (三四年级)
   { id:'en_m_m1', subject:'english', ageTier:'middle', left:'delicious', right:'美味的', note:'delicious 美味的'},
   { id:'en_m_m2', subject:'english', ageTier:'middle', left:'hospital', right:'医院', note:'hospital 医院'},
   { id:'en_m_m3', subject:'english', ageTier:'middle', left:'umbrella', right:'雨伞', note:'umbrella 雨伞'},
-  { id:'en_m_m4', subject:'english', ageTier:'middle', left:'mountain', right:'高山', note:'mountain 高山'},
-  { id:'en_m_m5', subject:'english', ageTier:'middle', left:'give up', right:'放弃', note:'give up 放弃'},
-  { id:'en_m_m6', subject:'english', ageTier:'middle', left:'on time', right:'准时', note:'on time 准时'},
-  { id:'en_m_m7', subject:'english', ageTier:'middle', left:'festival', right:'节日', note:'festival 节日'},
-  { id:'en_m_m8', subject:'english', ageTier:'middle', left:'exercise', right:'锻炼', note:'exercise 锻炼/练习'},
+  { id:'en_m_m4', subject:'english', ageTier:'middle', left:'breakfast', right:'早餐', note:'breakfast 早餐'},
+  { id:'en_m_m9', subject:'english', ageTier:'middle', left:'classroom', right:'教室', note:'classroom 教室'},
+  { id:'en_m_m10', subject:'english', ageTier:'middle', left:'sweater', right:'毛衣', note:'sweater 毛衣'},
+  { id:'en_m_m11', subject:'english', ageTier:'middle', left:'playground', right:'操场', note:'playground 操场'},
 
-  // senior
+  // upper (五六年级)
+  { id:'en_u_m1', subject:'english', ageTier:'upper', left:'mountain', right:'高山', note:'mountain 高山'},
+  { id:'en_m_m5', subject:'english', ageTier:'upper', left:'give up', right:'放弃', note:'give up 放弃'},
+  { id:'en_m_m6', subject:'english', ageTier:'upper', left:'on time', right:'准时', note:'on time 准时'},
+  { id:'en_m_m7', subject:'english', ageTier:'upper', left:'festival', right:'节日', note:'festival 节日'},
+  { id:'en_m_m8', subject:'english', ageTier:'upper', left:'exercise', right:'锻炼', note:'exercise 锻炼/练习'},
+  { id:'en_u_m2', subject:'english', ageTier:'upper', left:'museum', right:'博物馆', note:'museum 博物馆'},
+  { id:'en_u_m3', subject:'english', ageTier:'upper', left:'look after', right:'照顾', note:'look after 照顾'},
+  { id:'en_u_m4', subject:'english', ageTier:'upper', left:'turn left', right:'向左转', note:'turn left 向左转'},
+
+  // senior (初中)
   { id:'en_s_m1', subject:'english', ageTier:'senior', left:'courage', right:'勇气', note:'courage 勇气'},
   { id:'en_s_m2', subject:'english', ageTier:'senior', left:'knowledge', right:'知识', note:'knowledge 知识'},
   { id:'en_s_m3', subject:'english', ageTier:'senior', left:'depend on', right:'依靠/取决于', note:'depend on 依靠'},
@@ -216,56 +264,56 @@ const SPELL = [
     ageTier:'junior',
     title:'拼出单词：小猫',
     hint:'3 个字母，喵喵叫的宠物',
-    tokens: ['C','A','T'],
-    distractors: ['O','D'],
-    explain:'C-A-T → cat（小猫），元音字母 a 发 /æ/ 音。'},
+    tokens: ['c','a','t'],
+    distractors: ['o','d'],
+    explain:'c-a-t → cat（小猫），元音字母 a 发 /æ/ 音。'},
   {
     id:'en_j_s2',
     subject:'english',
     ageTier:'junior',
     title:'拼出单词：太阳',
     hint:'3 个字母，白天在天上发光发热',
-    tokens: ['S','U','N'],
-    distractors: ['A','M'],
-    explain:'S-U-N → sun（太阳），sunny 就是“晴朗的”。'},
+    tokens: ['s','u','n'],
+    distractors: ['a','m'],
+    explain:'s-u-n → sun（太阳），sunny 就是“晴朗的”。'},
   {
     id:'en_j_s3',
     subject:'english',
     ageTier:'junior',
     title:'拼出单词：鱼',
     hint:'4 个字母，在水里游来游去',
-    tokens: ['F','I','S','H'],
-    distractors: ['E','T'],
-    explain:'F-I-S-H → fish（鱼），字母组合 sh 发 /ʃ/ 音。'},
+    tokens: ['f','i','s','h'],
+    distractors: ['e','t'],
+    explain:'f-i-s-h → fish（鱼），字母组合 sh 发 /ʃ/ 音。'},
   {
     id:'en_j_s4',
     subject:'english',
     ageTier:'junior',
     title:'拼出单词：书本',
-    hint:'4 个字母，中间有两个相同的字母 O',
-    tokens: ['B','O','O','K'],
-    distractors: ['L','E'],
-    explain:'B-O-O-K → book（书本），oo 组合发短音 /ʊ/。'},
+    hint:'4 个字母，中间有两个相同的字母 o',
+    tokens: ['b','o','o','k'],
+    distractors: ['l','e'],
+    explain:'b-o-o-k → book（书本），oo 组合发短音 /ʊ/。'},
 
-  // middle
+  // middle (三四年级)
   {
     id:'en_m_s1',
     subject:'english',
     ageTier:'middle',
     title:'拼出单词：学校',
-    hint:'6 个字母，以 S-C-H 开头',
-    tokens: ['S','C','H','O','O','L'],
-    distractors: ['K','E'],
-    explain:'S-C-H-O-O-L → school（学校），ch 在这里发 /k/ 音。'},
+    hint:'6 个字母，以 s-c-h 开头',
+    tokens: ['s','c','h','o','o','l'],
+    distractors: ['k','e'],
+    explain:'s-c-h-o-o-l → school（学校），ch 在这里发 /k/ 音。'},
   {
-    id:'en_m_s2',
+    id:'en_m_s5',
     subject:'english',
     ageTier:'middle',
-    title:'拼出单词：朋友',
-    hint:'6 个字母，记住口诀"i 在 e 前面"',
-    tokens: ['F','R','I','E','N','D'],
-    distractors: ['A','T'],
-    explain:'F-R-I-E-N-D → friend（朋友），注意 ie 的顺序不要颠倒。'},
+    title:'拼出单词：开心的',
+    hint:'5 个字母，以 h 开头，中间有两个 p',
+    tokens: ['h','a','p','p','y'],
+    distractors: ['e','i'],
+    explain:'h-a-p-p-y → happy（开心的、快乐的）。'},
   {
     id:'en_m_s3',
     subject:'english',
@@ -274,37 +322,67 @@ const SPELL = [
     hint:'按英语语序点击词块组成句子',
     tokens: ['I','like','reading','books'],
     distractors: ['likes','am'],
-    displayJoiner:'',
+    displayJoiner:' ',
     explain:'like doing sth. 表示喜爱做某事：I like reading books.'},
   {
     id:'en_m_s4',
     subject:'english',
     ageTier:'middle',
     title:'拼出单词：水',
-    hint:'5 个字母，生命之源，以 W 开头',
-    tokens: ['W','A','T','E','R'],
-    distractors: ['O','L'],
-    explain:'W-A-T-E-R → water（水），不可数名词。'},
+    hint:'5 个字母，生命之源，以 w 开头',
+    tokens: ['w','a','t','e','r'],
+    distractors: ['o','l'],
+    explain:'w-a-t-e-r → water（水），不可数名词。'},
 
-  // senior
+  // upper (五六年级)
+  {
+    id:'en_m_s2',
+    subject:'english',
+    ageTier:'upper',
+    title:'拼出单词：朋友',
+    hint:'6 个字母，记住口诀"i 在 e 前面"',
+    tokens: ['f','r','i','e','n','d'],
+    distractors: ['a','t'],
+    explain:'f-r-i-e-n-d → friend（朋友），注意 ie 的顺序不要颠倒。'},
   {
     id:'en_s_s1',
     subject:'english',
-    ageTier:'senior',
+    ageTier:'upper',
     title:'拼出单词：未来',
     hint:'6 个字母，in the ______（在未来）',
-    tokens: ['F','U','T','U','R','E'],
-    distractors: ['A','E','N'],
-    explain:'F-U-T-U-R-E → future（未来、将来），后缀 -ture 发 /tʃə(r)/。'},
+    tokens: ['f','u','t','u','r','e'],
+    distractors: ['a','e','n'],
+    explain:'f-u-t-u-r-e → future（未来、将来），后缀 -ture 发 /tʃə(r)/。'},
   {
     id:'en_s_s2',
     subject:'english',
-    ageTier:'senior',
+    ageTier:'upper',
     title:'拼出单词：科学',
-    hint:'7 个字母，scientist 的词根名词',
-    tokens: ['S','C','I','E','N','C','E'],
-    distractors: ['S','A','T'],
-    explain:'S-C-I-E-N-C-E → science（科学），注意开头是 sci-。'},
+    hint:'7 个字母，science museum（科学博物馆）',
+    tokens: ['s','c','i','e','n','c','e'],
+    distractors: ['s','a','t'],
+    explain:'s-c-i-e-n-c-e → science（科学），注意开头是 sci-。'},
+  {
+    id:'en_u_s1',
+    subject:'english',
+    ageTier:'upper',
+    title:'连词成句：他比我更高',
+    hint:'使用形容词比较级 taller than',
+    tokens: ['He','is','taller','than','me'],
+    distractors: ['tall','am'],
+    displayJoiner:' ',
+    explain:'两者比较使用“be + 比较级 + than”：He is taller than me.'},
+
+  // senior (初中)
+  {
+    id:'en_s_s5',
+    subject:'english',
+    ageTier:'senior',
+    title:'拼出单词：实现 / 取得',
+    hint:'7 个字母，a-c-h 开头，实现目标',
+    tokens: ['a','c','h','i','e','v','e'],
+    distractors: ['e','u','r'],
+    explain:'a-c-h-i-e-v-e → achieve（实现、达成），achieve one\'s dream。'},
   {
     id:'en_s_s3',
     subject:'english',
@@ -313,7 +391,7 @@ const SPELL = [
     hint:'3 个词的经典谚语',
     tokens: ['Practice','makes','perfect'],
     distractors: ['make','good','doing'],
-    displayJoiner:'',
+    displayJoiner:' ',
     explain:'Practice makes perfect. 意为“熟能生巧”，动名词/不可数名词作主语谓语用单数 makes。'},
   {
     id:'en_s_s4',
@@ -321,9 +399,19 @@ const SPELL = [
     ageTier:'senior',
     title:'拼出单词：相信 / 信任',
     hint:'7 个字母，be- 开头，中间含 lie',
-    tokens: ['B','E','L','I','E','V','E'],
-    distractors: ['E','I','F'],
-    explain:'B-E-L-I-E-V-E → believe（相信），巧记：中间藏着一个 lie！'}
+    tokens: ['b','e','l','i','e','v','e'],
+    distractors: ['e','i','f'],
+    explain:'b-e-l-i-e-v-e → believe（相信），巧记：中间藏着一个 lie！'},
+  {
+    id:'en_s_s6',
+    subject:'english',
+    ageTier:'senior',
+    title:'连词成句：她已经完成任务了',
+    hint:'现在完成时 has + already + 过去分词',
+    tokens: ['She','has','already','finished','it'],
+    distractors: ['have','finish'],
+    displayJoiner:' ',
+    explain:'现在完成时中 already 常置于助动词 has/have 与过去分词之间。'}
 ];
 
 const englishBankExport = {

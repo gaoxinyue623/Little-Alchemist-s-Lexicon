@@ -146,7 +146,9 @@
         this.bubble = { junior: true, icon: d.icon, caption: entry.caption, timer: STAY_SECONDS };
         if (audio && audio.speakPraise) audio.speakPraise(entry.voice);
       } else {
-        const list = d[profile.ageTier] || d.middle;
+        const list =
+          d[profile.ageTier] ||
+          (profile.ageTier === 'upper' ? (d.middle || []).concat(d.senior || []) : d.middle);
         this.bubble = { junior: false, text: list[idx % list.length], timer: STAY_SECONDS };
         if (audio) audio.playTap();
       }

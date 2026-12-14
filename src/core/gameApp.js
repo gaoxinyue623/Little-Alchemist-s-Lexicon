@@ -184,9 +184,8 @@
       this.showToast(msg, 2.8);
       if (this.audio) {
         this.audio.playMatch();
-        const profile = this.storage && this.storage.loadProfile ? this.storage.loadProfile() : null;
-        if (profile && profile.ageTier === 'junior' && this.audio.speakPraise) {
-          this.audio.speakPraise('星辉委托完成啦，真棒');
+        if (this.audio.speakPraise) {
+          this.audio.speakPraise('太好啦，今天的星辉委托完成咯，你真棒！', 'commission_done');
         }
       }
       if (this.vfx) {

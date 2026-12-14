@@ -224,9 +224,20 @@ function testWxMiniGameRuntime() {
     stepFrames(3);
     assert(mockCtx.drawCalls > 40, 'Canvas did not render frames');
 
-    // (a) 校验首次进入默认打开缔约弹窗，且默认选中图2小女孩
+    // (a) 校验首次进入默认打开缔约弹窗，默认选中图2小女孩，且提供四档年级选项（一二年级/三四年级/五六年级/初中）
     assert(liveApp.modals.activeModal === 'creator', 'Expected creator modal on first boot');
     assert(liveApp.modals.draftGender === 'girl', 'Expected default gender to be girl');
+    const tierLabels = liveApp.storage.AGE_TIERS.map((t) => t.label);
+    assert(
+      tierLabels.join('|') === '一二年级|三四年级|五六年级|初中',
+      `Expected 4 school grade bands, got: ${tierLabels.join('|')}`
+    );
+    for (const tid of ['junior', 'middle', 'upper', 'senior']) {
+      assert(
+        liveApp.hitZones.zones.some((z) => z.id === `draft-age-${tid}`),
+        `Creator modal missing grade selector hitZone draft-age-${tid}`
+      );
+    }
     tapZone(liveApp, 'edit-nickname');
     assert(liveApp.modals.draftNickname === '星露小法', 'wx.showKeyboard nickname bridge failed');
     tapZone(liveApp, 'confirm-creator');
@@ -314,15 +325,21 @@ function testWxMiniGameRuntime() {
     const m1Ids = new Set(m1.pairs.map((p) => p.id));
     assert(m2.pairs.filter((p) => m1Ids.has(p.id)).length === 0, 'Expected 0 repeated match pairs between consecutive runs');
 
-    // 校验导入的 100 道分龄分类精选题目完整性与答案合法性
+    // 校验导入的 100 道四档年级精选题目完整性、答案合法性与课标学段归类准确性
     const impMod = require(path.join(wxDir, 'data/importedCuratedBank.js'));
     assert(impMod.ALL_QUESTIONS.length === 100, `Expected 100 imported questions, got ${impMod.ALL_QUESTIONS.length}`);
     for (const iq of impMod.ALL_QUESTIONS) {
       assert(iq.options.includes(iq.answerText), `Answer mismatch in ${iq.id}`);
+      assert(['junior', 'middle', 'upper', 'senior'].includes(iq.ageTier), `Invalid grade tier in ${iq.id}: ${iq.ageTier}`);
     }
-    assert(impMod.ALL_QUESTIONS.filter((q) => q.ageTier === 'junior').length === 30, 'Expected 30 junior questions');
-    assert(impMod.ALL_QUESTIONS.filter((q) => q.ageTier === 'middle').length === 40, 'Expected 40 middle questions');
-    assert(impMod.ALL_QUESTIONS.filter((q) => q.ageTier === 'senior').length === 30, 'Expected 30 senior questions');
+    for (const tid of ['junior', 'middle', 'upper', 'senior']) {
+      const cnt = impMod.ALL_QUESTIONS.filter((q) => q.ageTier === tid).length;
+      assert(cnt >= 18, `Expected >= 18 imported questions in ${tid}, got ${cnt}`);
+    }
+    const findImp = (id) => impMod.ALL_QUESTIONS.find((q) => q.id === id);
+    assert(findImp('imp_q17').ageTier === 'senior' && findImp('imp_q18').ageTier === 'senior' && findImp('imp_q25').ageTier === 'senior', 'Junior-high literature/chemistry questions should be classified into senior (初中)');
+    assert(findImp('imp_q11').ageTier === 'upper' && findImp('imp_q27').ageTier === 'upper', 'Upper-elementary classics/photosynthesis should be classified into upper (五六年级)');
+    assert(findImp('imp_q79').ageTier === 'junior' && findImp('imp_q97').ageTier === 'junior', 'Basic rainbow/festival questions should be classified into junior (一二年级)');
 
     // 校验新增两大常识秘境（生活百科镇 life / 星海博物湾 science）独立地图与多元题库
     const lifeQ = liveApp.gameEngine.getQuizRound({ subject: 'life', ageTier: 'junior', count: 5, questionStyle: 'choice' });
@@ -332,6 +349,7 @@ function testWxMiniGameRuntime() {
     // 校验答题超时：直接扣分扣生命、禁止重答并 2.4 秒后自动跳转下一题
     liveApp.startCampaignStage({ regionId: 'english', stageIndex: 1 });
     stepFrames(2);
+    liveApp.quizScene.blessingReady = false; // 排除当日随机刷出「星辉祝福」免伤对扣血断言的干扰
     const hpBeforeTimeout = liveApp.quizScene.playerHp;
     liveApp.quizScene.timeLeft = 0.01;
     stepFrames(3);
@@ -353,6 +371,71 @@ function testWxMiniGameRuntime() {
     liveApp.storage.setDailyLimitMinutes(45);
     assert(liveApp.storage.getAntiAddictionStatus().dailyLimitMinutes === 45, 'Parent daily limit update failed');
     liveApp.audio.speakEnglish('Hello little mage');
+
+    // 校验拟人化小女孩（星露）36 条神经网络语音包资产、防连重轮换与英语整句智能提取（告别机械念 "blank"）
+    const vpMod = require(path.join(wxDir, 'data/voicePackManifest.js'));
+    const clipKeys = Object.keys(vpMod.CLIPS);
+    assert(clipKeys.length >= 36, `Expected >= 36 neural little-girl voice clips, got ${clipKeys.length}`);
+    for (const ck of clipKeys) {
+      const mp3Full = path.join(wxDir, vpMod.CLIPS[ck].file);
+      assert(fs.existsSync(mp3Full) && fs.statSync(mp3Full).size > 1200, `Missing or corrupt voice clip: ${vpMod.CLIPS[ck].file}`);
+    }
+    const pA = vpMod.resolveVoiceClip('真棒', 'praise').clip;
+    const pB = vpMod.resolveVoiceClip('真棒', 'praise').clip;
+    assert(pA && pB && pA.file !== pB.file, 'Consecutive little-girl praise clips should rotate without immediate repeat');
+    assert(liveApp.audio.speakPraise('太厉害啦', 'praise') === true, 'WeChat Mini Game neural girl voice playback failed');
+
+    const clozeSample = { prompt: 'The [ ___ ] is bright and warm.', answerText: 'sun' };
+    const enBefore = liveApp.audio.extractEnglishSpeechText(clozeSample, false);
+    const enAfter = liveApp.audio.extractEnglishSpeechText(clozeSample, true);
+    assert(!/\bblank\b/i.test(enBefore), `Unanswered cloze should not read robotic "blank": ${enBefore}`);
+    assert(enAfter === 'The sun is bright and warm.', `Answered cloze should read complete sentence, got: ${enAfter}`);
+    const idiomSample = { prompt: '【地道习语】关于“piece of cake”，哪一项说法是正确的？', answerText: '小菜一碟' };
+    assert(liveApp.audio.extractEnglishSpeechText(idiomSample, false) === 'piece of cake', 'Quoted English idiom extraction failed');
+
+    // 校验所有涉及单词拼写的炼金题（全部四档年级）一律使用小写字母 a-z（含目标槽位、干扰魔药瓶与提示首字母）
+    for (const tier of ['junior', 'middle', 'upper', 'senior']) {
+      const spList = liveApp.gameEngine.getSpellRound({ subject: 'english', ageTier: tier, count: 40 });
+      const wordSpells = spList.filter((p) => p.tokens.every((t) => /^[A-Za-z]$/.test(String(t))));
+      assert(wordSpells.length > 0, `Expected English word-spelling items in ${tier}`);
+      for (const wp of wordSpells) {
+        for (const tk of wp.tokens) {
+          assert(/^[a-z]$/.test(tk), `Expected lowercase token in ${wp.id}, got "${tk}"`);
+        }
+        for (const tile of wp.tilePool) {
+          assert(/^[a-z]$/.test(tile.text), `Expected lowercase potion tile in ${wp.id}, got "${tile.text}"`);
+        }
+        assert(wp.tilePool.length <= 10, `Expected <= 10 potion bottles in ${wp.id}, got ${wp.tilePool.length}`);
+      }
+    }
+
+    // 校验沪教牛津版（深圳用）二年级上下册 141 项单词与短语 100% 完整收录于一二年级 (junior) 词库且无重复选项
+    const megaRef = require(path.join(wxDir, 'data/megaQuestionBank.js'));
+    const juniorEnPool = megaRef.getSubjectMegaPool('english', 'junior');
+    const juniorHeadwords = new Set(juniorEnPool.match.map((m) => m.left));
+    const grade2Required = [
+      // 2A Unit 1-6 (70)
+      'eye', 'ear', 'nose', 'mouth', 'hand', 'see', 'hear', 'smell', 'taste', 'feel', 'soft', 'hard', 'thick', 'thin',
+      'family', 'father', 'mother', 'brother', 'sister', 'uncle', 'aunt', 'cousin', 'old', 'young', 'cute', 'kind', 'nice', 'love',
+      'toy', 'doll', 'ball', 'robot', 'kite', 'toy car', 'toy plane', 'toy bear', 'jigsaw puzzle', 'favourite',
+      'home', 'park', 'zoo', 'cinema', 'pet shop', 'fruit shop', 'toy shop', 'shopping centre', 'near', 'want', 'buy',
+      'farm', 'cow', 'sheep', 'pig', 'duck', 'chick', 'chicken', 'big', 'small', 'animal',
+      'Mid-Autumn Festival', 'mooncake', 'moon', 'lantern', 'riddle', 'bright', 'celebrate', 'eat mooncakes', 'look at the moon', 'play with lanterns', 'solve riddles',
+      // 2B Unit 1-6 (71)
+      'food', 'rice', 'fish ball', 'congee', 'cake', 'bread', 'baozi', 'dim sum', 'eat', 'yummy',
+      'clean', 'dirty', 'wash', 'wash my hands', 'brush my teeth', 'wash my face', 'hands', 'teeth', 'face', 'soap', 'water', 'every day', 'bedtime',
+      'club', 'school clubs', 'paper-cutting', 'do paper-cutting', 'lion dance', 'do the lion dance', 'shuttlecock', 'kick a shuttlecock', 'join', 'member', 'have a try', 'crafts', 'mask',
+      'people', 'animal', 'different', 'bird', 'horse', 'wing', 'leg', 'fly', 'run', 'walk', 'climb', 'fast', 'strong',
+      'hero', 'helpful', 'kind', 'warm', 'worried', 'teacher', 'nurse', 'friend', 'give a hand', 'care',
+      'honest', 'truth', 'tell the truth', 'lie', 'true', 'sorry', 'farm', 'farmer', 'wolf', 'boy', 'sleep', 'fall asleep'
+    ];
+    for (const w of grade2Required) {
+      assert(juniorHeadwords.has(w), `Missing Grade 2 Oxford word/phrase in junior pool: "${w}"`);
+    }
+    for (const cq of juniorEnPool.choice.concat(juniorEnPool.cloze)) {
+      const uniq = new Set(cq.options);
+      assert(uniq.size === 4, `Duplicate option detected in ${cq.id}: ${JSON.stringify(cq.options)}`);
+    }
 
     liveApp.openRegionMap('life');
     stepFrames(2);
@@ -471,13 +554,197 @@ function testWxMiniGameRuntime() {
     assert(liveApp.spellScene.status === 'solved', '60fps drag-and-pour alchemy failed to solve puzzle');
     assert(liveApp.spellScene.owl.cheerTimer > 0, 'Owl scholar did not cheer upon brewing potion');
 
-    // (f) 校验学徒营地一键切换为图1小男孩骨骼
+    // (f) 校验学徒营地一键切换为图1小男孩骨骼 + 大世界四档年级（含新增五六年级 upper）全领域题库与思维试炼校验
     liveApp.switchScene('world');
     liveApp.openCampModal();
     liveApp.tick(0.016, mockCtx);
     tapZone(liveApp, 'camp-switch-gender');
     liveApp.tick(0.016, mockCtx);
     assert(liveApp.worldScene.mage.genderId === 'boy', 'Failed to switch skeletal rig to Boy');
+    liveApp.modals.close();
+    liveApp.tick(0.016, mockCtx);
+    tapZone(liveApp, 'age-upper');
+    assert(liveApp.storage.loadProfile().ageTier === 'upper', 'World map failed to switch to 五六年级 (upper)');
+    // 严格校验全部 4 档年级 × 8 大秘境 × 全题型均零串档（q.ageTier === tier）且配对数精确匹配年级设定
+    for (const tier of ['junior', 'middle', 'upper', 'senior']) {
+      const expectedPairs = liveApp.storage.getAgeTierMeta(tier).matchPairs;
+      for (const subj of ['english', 'math', 'general', 'life', 'science', 'logic', 'art', 'all']) {
+        const tChoice = liveApp.gameEngine.getQuizRound({ subject: subj, ageTier: tier, count: 5, questionStyle: 'choice' });
+        const tJudge = liveApp.gameEngine.getQuizRound({ subject: subj, ageTier: tier, count: 4, questionStyle: 'judge' });
+        const tCloze = liveApp.gameEngine.getQuizRound({ subject: subj, ageTier: tier, count: 4, questionStyle: 'cloze' });
+        const tMulti = liveApp.gameEngine.getQuizRound({ subject: subj, ageTier: tier, count: 2, questionStyle: 'multi' });
+        const tSort = liveApp.gameEngine.getQuizRound({ subject: subj, ageTier: tier, count: 2, questionStyle: 'sort' });
+        const tOdd = liveApp.gameEngine.getQuizRound({ subject: subj, ageTier: tier, count: 2, questionStyle: 'odd_one' });
+        const tRiddle = liveApp.gameEngine.getQuizRound({ subject: subj, ageTier: tier, count: 2, questionStyle: 'riddle' });
+        const tClassify = liveApp.gameEngine.getQuizRound({ subject: subj, ageTier: tier, count: 1, questionStyle: 'classify' });
+        const tMatch = liveApp.gameEngine.getMatchBoard({ subject: subj, ageTier: tier });
+        const tSpell = liveApp.gameEngine.getSpellRound({ subject: subj, ageTier: tier, count: 3 });
+        assert(
+          tChoice.length === 5 &&
+            tJudge.length === 4 &&
+            tCloze.length === 4 &&
+            tMulti.length === 2 &&
+            tSort.length === 2 &&
+            tOdd.length === 2 &&
+            tRiddle.length === 2 &&
+            tClassify.length === 1,
+          `Quiz pool incomplete for ${tier}/${subj}`
+        );
+        assert(tMulti[0].qType === 'multi' && Array.isArray(tMulti[0].answerIndices) && tMulti[0].answerIndices.length >= 2, 'Multi question structure invalid');
+        assert(tSort[0].qType === 'sort' && Array.isArray(tSort[0].correctOrderIndices) && tSort[0].correctOrderIndices.length === 4, 'Sort question structure invalid');
+        assert(tOdd[0].qType === 'odd_one' && tOdd[0].options.length === 4, 'Odd-one-out question structure invalid');
+        assert(tRiddle[0].qType === 'riddle' && Array.isArray(tRiddle[0].clues) && tRiddle[0].clues.length === 3, 'Riddle question structure invalid');
+        assert(tClassify[0].qType === 'classify' && Array.isArray(tClassify[0].buckets) && tClassify[0].buckets.length === 2 && Array.isArray(tClassify[0].answerBuckets) && tClassify[0].answerBuckets.length === 4, 'Classify question structure invalid');
+        for (const q of tChoice.concat(tJudge, tCloze, tMulti, tSort, tOdd, tRiddle, tClassify)) {
+          if (!q.isReviewInsert) {
+            assert(q.ageTier === tier, `Cross-grade leakage in ${subj}: expected ${tier}, got ${q.ageTier} (${q.id})`);
+          }
+        }
+        assert(tMatch.pairCount === expectedPairs, `Expected ${expectedPairs} match pairs for ${tier} in ${subj}, got ${tMatch.pairCount}`);
+        assert(tSpell.length === 3, `Spell pool incomplete for ${tier}/${subj}`);
+        for (const sp of tSpell) {
+          assert(sp.ageTier === tier, `Cross-grade spell leakage in ${subj}: expected ${tier}, got ${sp.ageTier} (${sp.id})`);
+        }
+      }
+    }
+    const mpMod = require(path.join(wxDir, 'utils/mindPuzzles.js'));
+    assert(mpMod.generateSudoku('upper').size === 6 && mpMod.generateSudoku('upper').blanks === 11, 'Upper grade Sudoku config mismatch');
+    assert(mpMod.generateSchulte('upper').size === 4 && mpMod.generateSchulte('upper').rounds === 2, 'Upper grade Schulte config mismatch');
+    assert(mpMod.generateMagicSquare('upper').blanks === 5, 'Upper grade Magic Square config mismatch');
+    // 严格校验新增三大思维试炼的四学段梯度（一二年级零乘除超纲、翻牌与迷宫规模随年级严格递进）
+    const tfJr = mpMod.generateTwentyFour('junior');
+    const tfSr = mpMod.generateTwentyFour('senior');
+    assert(tfJr.allowedOps.join(',') === '+,-' && tfJr.rounds[0].cards.length === 3, 'Junior twenty_four must only use +/- with 3 cards');
+    assert(tfSr.allowedOps.length === 4 && tfSr.rounds.length === 3 && tfSr.rounds[0].cards.length === 4, 'Senior twenty_four config mismatch');
+    assert(mpMod.generateMemoryFlip('junior').pairCount === 3 && mpMod.generateMemoryFlip('senior').pairCount === 8, 'Memory flip grade tiering mismatch');
+    assert(mpMod.generateStarMaze('junior').size === 5 && mpMod.generateStarMaze('junior').keyCount === 1, 'Junior star maze config mismatch');
+    assert(mpMod.generateStarMaze('senior').size === 7 && mpMod.generateStarMaze('senior').keyCount === 3, 'Senior star maze config mismatch');
+
+    // (g) 端到端模拟四大全新战斗题型交互：多选星印 (multi) / 星轨连珠 (sort) / 火眼破妄 (odd_one) / 三阶寻踪 (riddle)
+    liveApp.storage.saveProfile({ ...liveApp.storage.loadProfile(), energy: 8 });
+    // 1. 多选星印 (math Stage 9)
+    liveApp.startCampaignStage({ regionId: 'math', stageIndex: 9 });
+    stepFrames(2);
+    const mq = liveApp.quizScene.questions[0];
+    assert(mq.qType === 'multi', `Expected multi qType on math Stage 9, got ${mq.qType}`);
+    for (const ansIdx of mq.answerIndices) {
+      tapZone(liveApp, `opt-${ansIdx}`);
+      liveApp.tick(0.016, mockCtx);
+    }
+    tapZone(liveApp, 'quiz-multi-submit');
+    assert(liveApp.quizScene.answered && liveApp.quizScene.lastCorrect === true, 'Multi-select question submission failed');
+
+    // 2. 星轨连珠 (general Stage 9) + 撤回交互校验
+    liveApp.storage.saveProfile({ ...liveApp.storage.loadProfile(), energy: 8 });
+    liveApp.startCampaignStage({ regionId: 'general', stageIndex: 9 });
+    stepFrames(2);
+    const sq = liveApp.quizScene.questions[0];
+    assert(sq.qType === 'sort', `Expected sort qType on general Stage 9, got ${sq.qType}`);
+    tapZone(liveApp, `opt-${sq.correctOrderIndices[1]}`);
+    liveApp.tick(0.016, mockCtx);
+    tapZone(liveApp, 'quiz-sort-undo');
+    liveApp.tick(0.016, mockCtx);
+    assert(liveApp.quizScene.sortPicked.length === 0, 'Sort undo button failed');
+    for (const stepOptIdx of sq.correctOrderIndices) {
+      tapZone(liveApp, `opt-${stepOptIdx}`);
+      liveApp.tick(0.016, mockCtx);
+    }
+    assert(liveApp.quizScene.answered && liveApp.quizScene.lastCorrect === true, 'Sort question sequence completion failed');
+
+    // 3. 火眼破妄 (english Stage 9)
+    liveApp.storage.saveProfile({ ...liveApp.storage.loadProfile(), energy: 8 });
+    liveApp.startCampaignStage({ regionId: 'english', stageIndex: 9 });
+    stepFrames(2);
+    const oq = liveApp.quizScene.questions[0];
+    assert(oq.qType === 'odd_one', `Expected odd_one qType on english Stage 9, got ${oq.qType}`);
+    tapZone(liveApp, `opt-${oq.answerIndex}`);
+    assert(liveApp.quizScene.answered && liveApp.quizScene.lastCorrect === true, 'Odd-one-out question tap failed');
+
+    // 4. 三阶寻踪 (general Stage 7) + 线索揭秘与早答加分校验
+    liveApp.storage.saveProfile({ ...liveApp.storage.loadProfile(), energy: 8 });
+    liveApp.startCampaignStage({ regionId: 'general', stageIndex: 7 });
+    stepFrames(2);
+    const rq = liveApp.quizScene.questions[0];
+    assert(rq.qType === 'riddle' && liveApp.quizScene.riddleCluesShown === 1, 'Expected riddle qType starting at clue 1');
+    tapZone(liveApp, 'quiz-next-clue');
+    liveApp.tick(0.016, mockCtx);
+    assert(liveApp.quizScene.riddleCluesShown === 2, 'Manual clue unveil button failed');
+    tapZone(liveApp, `opt-${rq.answerIndex}`);
+    assert(liveApp.quizScene.answered && liveApp.quizScene.lastCorrect === true, 'Riddle question answer failed');
+
+    // 4b. 双匣知识归类 (life Stage 7) 端到端交互校验
+    liveApp.storage.saveProfile({ ...liveApp.storage.loadProfile(), energy: 8 });
+    liveApp.startCampaignStage({ regionId: 'life', stageIndex: 7 });
+    stepFrames(2);
+    const clq = liveApp.quizScene.questions[0];
+    assert(clq.qType === 'classify', `Expected classify qType on life Stage 7, got ${clq.qType}`);
+    for (let ci = 0; ci < clq.options.length; ci++) {
+      const wantB = clq.answerBuckets[ci];
+      tapZone(liveApp, `classify-bucket-${wantB}`);
+      liveApp.tick(0.016, mockCtx);
+      tapZone(liveApp, `opt-${ci}`);
+      liveApp.tick(0.016, mockCtx);
+    }
+    tapZone(liveApp, 'quiz-classify-submit');
+    assert(liveApp.quizScene.answered && liveApp.quizScene.lastCorrect === true, 'Classify dual-chest submission failed');
+
+    // 4c. 巧算星盘 24点 (math Stage 3) + 星象翻牌 (general Stage 8) + 星轨迷宫寻钥 (life Stage 8) 端到端通关校验
+    liveApp.storage.saveProfile({ ...liveApp.storage.loadProfile(), ageTier: 'junior', energy: 8 });
+    liveApp.startCampaignStage({ regionId: 'math', stageIndex: 3 });
+    stepFrames(2);
+    assert(liveApp.mindScene.puzzleKind === 'twenty_four', 'Expected twenty_four on math Stage 3');
+    for (let r = 0; r < liveApp.mindScene.puzzle.rounds.length; r++) {
+      const rd = liveApp.mindScene.puzzle.rounds[r];
+      for (const [idxA, opSym, idxB] of rd.steps) {
+        const opIdx = liveApp.mindScene.puzzle.allowedOps.indexOf(opSym);
+        tapZone(liveApp, `tf-card-${idxA}`);
+        liveApp.tick(0.016, mockCtx);
+        tapZone(liveApp, `tf-op-${opIdx}`);
+        liveApp.tick(0.016, mockCtx);
+        tapZone(liveApp, `tf-card-${idxB}`);
+        liveApp.tick(0.016, mockCtx);
+      }
+    }
+    assert(liveApp.mindScene.finished === true, 'Twenty-four mind trial did not complete cleanly');
+    liveApp.modals.close();
+
+    liveApp.storage.saveProfile({ ...liveApp.storage.loadProfile(), ageTier: 'junior', energy: 8 });
+    liveApp.startCampaignStage({ regionId: 'general', stageIndex: 8 });
+    for (let f = 0; f < 180; f++) liveApp.tick(0.02, mockCtx); // 等待 peek 结束进入 play
+    assert(liveApp.mindScene.puzzleKind === 'memory_flip' && liveApp.mindScene.flipPhase === 'play', 'Memory flip did not enter play phase');
+    const byPair = {};
+    liveApp.mindScene.puzzle.cards.forEach((c, idx) => {
+      byPair[c.pairId] = byPair[c.pairId] || [];
+      byPair[c.pairId].push(idx);
+    });
+    for (const pid of Object.keys(byPair)) {
+      tapZone(liveApp, `flip-card-${byPair[pid][0]}`);
+      liveApp.tick(0.016, mockCtx);
+      tapZone(liveApp, `flip-card-${byPair[pid][1]}`);
+      liveApp.tick(0.016, mockCtx);
+    }
+    assert(liveApp.mindScene.finished === true, 'Memory flip trial did not complete cleanly');
+    liveApp.modals.close();
+
+    liveApp.storage.saveProfile({ ...liveApp.storage.loadProfile(), ageTier: 'middle', energy: 8 });
+    liveApp.startCampaignStage({ regionId: 'life', stageIndex: 8 });
+    stepFrames(2);
+    assert(liveApp.mindScene.puzzleKind === 'star_maze', 'Expected star_maze on life Stage 8');
+    let mazeGuard = 0;
+    while (!liveApp.mindScene.finished && mazeGuard < 60) {
+      mazeGuard++;
+      const step = liveApp.mindScene._computeMazeBestNextStep();
+      assert(step, 'Maze should always have a valid BFS path to keys and exit');
+      tapZone(liveApp, `maze-cell-${step.r}-${step.c}`);
+      liveApp.tick(0.016, mockCtx);
+    }
+    assert(liveApp.mindScene.finished === true, 'Star maze trial did not complete via BFS path');
+    liveApp.modals.close();
+
+    // 5. Boss 三阶段大合击现已融合 >= 4 种不同题型
+    const bossMix = liveApp.gameEngine.getQuizRound({ subject: 'all', ageTier: 'upper', count: 10, questionStyle: 'boss_gauntlet' });
+    const bossMixTypes = new Set(bossMix.map((x) => x.qType));
+    assert(bossMixTypes.size >= 4, `Expected >= 4 distinct qTypes in upgraded Boss gauntlet, got ${bossMixTypes.size}`);
 
     console.log('[OK] WeChat Mini Game 60fps simulation passed (Creator + Pathfinding Walk + Cast Projectile + Match Arc + Drag Alchemy + Boy/Girl Rig Switch)!');
   } finally {

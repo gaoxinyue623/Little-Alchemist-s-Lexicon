@@ -1,785 +1,692 @@
-/**
- * 试炼关卡 2：星盘共鸣阵 (AstrolabeMatchScene)
- * - 上半屏：浮空几何石岛 + 自转黄铜星环仪 + 9 部件骨骼小法师持续引导星辉
- * - 下半屏：刻有星座金线的石刻星盘 + 棱晶石座阵列
- * - 动态反馈：两座配对成功时，实时迸发金色跳跃闪电光弧连线，并化作追踪魔力光球飞入小法师魔杖！
- */
 (function () {
-  const mods = (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES) || {};
-  const bridge = mods.bridge || require('../platform/bridge');
-  const ui = mods.storybookUi || require('../ui/storybookUi');
-  const { MagePuppetRig } = mods.actors || require('../actors/magePuppet');
-  const stageEventCfg = mods.stageEventConfig || require('../../data/stageEventConfig');
-  const trialFeedbackCfg = mods.trialFeedbackConfig || require('../../data/trialFeedbackConfig');
-  const stageStoryCfg = mods.stageStoryConfig || require('../../data/stageStoryConfig');
-
-  class AstrolabeMatchScene {
-    constructor(app) {
-      this.app = app;
-      this.mage = new MagePuppetRig('girl');
-      this.mage.scale = 0.36;
-      this.cards = [];
-      this.firstIdx = -1;
-      this.wrongPair = null;
-      this.wrongTimer = 0;
-      this.hintPair = null;
-      this.hintTimer = 0;
-      this.matchedPairs = 0;
-      this.totalPairs = 4;
-      this.score = 0;
-      this.combo = 0;
-      this.maxCombo = 0;
-      this.timeLeft = 60;
-      this.subject = 'all';
-      this.ageTier = 'junior';
-      this.regionId = null;
-      this.stageIndex = null;
-      this.stageConfig = null;
-      this.astrolabeSpinBoost = 0;
-      this.time = 0;
-      this.cardRects = [];
-      bridge.loadImage('assets/art/sky-stage.jpg');
-      bridge.loadImage('assets/ui/prism-ring.png');
-      bridge.loadImage('assets/ui/prism-core.png');
-    }
-
-    enter(params = {}) {
-      const { storage, gameEngine, audio, camera, vfx } = this.app;
-      const profile = storage.loadProfile();
-      this.subject = params.subject || profile.selectedSubject || 'all';
-      this.ageTier = params.ageTier || profile.ageTier || 'junior';
-      this.regionId = params.regionId || null;
-      this.stageIndex = params.stageIndex || null;
-      this.stageConfig = params.stageConfig || null;
-      const tierMeta = storage.getAgeTierMeta(this.ageTier);
-
-      this.mage.setGender(profile.gender);
-      this.mage.setFacing(1);
-
-      const deck = gameEngine.getMatchBoard({
-        subject: this.subject,
-        ageTier: this.ageTier
-      });
-      this.cards = deck.cards.map((c) => ({ ...c, matched: false }));
-      this.totalPairs = deck.pairCount;
-      this.matchedPairs = 0;
-      this.firstIdx = -1;
-      this.wrongPair = null;
-      this.hintPair = null;
-      this.score = 0;
-      this.combo = 0;
-      this.maxCombo = 0;
-      this.playerMaxHp = profile.playerMaxHp || 3;
-      this.playerHp = this.playerMaxHp;
-      this.shieldActive = false;
-      this.timeLeft = tierMeta.matchSeconds || 60;
-      this.wrongAttempts = [];
-      this.constellation = trialFeedbackCfg.getConstellation(this.subject);
-      const stage7Story = this.stageIndex >= 6
-        ? stageStoryCfg.getStage7ConstellationStory(this.regionId || this.subject, this.ageTier)
-        : '';
-      this.constellationStory = stage7Story || trialFeedbackCfg.getConstellationStory(this.subject, this.ageTier);
-      this.chapterHintLine = this.stageIndex
-        ? stageStoryCfg.getStageOpenLine(this.regionId || this.subject, this.stageIndex)
-        : '';
-      this.halfHintShown = false;
-      this.constellationLinesLit = 0;
-      this.storyOverlay = null;
-      this.lastTickSec = 11;
-      this.stardustScatter = [];
-
-      // 60 关轻量随机变化（迷雾天气 / 星辉祝福）
-      this.stageEvent = params.stageEvent || null;
-      this.eventPresentation = this.stageEvent && this.stageEvent.id !== 'lost_lantern'
-        ? stageEventCfg.getEventPresentation(this.stageEvent, this.ageTier)
-        : null;
-      this.eventBannerTimer = this.eventPresentation ? 2.8 : 0;
-      this.mistVeilTimer = this.stageEvent && this.stageEvent.id === 'mist_weather'
-        ? (this.stageEvent.mistSeconds || 1.0)
-        : 0;
-      this.blessingReady = Boolean(this.stageEvent && this.stageEvent.id === 'star_blessing');
-      if (this.eventPresentation && this.eventPresentation.isJunior && this.eventPresentation.voice && audio && audio.speakPraise) {
-        audio.speakPraise(this.eventPresentation.voice);
-      }
-
-      camera.reset();
-      vfx.clear();
-      if (audio) audio.playBgm('workshop');
-    }
-
-    _triggerHint() {
-      const { storage, audio } = this.app;
-      const unmatched = [];
-      this.cards.forEach((c, idx) => {
-        if (!c.matched) unmatched.push({ c, idx });
-      });
-      if (unmatched.length < 2) return;
-
-      const res = storage.spendCoins(10);
-      if (!res.ok) {
-        this.app.showToast('需 10 魔力水晶点亮星轨指引');
-        return;
-      }
-
-      const first = unmatched[0];
-      const partner = unmatched.find((u) => u.idx !== first.idx && u.c.pairId === first.c.pairId);
-      if (partner) {
-        this.hintPair = [first.idx, partner.idx];
-        this.hintTimer = 1.6;
-        if (audio) audio.playTap();
-        this.app.showToast('星轨已点亮共鸣棱晶！');
-      }
-    }
-
-    _tapCard(idx) {
-      if (this.wrongTimer > 0) return;
-      const card = this.cards[idx];
-      if (!card || card.matched || idx === this.firstIdx) return;
-
-      const { audio, vfx, camera } = this.app;
-      if (audio) audio.playTap();
-
-      if (this.firstIdx === -1) {
-        this.firstIdx = idx;
-        return;
-      }
-
-      const firstCard = this.cards[this.firstIdx];
-      const idxA = this.firstIdx;
-      const idxB = idx;
-      this.firstIdx = -1;
-
-      if (firstCard.pairId === card.pairId) {
-        firstCard.matched = true;
-        card.matched = true;
-        this.matchedPairs++;
-        this.combo++;
-        this.maxCombo = Math.max(this.maxCombo, this.combo);
-        const gain = 25 + this.combo * 6;
-        this.score += gain;
-        if (this.combo >= 2) {
-          this.timeLeft = Math.min(90, this.timeLeft + 3);
-          this.astrolabeSpinBoost = 4.5;
-          vfx.spawnFloatText(this.mage.x + 84, this.mage.y - 110, '+3s 星辉连击加速!', '#FFE87A', 14);
-        }
-
-        if (audio) audio.playMatch();
-        bridge.vibrate(true);
-
-        const rA = this.cardRects[idxA] || { cx: 120, cy: 360 };
-        const rB = this.cardRects[idxB] || { cx: 260, cy: 360 };
-        const muzzle = this.mage.getMuzzleWorldPos();
-
-        this.mage.playCast();
-        const starTotal = Math.max(1, (this.constellation.stars || []).length - 1);
-        this.constellationLinesLit = Math.min(
-          starTotal,
-          Math.ceil((this.matchedPairs / Math.max(1, this.totalPairs)) * starTotal)
-        );
-        vfx.spawnResonanceArc(rA.cx, rA.cy, rB.cx, rB.cy, muzzle.x, muzzle.y, () => {
-          camera.shake(4, 0.14);
-          vfx.spawnFloatText(this.mage.x + 28, this.mage.y - 90, `+${gain} 共鸣!`, '#9CF6FF', 16);
-        });
-
-        if (!this.halfHintShown && this.chapterHintLine && this.matchedPairs >= Math.ceil(this.totalPairs * 0.5)) {
-          this.halfHintShown = true;
-          vfx.spawnFloatText(this.app.runtime.width * 0.5, 110, this.chapterHintLine.slice(0, 18), '#FFE88A', 13);
-        }
-
-        if (this.matchedPairs >= this.totalPairs) {
-          this.constellationLinesLit = starTotal;
-          this.storyOverlay = {
-            name: this.constellation.name,
-            story: this.constellationStory
-          };
-          if (audio) {
-            audio.playWin();
-            if (this.ageTier === 'junior' && audio.speakPraise) {
-              audio.speakPraise(this.constellationStory);
-            }
-          }
-        }
-      } else {
-        this.combo = 0;
-        if (this.blessingReady) {
-          this.blessingReady = false;
-          vfx.spawnBurst(this.mage.x, this.mage.y - 44, 'gold', 20);
-          vfx.spawnFloatText(this.mage.x + 24, this.mage.y - 96, '星辉祝福 · 免扣血!', '#FFE88A', 14);
-        } else if (this.shieldActive) {
-          this.shieldActive = false;
-          vfx.spawnBurst(this.mage.x, this.mage.y - 44, 'cyan', 16);
-          vfx.spawnFloatText(this.mage.x + 24, this.mage.y - 96, '护盾抵挡扣血!', '#9CF6FF', 14);
-        } else {
-          this.playerHp = Math.max(0, this.playerHp - 1);
-          const dustTip = this.ageTier === 'junior' ? '星尘散开啦，再找找' : '星尘散开';
-          vfx.spawnFloatText(this.mage.x + 20, this.mage.y - 96, dustTip, '#CFE9FF', 13.5);
-        }
-        // 配对错误：温柔的「星尘散开」动效，不做过重惩罚感
-        const rA = this.cardRects[idxA] || { cx: 120, cy: 360 };
-        const rB = this.cardRects[idxB] || { cx: 260, cy: 360 };
-        this._spawnStardustScatter(rA.cx, rA.cy);
-        this._spawnStardustScatter(rB.cx, rB.cy);
-        this.wrongAttempts.push({ a: firstCard, b: card });
-        this.wrongPair = [idxA, idxB];
-        this.wrongTimer = 0.42;
-        this.mage.playHit();
-        camera.shake(1.8, 0.12);
-        if (audio) audio.playTap();
-        bridge.vibrate(false);
-        if (this.playerHp <= 0) {
-          this._finish(false);
-        }
-      }
-    }
-
-    /** 失败结算用：最近一次误连的棱晶及其真正的共鸣伙伴；若无误连则取尚未共鸣的一对 */
-    _computeNearMiss() {
-      const attempts = (this.wrongAttempts || []).filter((w) => !w.a.matched);
-      let src = null;
-      let detail = '';
-      if (attempts.length) {
-        const last = attempts[attempts.length - 1];
-        src = last.a;
-        detail = `你把它连到了「${last.b.text}」`;
-      } else {
-        src = this.cards.find((c) => !c.matched) || null;
-        detail = '时间到之前，只差这一对';
-      }
-      if (!src) return null;
-      const partner = this.cards.find((c) => c.pairId === src.pairId && c !== src);
-      if (!partner) return null;
-      return {
-        prompt: `「${src.text}」该和谁共鸣？`,
-        answer: partner.text,
-        explain: src.note || '',
-        detail: `${detail}（已共鸣 ${this.matchedPairs}/${this.totalPairs} 对）`
-      };
-    }
-
-    _spawnStardustScatter(x, y) {
-      const cols = ['#FFF8D6', '#BCEEFF', '#E2D4FF', '#FFFFFF'];
-      for (let i = 0; i < 12; i++) {
-        const a = (Math.PI * 2 * i) / 12 + Math.random() * 0.4;
-        const spd = 28 + Math.random() * 48;
-        this.stardustScatter.push({
-          x,
-          y,
-          vx: Math.cos(a) * spd,
-          vy: Math.sin(a) * spd - 10,
-          r: 2 + Math.random() * 2.5,
-          color: cols[i % cols.length],
-          life: 0,
-          maxLife: 0.55 + Math.random() * 0.25
-        });
-      }
-    }
-
-    _finish(cleared) {
-      if (this.app.modals.activeModal === 'settlement') return;
-      const { storage, audio } = this.app;
-      const timeBonus = cleared ? Math.round(this.timeLeft * 2) : 0;
-      const finalScore = this.score + timeBonus;
-      let stars = cleared && this.playerHp > 0 ? 1 : 0;
-      if (cleared && this.playerHp >= 2 && this.matchedPairs >= Math.ceil(this.totalPairs * 0.75)) stars = 2;
-      if (cleared && this.playerHp >= this.playerMaxHp - 1 && this.timeLeft >= 10) stars = 3;
-
-      const settlement = storage.settleGameSession({
-        mode: 'match',
-        ageTier: this.ageTier,
-        score: finalScore,
-        stars,
-        correctCount: this.matchedPairs,
-        maxCombo: this.maxCombo,
-        regionId: this.regionId,
-        stageIndex: this.stageIndex
-      });
-
-      if (settlement && settlement.newlyCompletedCommissions && settlement.newlyCompletedCommissions.length && this.app.celebrateCommissions) {
-        this.app.celebrateCommissions(settlement.newlyCompletedCommissions);
-      }
-      if (audio) audio.playWin();
-      this.app.modals.openSettlement({
-        title: cleared
-          ? (this.stageConfig ? `${this.stageConfig.code} ${this.stageConfig.name} 通关！` : '星盘棱晶全部共鸣！')
-          : '星盘试炼时间到',
-        stars,
-        mode: 'match',
-        bossKind: (this.stageConfig && this.stageConfig.bossType) || 'crystal_drake',
-        bossName: (this.stageConfig && this.stageConfig.bossName) || '星盘守卫',
-        nearMiss: stars === 0 ? this._computeNearMiss() : null,
-        score: finalScore,
-        correctCount: this.matchedPairs,
-        maxCombo: this.maxCombo,
-        settlement,
-        regionId: this.regionId,
-        stageIndex: this.stageIndex,
-        onNextStage:
-          stars >= 1 && this.regionId && this.stageIndex
-            ? () => this.app.startCampaignStage({ regionId: this.regionId, stageIndex: this.stageIndex + 1 })
-            : null,
-        onReplay: () =>
-          this.regionId && this.stageIndex
-            ? this.app.startCampaignStage({ regionId: this.regionId, stageIndex: this.stageIndex })
-            : this.app.startTrial('match', {
-                subject: this.subject,
-                ageTier: this.ageTier,
-                stageConfig: this.stageConfig
-              })
-      });
-    }
-
-    onPointerDown() {}
-    onPointerMove() {}
-    onPointerUp() {
-      return false;
-    }
-
-    update(dt) {
-      this.time += dt;
-      if (this.astrolabeSpinBoost > 0) {
-        this.astrolabeSpinBoost = Math.max(0, this.astrolabeSpinBoost - dt * 2.8);
-      }
-      if (this.wrongTimer > 0) {
-        this.wrongTimer = Math.max(0, this.wrongTimer - dt);
-        if (this.wrongTimer <= 0) this.wrongPair = null;
-      }
-      if (this.hintTimer > 0) {
-        this.hintTimer = Math.max(0, this.hintTimer - dt);
-        if (this.hintTimer <= 0) this.hintPair = null;
-      }
-      if (this.eventBannerTimer > 0) this.eventBannerTimer = Math.max(0, this.eventBannerTimer - dt);
-      if (this.mistVeilTimer > 0) this.mistVeilTimer = Math.max(0, this.mistVeilTimer - dt);
-      if (this.matchedPairs < this.totalPairs && !this.storyOverlay && !this.app.modals.activeModal) {
-        this.timeLeft = Math.max(0, this.timeLeft - dt);
-        // 限时最后 10 秒：星环加速旋转 + 加速滴答音效
-        if (this.timeLeft <= 10 && this.timeLeft > 0) {
-          this.astrolabeSpinBoost = Math.max(this.astrolabeSpinBoost, 4.0 + (10 - this.timeLeft) * 0.5);
-          const sec = Math.ceil(this.timeLeft);
-          if (sec < this.lastTickSec) {
-            this.lastTickSec = sec;
-            if (this.app.audio && this.app.audio.playTickFast) {
-              this.app.audio.playTickFast(sec);
-            }
-          }
-        }
-        if (this.timeLeft <= 0) {
-          this._finish(false);
-        }
-      }
-      for (let i = this.stardustScatter.length - 1; i >= 0; i--) {
-        const sd = this.stardustScatter[i];
-        sd.life += dt;
-        sd.x += sd.vx * dt;
-        sd.y += sd.vy * dt;
-        sd.vx *= 0.96;
-        sd.vy *= 0.96;
-        if (sd.life >= sd.maxLife) this.stardustScatter.splice(i, 1);
-      }
-      this.mage.update(dt, this.app.vfx);
-    }
-
-    _renderConstellation(ctx, x, y, w, h, fullLit = false) {
-      const c = this.constellation;
-      if (!c || !Array.isArray(c.stars)) return;
-      const pts = c.stars.map((s) => ({ x: x + s.rx * w, y: y + s.ry * h }));
-      const litLines = fullLit ? pts.length - 1 : this.constellationLinesLit || 0;
-
-      ctx.save();
-      for (let i = 0; i < pts.length - 1; i++) {
-        const lit = i < litLines;
-        ctx.strokeStyle = lit ? c.color : 'rgba(255, 255, 255, 0.22)';
-        ctx.lineWidth = lit ? 2.4 : 1.1;
-        if (!lit) ctx.setLineDash([3, 4]);
-        ctx.beginPath();
-        ctx.moveTo(pts[i].x, pts[i].y);
-        ctx.lineTo(pts[i + 1].x, pts[i + 1].y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-      pts.forEach((pt, idx) => {
-        const lit = fullLit || idx <= litLines && litLines > 0;
-        ctx.fillStyle = lit ? '#FFFDF0' : 'rgba(255, 255, 255, 0.45)';
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, lit ? 4.2 : 2.3, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      ctx.restore();
-    }
-
-    render(ctx, hitZones) {
-      const { runtime, camera, vfx } = this.app;
-      const W = runtime.width;
-      const H = runtime.height;
-      const topY = runtime.safeTop;
-      const bannerH = Math.round(H * 0.31);
-
-      // ====== 1. 上半屏浮空岛与旋转星环天穹 ======
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, W, bannerH);
-      ctx.clip();
-      ctx.translate(camera.shakeOffsetX, camera.shakeOffsetY);
-
-      if (!ui.drawCoverImage(ctx, 'assets/art/sky-stage.jpg', 0, 0, W, bannerH, 0.5, 0.36)) {
-        ctx.fillStyle = '#CBE7F2';
-        ctx.fillRect(0, 0, W, bannerH);
-      }
-
-      // 天空持续自转的双层星环与棱晶核
-      const astX = W - 88;
-      const astY = bannerH * 0.48;
-      const ringTex = bridge.getTexture('assets/ui/prism-ring.png');
-      const coreTex = bridge.getTexture('assets/ui/prism-core.png');
-      if (ringTex && ringTex.loaded) {
-        ctx.save();
-        ctx.translate(astX, astY);
-        ctx.rotate(this.time * (0.55 + this.astrolabeSpinBoost * 0.4));
-        ctx.drawImage(ringTex.img, -54, -54, 108, 108);
-        ctx.restore();
-      }
-      hitZones.add('match-astrolabe-tap', astX - 48, astY - 48, 96, 96, () => {
-        this.astrolabeSpinBoost = 6.0;
-        if (this.app.audio) this.app.audio.playTap();
-        vfx.spawnBurst(astX, astY, 'cyan', 16);
-        this.mage.playWin();
-      });
-      if (coreTex && coreTex.loaded) {
-        ctx.save();
-        ctx.translate(astX, astY + Math.sin(this.time * 2.5) * 4);
-        ctx.drawImage(coreTex.img, -34, -34, 68, 68);
-        ctx.restore();
-      }
-
-      // 浮岛崖边引导法术的小法师 + 红心生命值
-      this.mage.x = 104;
-      this.mage.y = bannerH - 14;
-      this.mage.render(ctx);
-
-      for (let h = 0; h < (this.playerMaxHp || 3); h++) {
-        ctx.save();
-        ctx.globalAlpha = h < (this.playerHp || 0) ? 1 : 0.25;
-        ui.drawIcon(ctx, 'assets/ui/heart-ruby.png', 12 + h * 19, topY + 42, 17, 17);
-        ctx.restore();
-      }
-
-      // 魔法道具快捷栏（生命药水 / 护盾 / 沙漏）
-      const mInv = (this.app.storage.loadProfile().inventory) || {};
-      [
-        { id: 'potion_hp', icon: 'assets/ui/potion-red.png', count: mInv.potion_hp || 0 },
-        { id: 'shield_charm', icon: 'assets/ui/potion-blue.png', count: mInv.shield_charm || 0 },
-        { id: 'time_sand', icon: 'assets/ui/hourglass.png', count: mInv.time_sand || 0 }
-      ].forEach((qi, k) => {
-        const qx = W - 112 + k * 34;
-        const qy = topY + 42;
-        ui.roundRectPath(ctx, qx, qy, 28, 28, 8);
-        ctx.fillStyle = qi.count > 0 ? 'rgba(66, 42, 22, 0.85)' : 'rgba(66, 42, 22, 0.4)';
-        ctx.fill();
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = qi.count > 0 ? '#E8C26A' : '#6A5644';
-        ctx.stroke();
-        ui.drawIcon(ctx, qi.icon, qx + 4, qy + 4, 20, 20);
-        ctx.font = '900 9px "PingFang SC", sans-serif';
-        ctx.fillStyle = '#FFF8E8';
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'bottom';
-        ctx.fillText(String(qi.count), qx + 26, qy + 27);
-        hitZones.add(`match-item-${qi.id}`, qx - 2, qy - 2, 32, 32, () => {
-          const { storage, audio } = this.app;
-          if (qi.id === 'potion_hp') {
-            if (this.playerHp >= this.playerMaxHp) return this.app.showToast('生命已满');
-            if (!storage.useInventoryItem('potion_hp').ok) return this.app.showToast('药水不足');
-            this.playerHp = Math.min(this.playerMaxHp, this.playerHp + 1);
-            if (audio) audio.playPour();
-            vfx.spawnFloatText(this.mage.x, this.mage.y - 80, '+1 生命!', '#9AF5B4', 14);
-          } else if (qi.id === 'shield_charm') {
-            if (this.shieldActive) return this.app.showToast('护盾已开启');
-            if (!storage.useInventoryItem('shield_charm').ok) return this.app.showToast('护盾不足');
-            this.shieldActive = true;
-            if (audio) audio.playMatch();
-            vfx.spawnFloatText(this.mage.x, this.mage.y - 80, '护盾开启!', '#9CF6FF', 14);
-          } else if (qi.id === 'time_sand') {
-            if (!storage.useInventoryItem('time_sand').ok) return this.app.showToast('沙漏不足');
-            this.timeLeft = Math.min(99, this.timeLeft + 10);
-            if (audio) audio.playTap();
-            vfx.spawnFloatText(W - 120, topY + 46, '+10s 续命!', '#FFE88A', 14);
-          }
-        });
-      });
-
-      // 小法师魔杖向天空星环发射柔和持续充能光束
-      const mz = this.mage.getMuzzleWorldPos();
-      ctx.save();
-      ctx.strokeStyle = 'rgba(130, 240, 255, 0.52)';
-      ctx.lineWidth = 3 + Math.sin(this.time * 8) * 1;
-      ctx.beginPath();
-      ctx.moveTo(mz.x, mz.y);
-      ctx.quadraticCurveTo((mz.x + astX) * 0.5, Math.min(mz.y, astY) - 24, astX, astY);
-      ctx.stroke();
-      ctx.restore();
-
-      // 天穹星座连线：每配对成功点亮一段星座光弧
-      this._renderConstellation(ctx, 118, topY + 38, W - 216, bannerH - topY - 46);
-
-      ctx.restore();
-
-      // 顶部悬浮控制栏
-      ui.drawWoodPlaque(ctx, 10, topY, 38, 38, 19);
-      ui.drawIcon(ctx, 'assets/ui/wood-back.png', 18, topY + 8, 22, 22);
-      hitZones.add('match-back', 8, topY - 2, 44, 44, () => {
-        if (this.app.audio) this.app.audio.playTap();
-        if (this.regionId) {
-          this.app.openRegionMap(this.regionId, { focusStage: this.stageIndex || 1 });
-        } else {
-          this.app.switchScene('world');
-        }
-      });
-
-      ui.drawWoodPlaque(ctx, 56, topY + 3, 146, 32, 16, { dark: true });
-      ctx.font = '900 11.5px "Songti SC", "PingFang SC", serif';
-      ctx.fillStyle = '#FFF7E5';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`共鸣 ${this.matchedPairs}/${this.totalPairs} · ${this.score}分`, 129, topY + 19);
-
-      ui.drawWoodPlaque(ctx, W - 154, topY + 3, 68, 32, 16, { dark: true });
-      ui.drawIcon(ctx, 'assets/ui/hourglass.png', W - 146, topY + 10, 16, 16);
-      ctx.fillStyle = '#FFE89E';
-      ctx.textAlign = 'left';
-      ctx.fillText(`${Math.ceil(this.timeLeft)}s`, W - 126, topY + 19.5);
-
-      ui.drawGoldButton(ctx, W - 80, topY + 3, 70, 32, '星轨(10)', {
-        fontSize: 11,
-        pressed: hitZones.isPressed('match-hint')
-      });
-      hitZones.add('match-hint', W - 80, topY + 3, 70, 32, () => this._triggerHint());
-
-      // ====== 2. 下半屏石刻星盘阵列 ======
-      const boardY = bannerH;
-      const boardH = H - boardY;
-      const bgGrad = ctx.createLinearGradient(0, boardY, 0, H);
-      bgGrad.addColorStop(0, '#EFE6D4');
-      bgGrad.addColorStop(1, '#DCD0B6');
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, boardY, W, boardH);
-
-      ctx.strokeStyle = '#3B2516';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(0, boardY);
-      ctx.lineTo(W, boardY);
-      ctx.stroke();
-
-      // 石盘底层金色几何星轨装饰环
-      ctx.save();
-      ctx.strokeStyle = 'rgba(212, 168, 86, 0.35)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(W * 0.5, boardY + boardH * 0.48, 138, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(W * 0.5, boardY + boardH * 0.48, 92, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-
-      const cols = this.cards.length > 8 ? 3 : 2;
-      const rows = Math.ceil(this.cards.length / cols);
-      const padX = 16;
-      const padY = 16;
-      const gap = 10;
-      const availW = W - padX * 2;
-      const availH = boardH - padY * 2 - runtime.safeBottom * 0.4;
-      const cardW = (availW - gap * (cols - 1)) / cols;
-      const cardH = Math.min(112, (availH - gap * (rows - 1)) / rows);
-
-      this.cardRects = [];
-
-      this.cards.forEach((card, idx) => {
-        const c = idx % cols;
-        const r = Math.floor(idx / cols);
-        let cx = padX + c * (cardW + gap);
-        const cy = boardY + padY + r * (cardH + gap);
-
-        const isWrong = this.wrongPair && (this.wrongPair[0] === idx || this.wrongPair[1] === idx);
-        const isHint = this.hintPair && (this.hintPair[0] === idx || this.hintPair[1] === idx);
-        const isSel = this.firstIdx === idx;
-
-        if (isWrong) {
-          cx += Math.sin(this.time * 55) * 5;
-        }
-
-        this.cardRects[idx] = { cx: cx + cardW * 0.5, cy: cy + cardH * 0.5 };
-
-        if (card.matched) {
-          ctx.save();
-          ctx.globalAlpha = 0.28;
-          ui.roundRectPath(ctx, cx, cy, cardW, cardH, 13);
-          ctx.fillStyle = '#D6E4CF';
-          ctx.fill();
-          ctx.strokeStyle = '#6B7D65';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-          ctx.restore();
-          return;
-        }
-
-        ctx.save();
-        if (isSel || isHint) {
-          ctx.shadowColor = isHint ? 'rgba(92, 228, 250, 0.95)' : 'rgba(255, 210, 76, 0.95)';
-          ctx.shadowBlur = 14;
-        }
-
-        ui.roundRectPath(ctx, cx, cy + 3, cardW, cardH, 13);
-        ctx.fillStyle = '#75634B';
-        ctx.fill();
-
-        const drawY = isSel ? cy - 2 : cy;
-        ui.roundRectPath(ctx, cx, drawY, cardW, cardH, 13);
-        ctx.fillStyle = isWrong ? '#FBE0D8' : isSel ? '#FFF7D6' : isHint ? '#E5FBFF' : '#FAF3E4';
-        ctx.fill();
-        ctx.shadowBlur = 0;
-        ctx.lineWidth = 2.3;
-        ctx.strokeStyle = isWrong ? '#A13422' : '#4A3120';
-        ctx.stroke();
-
-        // 顶部小棱晶徽记
-        const gemColor = card.side === 'left' ? '#4CB8D4' : '#E59F3C';
-        ctx.fillStyle = gemColor;
-        ctx.beginPath();
-        ctx.moveTo(cx + cardW * 0.5, drawY + 8);
-        ctx.lineTo(cx + cardW * 0.5 + 6, drawY + 16);
-        ctx.lineTo(cx + cardW * 0.5, drawY + 24);
-        ctx.lineTo(cx + cardW * 0.5 - 6, drawY + 16);
-        ctx.closePath();
-        ctx.fill();
-
-        ui.drawWrappedText(ctx, card.text, cx + cardW * 0.5, drawY + 32, cardW - 14, 17, {
-          font: `900 ${cols === 3 ? 13 : 14.5}px "Songti SC", "PingFang SC", serif`,
-          color: '#321F13',
-          align: 'center',
-          maxLines: 3
-        });
-        ctx.restore();
-
-        hitZones.add(`card-${idx}`, cx, cy, cardW, cardH, () => this._tapCard(idx));
-      });
-
-      // 迷雾天气：开局 1 秒薄雾遮罩卡牌区后显现
-      if (this.mistVeilTimer > 0) {
-        const dur = (this.stageEvent && this.stageEvent.mistSeconds) || 1.0;
-        const k = Math.min(1, this.mistVeilTimer / dur);
-        ctx.save();
-        ctx.globalAlpha = Math.min(0.95, 0.35 + k * 0.65);
-        ui.roundRectPath(ctx, 10, gridTop - 4, W - 20, Math.max(160, H - gridTop - 8), 16);
-        ctx.fillStyle = '#E4E9F0';
-        ctx.fill();
-        ctx.font = '900 13px "Songti SC", "PingFang SC", serif';
-        ctx.fillStyle = '#4B5568';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('迷雾缓缓散开中...', W * 0.5, gridTop + 80);
-        ctx.restore();
-      }
-
-      // 柔和星尘散开粒子
-      for (const sd of this.stardustScatter) {
-        const a = Math.max(0, 1 - sd.life / sd.maxLife);
-        ctx.save();
-        ctx.globalAlpha = a * 0.9;
-        ctx.fillStyle = sd.color;
-        ctx.beginPath();
-        ctx.arc(sd.x, sd.y, sd.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      // 全部配对完成：展示「星座小故事」卡片
-      if (this.storyOverlay && !this.app.modals.activeModal) {
-        ctx.save();
-        ctx.fillStyle = 'rgba(18, 24, 46, 0.68)';
-        ctx.fillRect(0, 0, W, H);
-        ctx.restore();
-        hitZones.add('match-story-blocker', 0, 0, W, H, () => {});
-
-        const pw = W - 40;
-        const ph = 310;
-        const px = 20;
-        const py = (H - ph) * 0.5;
-        ui.drawParchmentPanel(ctx, px, py, pw, ph, 20);
-
-        ctx.font = '900 18px "Songti SC", "PingFang SC", serif';
-        ctx.fillStyle = '#321F13';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'top';
-        ctx.fillText(`星座点亮 · ${this.storyOverlay.name}`, W * 0.5, py + 16);
-
-        ui.roundRectPath(ctx, px + 18, py + 48, pw - 36, 110, 14);
-        ctx.fillStyle = '#1E2B4A';
-        ctx.fill();
-        this._renderConstellation(ctx, px + 26, py + 56, pw - 52, 94, true);
-
-        ui.drawWrappedText(ctx, this.storyOverlay.story, px + 22, py + 170, pw - 44, 19, {
-          font: '800 12.5px "Songti SC", "PingFang SC", serif',
-          color: '#3B2516',
-          maxLines: 4
-        });
-
-        ui.drawGoldButton(ctx, W * 0.5 - 74, py + ph - 52, 148, 38, '收下星辉', { fontSize: 13.5 });
-        hitZones.add('match-story-continue', W * 0.5 - 74, py + ph - 52, 148, 38, () => {
-          this.storyOverlay = null;
-          this._finish(true);
-        });
-      }
-
-      if (this.eventBannerTimer > 0 && this.eventPresentation) {
-        const ep = this.eventPresentation;
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, this.eventBannerTimer * 2.2);
-        if (ep.isJunior) {
-          const bw = 112;
-          const bx = (W - bw) * 0.5;
-          const by = bannerH - 44;
-          ui.roundRectPath(ctx, bx, by, bw, 36, 18);
-          ctx.fillStyle = 'rgba(255, 249, 232, 0.96)';
-          ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = '#C8922E';
-          ctx.stroke();
-          ui.drawIcon(ctx, ep.icon, bx + 10, by + 5, 26, 26);
-          ctx.font = '900 13px "Songti SC", "PingFang SC", serif';
-          ctx.fillStyle = '#3B2310';
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(ep.caption, bx + 42, by + 18.5);
-        } else {
-          ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
-          const bw = Math.min(W - 28, ctx.measureText(ep.text).width + 24);
-          const bx = (W - bw) * 0.5;
-          const by = bannerH - 32;
-          ui.roundRectPath(ctx, bx, by, bw, 24, 12);
-          ctx.fillStyle = 'rgba(38, 28, 46, 0.88)';
-          ctx.fill();
-          ctx.lineWidth = 1.4;
-          ctx.strokeStyle = '#FFE08A';
-          ctx.stroke();
-          ctx.fillStyle = '#FFF6E3';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(ep.text, W * 0.5, by + 12.5);
-        }
-        ctx.restore();
-      }
-
-      // 顶层跨区电弧与飞向小法师魔杖的魔力光球
-      vfx.render(ctx);
-    }
-  }
-
-  const exported = { AstrolabeMatchScene };
-  if (typeof globalThis !== 'undefined') {
-    globalThis.FLA_MODULES = globalThis.FLA_MODULES || {};
-    globalThis.FLA_MODULES.astrolabeMatchScene = exported;
-  }
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = exported;
-  }
+const mods = (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES) || {};
+const bridge = mods.bridge || require('../platform/bridge');
+const ui = mods.storybookUi || require('../ui/storybookUi');
+const { MagePuppetRig } = mods.actors || require('../actors/magePuppet');
+const stageEventCfg = mods.stageEventConfig || require('../../data/stageEventConfig');
+const trialFeedbackCfg = mods.trialFeedbackConfig || require('../../data/trialFeedbackConfig');
+const stageStoryCfg = mods.stageStoryConfig || require('../../data/stageStoryConfig');
+class AstrolabeMatchScene {
+constructor(app) {
+this.app = app;
+this.mage = new MagePuppetRig('girl');
+this.mage.scale = 0.36;
+this.cards = [];
+this.firstIdx = -1;
+this.wrongPair = null;
+this.wrongTimer = 0;
+this.hintPair = null;
+this.hintTimer = 0;
+this.matchedPairs = 0;
+this.totalPairs = 4;
+this.score = 0;
+this.combo = 0;
+this.maxCombo = 0;
+this.timeLeft = 60;
+this.subject = 'all';
+this.ageTier = 'junior';
+this.regionId = null;
+this.stageIndex = null;
+this.stageConfig = null;
+this.astrolabeSpinBoost = 0;
+this.time = 0;
+this.cardRects = [];
+bridge.loadImage('assets/art/sky-stage.jpg');
+bridge.loadImage('assets/ui/prism-ring.png');
+bridge.loadImage('assets/ui/prism-core.png');
+}
+enter(params = {}) {
+const { storage, gameEngine, audio, camera, vfx } = this.app;
+const profile = storage.loadProfile();
+this.subject = params.subject || profile.selectedSubject || 'all';
+this.ageTier = params.ageTier || profile.ageTier || 'junior';
+this.regionId = params.regionId || null;
+this.stageIndex = params.stageIndex || null;
+this.stageConfig = params.stageConfig || null;
+const tierMeta = storage.getAgeTierMeta(this.ageTier);
+this.mage.setGender(profile.gender);
+this.mage.setFacing(1);
+const deck = gameEngine.getMatchBoard({
+subject: this.subject,
+ageTier: this.ageTier
+});
+this.cards = deck.cards.map((c) => ({ ...c, matched: false }));
+this.totalPairs = deck.pairCount;
+this.matchedPairs = 0;
+this.firstIdx = -1;
+this.wrongPair = null;
+this.hintPair = null;
+this.score = 0;
+this.combo = 0;
+this.maxCombo = 0;
+this.playerMaxHp = profile.playerMaxHp || 3;
+this.playerHp = this.playerMaxHp;
+this.shieldActive = false;
+this.timeLeft = tierMeta.matchSeconds || 60;
+this.wrongAttempts = [];
+this.constellation = trialFeedbackCfg.getConstellation(this.subject);
+const stage7Story = this.stageIndex >= 6
+? stageStoryCfg.getStage7ConstellationStory(this.regionId || this.subject, this.ageTier)
+: '';
+this.constellationStory = stage7Story || trialFeedbackCfg.getConstellationStory(this.subject, this.ageTier);
+this.chapterHintLine = this.stageIndex
+? stageStoryCfg.getStageOpenLine(this.regionId || this.subject, this.stageIndex)
+: '';
+this.halfHintShown = false;
+this.constellationLinesLit = 0;
+this.storyOverlay = null;
+this.lastTickSec = 11;
+this.stardustScatter = [];
+this.stageEvent = params.stageEvent || null;
+this.eventPresentation = this.stageEvent && this.stageEvent.id !== 'lost_lantern'
+? stageEventCfg.getEventPresentation(this.stageEvent, this.ageTier)
+: null;
+this.eventBannerTimer = this.eventPresentation ? 2.8 : 0;
+this.mistVeilTimer = this.stageEvent && this.stageEvent.id === 'mist_weather'
+? (this.stageEvent.mistSeconds || 1.0)
+: 0;
+this.blessingReady = Boolean(this.stageEvent && this.stageEvent.id === 'star_blessing');
+if (this.eventPresentation && this.eventPresentation.isJunior && this.eventPresentation.voice && audio && audio.speakPraise) {
+audio.speakPraise(this.eventPresentation.voice);
+}
+camera.reset();
+vfx.clear();
+if (audio) audio.playBgm('workshop');
+}
+_triggerHint() {
+const { storage, audio } = this.app;
+const unmatched = [];
+this.cards.forEach((c, idx) => {
+if (!c.matched) unmatched.push({ c, idx });
+});
+if (unmatched.length < 2) return;
+const res = storage.spendCoins(10);
+if (!res.ok) {
+this.app.showToast('需 10 魔力水晶点亮星轨指引');
+return;
+}
+const first = unmatched[0];
+const partner = unmatched.find((u) => u.idx !== first.idx && u.c.pairId === first.c.pairId);
+if (partner) {
+this.hintPair = [first.idx, partner.idx];
+this.hintTimer = 1.6;
+if (audio) audio.playTap();
+this.app.showToast('星轨已点亮共鸣棱晶！');
+}
+}
+_tapCard(idx) {
+if (this.wrongTimer > 0) return;
+const card = this.cards[idx];
+if (!card || card.matched || idx === this.firstIdx) return;
+const { audio, vfx, camera } = this.app;
+if (audio) audio.playTap();
+if (this.firstIdx === -1) {
+this.firstIdx = idx;
+return;
+}
+const firstCard = this.cards[this.firstIdx];
+const idxA = this.firstIdx;
+const idxB = idx;
+this.firstIdx = -1;
+if (firstCard.pairId === card.pairId) {
+firstCard.matched = true;
+card.matched = true;
+this.matchedPairs++;
+this.combo++;
+this.maxCombo = Math.max(this.maxCombo, this.combo);
+const gain = 25 + this.combo * 6;
+this.score += gain;
+if (this.combo >= 2) {
+this.timeLeft = Math.min(90, this.timeLeft + 3);
+this.astrolabeSpinBoost = 4.5;
+vfx.spawnFloatText(this.mage.x + 84, this.mage.y - 110, '+3s 星辉连击加速!', '#FFE87A', 14);
+}
+if (audio) audio.playMatch();
+bridge.vibrate(true);
+const rA = this.cardRects[idxA] || { cx: 120, cy: 360 };
+const rB = this.cardRects[idxB] || { cx: 260, cy: 360 };
+const muzzle = this.mage.getMuzzleWorldPos();
+this.mage.playCast();
+const starTotal = Math.max(1, (this.constellation.stars || []).length - 1);
+this.constellationLinesLit = Math.min(
+starTotal,
+Math.ceil((this.matchedPairs / Math.max(1, this.totalPairs)) * starTotal)
+);
+vfx.spawnResonanceArc(rA.cx, rA.cy, rB.cx, rB.cy, muzzle.x, muzzle.y, () => {
+camera.shake(4, 0.14);
+vfx.spawnFloatText(this.mage.x + 28, this.mage.y - 90, `+${gain} 共鸣!`, '#9CF6FF', 16);
+});
+if (!this.halfHintShown && this.chapterHintLine && this.matchedPairs >= Math.ceil(this.totalPairs * 0.5)) {
+this.halfHintShown = true;
+vfx.spawnFloatText(this.app.runtime.width * 0.5, 110, this.chapterHintLine.slice(0, 18), '#FFE88A', 13);
+}
+if (this.matchedPairs >= this.totalPairs) {
+this.constellationLinesLit = starTotal;
+this.storyOverlay = {
+name: this.constellation.name,
+story: this.constellationStory
+};
+if (audio) {
+audio.playWin();
+if (this.ageTier === 'junior' && audio.speakPraise) {
+audio.speakPraise(this.constellationStory);
+}
+}
+}
+} else {
+this.combo = 0;
+if (this.blessingReady) {
+this.blessingReady = false;
+vfx.spawnBurst(this.mage.x, this.mage.y - 44, 'gold', 20);
+vfx.spawnFloatText(this.mage.x + 24, this.mage.y - 96, '星辉祝福 · 免扣血!', '#FFE88A', 14);
+} else if (this.shieldActive) {
+this.shieldActive = false;
+vfx.spawnBurst(this.mage.x, this.mage.y - 44, 'cyan', 16);
+vfx.spawnFloatText(this.mage.x + 24, this.mage.y - 96, '护盾抵挡扣血!', '#9CF6FF', 14);
+} else {
+this.playerHp = Math.max(0, this.playerHp - 1);
+const dustTip = this.ageTier === 'junior' ? '星尘散开啦，再找找' : '星尘散开';
+vfx.spawnFloatText(this.mage.x + 20, this.mage.y - 96, dustTip, '#CFE9FF', 13.5);
+}
+const rA = this.cardRects[idxA] || { cx: 120, cy: 360 };
+const rB = this.cardRects[idxB] || { cx: 260, cy: 360 };
+this._spawnStardustScatter(rA.cx, rA.cy);
+this._spawnStardustScatter(rB.cx, rB.cy);
+this.wrongAttempts.push({ a: firstCard, b: card });
+this.wrongPair = [idxA, idxB];
+this.wrongTimer = 0.42;
+this.mage.playHit();
+camera.shake(1.8, 0.12);
+if (audio) audio.playTap();
+bridge.vibrate(false);
+if (this.playerHp <= 0) {
+this._finish(false);
+}
+}
+}
+_computeNearMiss() {
+const attempts = (this.wrongAttempts || []).filter((w) => !w.a.matched);
+let src = null;
+let detail = '';
+if (attempts.length) {
+const last = attempts[attempts.length - 1];
+src = last.a;
+detail = `你把它连到了「${last.b.text}」`;
+} else {
+src = this.cards.find((c) => !c.matched) || null;
+detail = '时间到之前，只差这一对';
+}
+if (!src) return null;
+const partner = this.cards.find((c) => c.pairId === src.pairId && c !== src);
+if (!partner) return null;
+return {
+prompt: `「${src.text}」该和谁共鸣？`,
+answer: partner.text,
+explain: src.note || '',
+detail: `${detail}（已共鸣 ${this.matchedPairs}/${this.totalPairs} 对）`
+};
+}
+_spawnStardustScatter(x, y) {
+const cols = ['#FFF8D6', '#BCEEFF', '#E2D4FF', '#FFFFFF'];
+for (let i = 0; i < 12; i++) {
+const a = (Math.PI * 2 * i) / 12 + Math.random() * 0.4;
+const spd = 28 + Math.random() * 48;
+this.stardustScatter.push({
+x,
+y,
+vx: Math.cos(a) * spd,
+vy: Math.sin(a) * spd - 10,
+r: 2 + Math.random() * 2.5,
+color: cols[i % cols.length],
+life: 0,
+maxLife: 0.55 + Math.random() * 0.25
+});
+}
+}
+_finish(cleared) {
+if (this.app.modals.activeModal === 'settlement') return;
+const { storage, audio } = this.app;
+const timeBonus = cleared ? Math.round(this.timeLeft * 2) : 0;
+const finalScore = this.score + timeBonus;
+let stars = cleared && this.playerHp > 0 ? 1 : 0;
+if (cleared && this.playerHp >= 2 && this.matchedPairs >= Math.ceil(this.totalPairs * 0.75)) stars = 2;
+if (cleared && this.playerHp >= this.playerMaxHp - 1 && this.timeLeft >= 10) stars = 3;
+const settlement = storage.settleGameSession({
+mode: 'match',
+ageTier: this.ageTier,
+score: finalScore,
+stars,
+correctCount: this.matchedPairs,
+maxCombo: this.maxCombo,
+regionId: this.regionId,
+stageIndex: this.stageIndex
+});
+if (settlement && settlement.newlyCompletedCommissions && settlement.newlyCompletedCommissions.length && this.app.celebrateCommissions) {
+this.app.celebrateCommissions(settlement.newlyCompletedCommissions);
+}
+if (audio) audio.playWin();
+this.app.modals.openSettlement({
+title: cleared
+? (this.stageConfig ? `${this.stageConfig.code} ${this.stageConfig.name} 通关！` : '星盘棱晶全部共鸣！')
+: '星盘试炼时间到',
+stars,
+mode: 'match',
+bossKind: (this.stageConfig && this.stageConfig.bossType) || 'crystal_drake',
+bossName: (this.stageConfig && this.stageConfig.bossName) || '星盘守卫',
+nearMiss: stars === 0 ? this._computeNearMiss() : null,
+score: finalScore,
+correctCount: this.matchedPairs,
+maxCombo: this.maxCombo,
+settlement,
+regionId: this.regionId,
+stageIndex: this.stageIndex,
+onNextStage:
+stars >= 1 && this.regionId && this.stageIndex
+? () => this.app.startCampaignStage({ regionId: this.regionId, stageIndex: this.stageIndex + 1 })
+: null,
+onReplay: () =>
+this.regionId && this.stageIndex
+? this.app.startCampaignStage({ regionId: this.regionId, stageIndex: this.stageIndex })
+: this.app.startTrial('match', {
+subject: this.subject,
+ageTier: this.ageTier,
+stageConfig: this.stageConfig
+})
+});
+}
+onPointerDown() {}
+onPointerMove() {}
+onPointerUp() {
+return false;
+}
+update(dt) {
+this.time += dt;
+if (this.astrolabeSpinBoost > 0) {
+this.astrolabeSpinBoost = Math.max(0, this.astrolabeSpinBoost - dt * 2.8);
+}
+if (this.wrongTimer > 0) {
+this.wrongTimer = Math.max(0, this.wrongTimer - dt);
+if (this.wrongTimer <= 0) this.wrongPair = null;
+}
+if (this.hintTimer > 0) {
+this.hintTimer = Math.max(0, this.hintTimer - dt);
+if (this.hintTimer <= 0) this.hintPair = null;
+}
+if (this.eventBannerTimer > 0) this.eventBannerTimer = Math.max(0, this.eventBannerTimer - dt);
+if (this.mistVeilTimer > 0) this.mistVeilTimer = Math.max(0, this.mistVeilTimer - dt);
+if (this.matchedPairs < this.totalPairs && !this.storyOverlay && !this.app.modals.activeModal) {
+this.timeLeft = Math.max(0, this.timeLeft - dt);
+if (this.timeLeft <= 10 && this.timeLeft > 0) {
+this.astrolabeSpinBoost = Math.max(this.astrolabeSpinBoost, 4.0 + (10 - this.timeLeft) * 0.5);
+const sec = Math.ceil(this.timeLeft);
+if (sec < this.lastTickSec) {
+this.lastTickSec = sec;
+if (this.app.audio && this.app.audio.playTickFast) {
+this.app.audio.playTickFast(sec);
+}
+}
+}
+if (this.timeLeft <= 0) {
+this._finish(false);
+}
+}
+for (let i = this.stardustScatter.length - 1; i >= 0; i--) {
+const sd = this.stardustScatter[i];
+sd.life += dt;
+sd.x += sd.vx * dt;
+sd.y += sd.vy * dt;
+sd.vx *= 0.96;
+sd.vy *= 0.96;
+if (sd.life >= sd.maxLife) this.stardustScatter.splice(i, 1);
+}
+this.mage.update(dt, this.app.vfx);
+}
+_renderConstellation(ctx, x, y, w, h, fullLit = false) {
+const c = this.constellation;
+if (!c || !Array.isArray(c.stars)) return;
+const pts = c.stars.map((s) => ({ x: x + s.rx * w, y: y + s.ry * h }));
+const litLines = fullLit ? pts.length - 1 : this.constellationLinesLit || 0;
+ctx.save();
+for (let i = 0; i < pts.length - 1; i++) {
+const lit = i < litLines;
+ctx.strokeStyle = lit ? c.color : 'rgba(255, 255, 255, 0.22)';
+ctx.lineWidth = lit ? 2.4 : 1.1;
+if (!lit) ctx.setLineDash([3, 4]);
+ctx.beginPath();
+ctx.moveTo(pts[i].x, pts[i].y);
+ctx.lineTo(pts[i + 1].x, pts[i + 1].y);
+ctx.stroke();
+ctx.setLineDash([]);
+}
+pts.forEach((pt, idx) => {
+const lit = fullLit || idx <= litLines && litLines > 0;
+ctx.fillStyle = lit ? '#FFFDF0' : 'rgba(255, 255, 255, 0.45)';
+ctx.beginPath();
+ctx.arc(pt.x, pt.y, lit ? 4.2 : 2.3, 0, Math.PI * 2);
+ctx.fill();
+});
+ctx.restore();
+}
+render(ctx, hitZones) {
+const { runtime, camera, vfx } = this.app;
+const W = runtime.width;
+const H = runtime.height;
+const topY = runtime.safeTop;
+const bannerH = Math.round(H * 0.31);
+ctx.save();
+ctx.beginPath();
+ctx.rect(0, 0, W, bannerH);
+ctx.clip();
+ctx.translate(camera.shakeOffsetX, camera.shakeOffsetY);
+if (!ui.drawCoverImage(ctx, 'assets/art/sky-stage.jpg', 0, 0, W, bannerH, 0.5, 0.36)) {
+ctx.fillStyle = '#CBE7F2';
+ctx.fillRect(0, 0, W, bannerH);
+}
+const astX = W - 88;
+const astY = bannerH * 0.48;
+const ringTex = bridge.getTexture('assets/ui/prism-ring.png');
+const coreTex = bridge.getTexture('assets/ui/prism-core.png');
+if (ringTex && ringTex.loaded) {
+ctx.save();
+ctx.translate(astX, astY);
+ctx.rotate(this.time * (0.55 + this.astrolabeSpinBoost * 0.4));
+ctx.drawImage(ringTex.img, -54, -54, 108, 108);
+ctx.restore();
+}
+hitZones.add('match-astrolabe-tap', astX - 48, astY - 48, 96, 96, () => {
+this.astrolabeSpinBoost = 6.0;
+if (this.app.audio) this.app.audio.playTap();
+vfx.spawnBurst(astX, astY, 'cyan', 16);
+this.mage.playWin();
+});
+if (coreTex && coreTex.loaded) {
+ctx.save();
+ctx.translate(astX, astY + Math.sin(this.time * 2.5) * 4);
+ctx.drawImage(coreTex.img, -34, -34, 68, 68);
+ctx.restore();
+}
+this.mage.x = 104;
+this.mage.y = bannerH - 14;
+this.mage.render(ctx);
+for (let h = 0; h < (this.playerMaxHp || 3); h++) {
+ctx.save();
+ctx.globalAlpha = h < (this.playerHp || 0) ? 1 : 0.25;
+ui.drawIcon(ctx, 'assets/ui/heart-ruby.png', 12 + h * 19, topY + 42, 17, 17);
+ctx.restore();
+}
+const mInv = (this.app.storage.loadProfile().inventory) || {};
+[
+{ id: 'potion_hp', icon: 'assets/ui/potion-red.png', count: mInv.potion_hp || 0 },
+{ id: 'shield_charm', icon: 'assets/ui/potion-blue.png', count: mInv.shield_charm || 0 },
+{ id: 'time_sand', icon: 'assets/ui/hourglass.png', count: mInv.time_sand || 0 }
+].forEach((qi, k) => {
+const qx = W - 112 + k * 34;
+const qy = topY + 42;
+ui.roundRectPath(ctx, qx, qy, 28, 28, 8);
+ctx.fillStyle = qi.count > 0 ? 'rgba(66, 42, 22, 0.85)' : 'rgba(66, 42, 22, 0.4)';
+ctx.fill();
+ctx.lineWidth = 1.5;
+ctx.strokeStyle = qi.count > 0 ? '#E8C26A' : '#6A5644';
+ctx.stroke();
+ui.drawIcon(ctx, qi.icon, qx + 4, qy + 4, 20, 20);
+ctx.font = '900 9px "PingFang SC", sans-serif';
+ctx.fillStyle = '#FFF8E8';
+ctx.textAlign = 'right';
+ctx.textBaseline = 'bottom';
+ctx.fillText(String(qi.count), qx + 26, qy + 27);
+hitZones.add(`match-item-${qi.id}`, qx - 2, qy - 2, 32, 32, () => {
+const { storage, audio } = this.app;
+if (qi.id === 'potion_hp') {
+if (this.playerHp >= this.playerMaxHp) return this.app.showToast('生命已满');
+if (!storage.useInventoryItem('potion_hp').ok) return this.app.showToast('药水不足');
+this.playerHp = Math.min(this.playerMaxHp, this.playerHp + 1);
+if (audio) audio.playPour();
+vfx.spawnFloatText(this.mage.x, this.mage.y - 80, '+1 生命!', '#9AF5B4', 14);
+} else if (qi.id === 'shield_charm') {
+if (this.shieldActive) return this.app.showToast('护盾已开启');
+if (!storage.useInventoryItem('shield_charm').ok) return this.app.showToast('护盾不足');
+this.shieldActive = true;
+if (audio) audio.playMatch();
+vfx.spawnFloatText(this.mage.x, this.mage.y - 80, '护盾开启!', '#9CF6FF', 14);
+} else if (qi.id === 'time_sand') {
+if (!storage.useInventoryItem('time_sand').ok) return this.app.showToast('沙漏不足');
+this.timeLeft = Math.min(99, this.timeLeft + 10);
+if (audio) audio.playTap();
+vfx.spawnFloatText(W - 120, topY + 46, '+10s 续命!', '#FFE88A', 14);
+}
+});
+});
+const mz = this.mage.getMuzzleWorldPos();
+ctx.save();
+ctx.strokeStyle = 'rgba(130, 240, 255, 0.52)';
+ctx.lineWidth = 3 + Math.sin(this.time * 8) * 1;
+ctx.beginPath();
+ctx.moveTo(mz.x, mz.y);
+ctx.quadraticCurveTo((mz.x + astX) * 0.5, Math.min(mz.y, astY) - 24, astX, astY);
+ctx.stroke();
+ctx.restore();
+this._renderConstellation(ctx, 118, topY + 38, W - 216, bannerH - topY - 46);
+ctx.restore();
+ui.drawWoodPlaque(ctx, 10, topY, 38, 38, 19);
+ui.drawIcon(ctx, 'assets/ui/wood-back.png', 18, topY + 8, 22, 22);
+hitZones.add('match-back', 8, topY - 2, 44, 44, () => {
+if (this.app.audio) this.app.audio.playTap();
+if (this.regionId) {
+this.app.openRegionMap(this.regionId, { focusStage: this.stageIndex || 1 });
+} else {
+this.app.switchScene('world');
+}
+});
+ui.drawWoodPlaque(ctx, 56, topY + 3, 146, 32, 16, { dark: true });
+ctx.font = '900 11.5px "Songti SC", "PingFang SC", serif';
+ctx.fillStyle = '#FFF7E5';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+ctx.fillText(`共鸣 ${this.matchedPairs}/${this.totalPairs} · ${this.score}分`, 129, topY + 19);
+ui.drawWoodPlaque(ctx, W - 154, topY + 3, 68, 32, 16, { dark: true });
+ui.drawIcon(ctx, 'assets/ui/hourglass.png', W - 146, topY + 10, 16, 16);
+ctx.fillStyle = '#FFE89E';
+ctx.textAlign = 'left';
+ctx.fillText(`${Math.ceil(this.timeLeft)}s`, W - 126, topY + 19.5);
+ui.drawGoldButton(ctx, W - 80, topY + 3, 70, 32, '星轨(10)', {
+fontSize: 11,
+pressed: hitZones.isPressed('match-hint')
+});
+hitZones.add('match-hint', W - 80, topY + 3, 70, 32, () => this._triggerHint());
+const boardY = bannerH;
+const boardH = H - boardY;
+const bgGrad = ctx.createLinearGradient(0, boardY, 0, H);
+bgGrad.addColorStop(0, '#EFE6D4');
+bgGrad.addColorStop(1, '#DCD0B6');
+ctx.fillStyle = bgGrad;
+ctx.fillRect(0, boardY, W, boardH);
+ctx.strokeStyle = '#3B2516';
+ctx.lineWidth = 3;
+ctx.beginPath();
+ctx.moveTo(0, boardY);
+ctx.lineTo(W, boardY);
+ctx.stroke();
+ctx.save();
+ctx.strokeStyle = 'rgba(212, 168, 86, 0.35)';
+ctx.lineWidth = 1.6;
+ctx.beginPath();
+ctx.arc(W * 0.5, boardY + boardH * 0.48, 138, 0, Math.PI * 2);
+ctx.stroke();
+ctx.beginPath();
+ctx.arc(W * 0.5, boardY + boardH * 0.48, 92, 0, Math.PI * 2);
+ctx.stroke();
+ctx.restore();
+const cols = this.cards.length > 8 ? 3 : 2;
+const rows = Math.ceil(this.cards.length / cols);
+const padX = 16;
+const padY = 16;
+const gap = 10;
+const availW = W - padX * 2;
+const availH = boardH - padY * 2 - runtime.safeBottom * 0.4;
+const cardW = (availW - gap * (cols - 1)) / cols;
+const cardH = Math.min(112, (availH - gap * (rows - 1)) / rows);
+this.cardRects = [];
+this.cards.forEach((card, idx) => {
+const c = idx % cols;
+const r = Math.floor(idx / cols);
+let cx = padX + c * (cardW + gap);
+const cy = boardY + padY + r * (cardH + gap);
+const isWrong = this.wrongPair && (this.wrongPair[0] === idx || this.wrongPair[1] === idx);
+const isHint = this.hintPair && (this.hintPair[0] === idx || this.hintPair[1] === idx);
+const isSel = this.firstIdx === idx;
+if (isWrong) {
+cx += Math.sin(this.time * 55) * 5;
+}
+this.cardRects[idx] = { cx: cx + cardW * 0.5, cy: cy + cardH * 0.5 };
+if (card.matched) {
+ctx.save();
+ctx.globalAlpha = 0.28;
+ui.roundRectPath(ctx, cx, cy, cardW, cardH, 13);
+ctx.fillStyle = '#D6E4CF';
+ctx.fill();
+ctx.strokeStyle = '#6B7D65';
+ctx.lineWidth = 1.5;
+ctx.stroke();
+ctx.restore();
+return;
+}
+ctx.save();
+if (isSel || isHint) {
+ctx.shadowColor = isHint ? 'rgba(92, 228, 250, 0.95)' : 'rgba(255, 210, 76, 0.95)';
+ctx.shadowBlur = 14;
+}
+ui.roundRectPath(ctx, cx, cy + 3, cardW, cardH, 13);
+ctx.fillStyle = '#75634B';
+ctx.fill();
+const drawY = isSel ? cy - 2 : cy;
+ui.roundRectPath(ctx, cx, drawY, cardW, cardH, 13);
+ctx.fillStyle = isWrong ? '#FBE0D8' : isSel ? '#FFF7D6' : isHint ? '#E5FBFF' : '#FAF3E4';
+ctx.fill();
+ctx.shadowBlur = 0;
+ctx.lineWidth = 2.3;
+ctx.strokeStyle = isWrong ? '#A13422' : '#4A3120';
+ctx.stroke();
+const gemColor = card.side === 'left' ? '#4CB8D4' : '#E59F3C';
+ctx.fillStyle = gemColor;
+ctx.beginPath();
+ctx.moveTo(cx + cardW * 0.5, drawY + 8);
+ctx.lineTo(cx + cardW * 0.5 + 6, drawY + 16);
+ctx.lineTo(cx + cardW * 0.5, drawY + 24);
+ctx.lineTo(cx + cardW * 0.5 - 6, drawY + 16);
+ctx.closePath();
+ctx.fill();
+ui.drawWrappedText(ctx, card.text, cx + cardW * 0.5, drawY + 32, cardW - 14, 17, {
+font: `900 ${cols === 3 ? 13 : 14.5}px "Songti SC", "PingFang SC", serif`,
+color: '#321F13',
+align: 'center',
+maxLines: 3
+});
+ctx.restore();
+hitZones.add(`card-${idx}`, cx, cy, cardW, cardH, () => this._tapCard(idx));
+});
+if (this.mistVeilTimer > 0) {
+const dur = (this.stageEvent && this.stageEvent.mistSeconds) || 1.0;
+const k = Math.min(1, this.mistVeilTimer / dur);
+ctx.save();
+ctx.globalAlpha = Math.min(0.95, 0.35 + k * 0.65);
+ui.roundRectPath(ctx, 10, gridTop - 4, W - 20, Math.max(160, H - gridTop - 8), 16);
+ctx.fillStyle = '#E4E9F0';
+ctx.fill();
+ctx.font = '900 13px "Songti SC", "PingFang SC", serif';
+ctx.fillStyle = '#4B5568';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+ctx.fillText('迷雾缓缓散开中...', W * 0.5, gridTop + 80);
+ctx.restore();
+}
+for (const sd of this.stardustScatter) {
+const a = Math.max(0, 1 - sd.life / sd.maxLife);
+ctx.save();
+ctx.globalAlpha = a * 0.9;
+ctx.fillStyle = sd.color;
+ctx.beginPath();
+ctx.arc(sd.x, sd.y, sd.r, 0, Math.PI * 2);
+ctx.fill();
+ctx.restore();
+}
+if (this.storyOverlay && !this.app.modals.activeModal) {
+ctx.save();
+ctx.fillStyle = 'rgba(18, 24, 46, 0.68)';
+ctx.fillRect(0, 0, W, H);
+ctx.restore();
+hitZones.add('match-story-blocker', 0, 0, W, H, () => {});
+const pw = W - 40;
+const ph = 310;
+const px = 20;
+const py = (H - ph) * 0.5;
+ui.drawParchmentPanel(ctx, px, py, pw, ph, 20);
+ctx.font = '900 18px "Songti SC", "PingFang SC", serif';
+ctx.fillStyle = '#321F13';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'top';
+ctx.fillText(`星座点亮 · ${this.storyOverlay.name}`, W * 0.5, py + 16);
+ui.roundRectPath(ctx, px + 18, py + 48, pw - 36, 110, 14);
+ctx.fillStyle = '#1E2B4A';
+ctx.fill();
+this._renderConstellation(ctx, px + 26, py + 56, pw - 52, 94, true);
+ui.drawWrappedText(ctx, this.storyOverlay.story, px + 22, py + 170, pw - 44, 19, {
+font: '800 12.5px "Songti SC", "PingFang SC", serif',
+color: '#3B2516',
+maxLines: 4
+});
+ui.drawGoldButton(ctx, W * 0.5 - 74, py + ph - 52, 148, 38, '收下星辉', { fontSize: 13.5 });
+hitZones.add('match-story-continue', W * 0.5 - 74, py + ph - 52, 148, 38, () => {
+this.storyOverlay = null;
+this._finish(true);
+});
+}
+if (this.eventBannerTimer > 0 && this.eventPresentation) {
+const ep = this.eventPresentation;
+ctx.save();
+ctx.globalAlpha = Math.min(1, this.eventBannerTimer * 2.2);
+if (ep.isJunior) {
+const bw = 112;
+const bx = (W - bw) * 0.5;
+const by = bannerH - 44;
+ui.roundRectPath(ctx, bx, by, bw, 36, 18);
+ctx.fillStyle = 'rgba(255, 249, 232, 0.96)';
+ctx.fill();
+ctx.lineWidth = 2;
+ctx.strokeStyle = '#C8922E';
+ctx.stroke();
+ui.drawIcon(ctx, ep.icon, bx + 10, by + 5, 26, 26);
+ctx.font = '900 13px "Songti SC", "PingFang SC", serif';
+ctx.fillStyle = '#3B2310';
+ctx.textAlign = 'left';
+ctx.textBaseline = 'middle';
+ctx.fillText(ep.caption, bx + 42, by + 18.5);
+} else {
+ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
+const bw = Math.min(W - 28, ctx.measureText(ep.text).width + 24);
+const bx = (W - bw) * 0.5;
+const by = bannerH - 32;
+ui.roundRectPath(ctx, bx, by, bw, 24, 12);
+ctx.fillStyle = 'rgba(38, 28, 46, 0.88)';
+ctx.fill();
+ctx.lineWidth = 1.4;
+ctx.strokeStyle = '#FFE08A';
+ctx.stroke();
+ctx.fillStyle = '#FFF6E3';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+ctx.fillText(ep.text, W * 0.5, by + 12.5);
+}
+ctx.restore();
+}
+vfx.render(ctx);
+}
+}
+const exported = { AstrolabeMatchScene };
+if (typeof globalThis !== 'undefined') {
+globalThis.FLA_MODULES = globalThis.FLA_MODULES || {};
+globalThis.FLA_MODULES.astrolabeMatchScene = exported;
+}
+if (typeof module !== 'undefined' && module.exports) {
+module.exports = exported;
+}
 })();

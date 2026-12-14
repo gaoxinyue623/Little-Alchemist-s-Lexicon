@@ -169,10 +169,17 @@
       this.theaterVfx.clear();
       if (kind === 'fail') this.settleMage.playHit();
       else this.settleMage.playWin();
-      // 6-8 岁低龄段：结算小剧场同步语音朗读鼓励语，减少认字压力
-      const profileNow = storage.loadProfile();
-      if (profileNow.ageTier === 'junior' && this.theater.line && this.app.audio && this.app.audio.speakPraise) {
-        this.app.audio.speakPraise(this.theater.line);
+      // 结算小剧场同步播放拟人化小女孩情感庆祝/鼓励语音
+      if (this.app.audio && this.app.audio.speakPraise) {
+        const settleHint =
+          kind === 'three'
+            ? 'settle_3star'
+            : kind === 'two'
+            ? 'settle_2star'
+            : kind === 'one'
+            ? 'settle_1star'
+            : 'settle_fail';
+        this.app.audio.speakPraise(this.theater.line, settleHint);
       }
     }
 
@@ -371,7 +378,7 @@
 
       ctx.font = '700 12px "Songti SC", "PingFang SC", serif';
       ctx.fillStyle = '#6E543C';
-      ctx.fillText('选择你的小法师形象与试炼境界（默认小女孩）', W * 0.5, py + 43);
+      ctx.fillText('选择你的小法师形象与所在年级（默认小女孩）', W * 0.5, py + 43);
 
       // 男女小法师动态骨骼立绘卡片
       const cardW = (pw - 36) * 0.5;
@@ -457,11 +464,13 @@
         });
       });
 
-      // 分龄试炼境界选择
+      // 四档年级难度选择
       const ageY = nameY + 54;
-      const pillW = (pw - 28 - 12) / 3;
+      const tierCount = storage.AGE_TIERS.length;
+      const tierGap = 5;
+      const pillW = (pw - 28 - tierGap * (tierCount - 1)) / tierCount;
       storage.AGE_TIERS.forEach((t, i) => {
-        const ax = px + 14 + i * (pillW + 6);
+        const ax = px + 14 + i * (pillW + tierGap);
         const on = this.draftAgeTier === t.id;
         ui.roundRectPath(ctx, ax, ageY, pillW, 42, 10);
         ctx.fillStyle = on ? '#7A512D' : '#EAD8B7';
@@ -470,13 +479,13 @@
         ctx.strokeStyle = on ? '#382417' : '#8E6A45';
         ctx.stroke();
 
-        ctx.font = '900 12px "Songti SC", "PingFang SC", serif';
+        ctx.font = '900 11.5px "Songti SC", "PingFang SC", serif';
         ctx.fillStyle = on ? '#FFF6E3' : '#4E3723';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         ctx.fillText(t.label, ax + pillW * 0.5, ageY + 7);
-        ctx.font = '700 10px "Songti SC", "PingFang SC", serif';
-        ctx.fillText(t.badge, ax + pillW * 0.5, ageY + 23);
+        ctx.font = '700 9.5px "Songti SC", "PingFang SC", serif';
+        ctx.fillText(t.badge, ax + pillW * 0.5, ageY + 24);
 
         hitZones.add(`draft-age-${t.id}`, ax, ageY, pillW, 42, () => {
           this.draftAgeTier = t.id;
@@ -756,7 +765,7 @@
         py + 220
       );
       ctx.fillText(
-        `已收录怪兽图鉴：${(profile.defeatedMonsters || []).length}/6  |  总星辉：${profile.stars}`,
+        `当前年级：${storage.getAgeTierMeta(profile.ageTier).label}  |  怪兽图鉴：${(profile.defeatedMonsters || []).length}/${storage.MONSTER_BESTIARY.length}  |  星辉：${profile.stars}`,
         px + 32,
         py + 242
       );

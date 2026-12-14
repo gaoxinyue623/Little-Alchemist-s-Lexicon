@@ -785,6 +785,9 @@
       if (ageTier === 'middle') {
         this.kind = 'crystal_drake';
         this.name = '星环虹晶兽';
+      } else if (ageTier === 'upper') {
+        this.kind = 'clockwork_gear';
+        this.name = '奇巧发条傀儡';
       } else if (ageTier === 'senior') {
         this.kind = 'golem';
         this.name = '古林岩巨像';

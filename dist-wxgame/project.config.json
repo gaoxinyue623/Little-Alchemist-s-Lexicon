@@ -4,24 +4,10 @@
     "urlCheck": false,
     "es6": true,
     "enhance": true,
-    "minified": true,
-    "babelSetting": {
-      "ignore": [],
-      "disablePlugins": [],
-      "outputPath": ""
-    }
+    "minified": true
   },
   "compileType": "game",
-  "libVersion": "3.18.2",
+  "libVersion": "3.3.4",
   "appid": "wxe252266fdee7343b",
-  "projectname": "小法师炼词记",
-  "packOptions": {
-    "ignore": [],
-    "include": []
-  },
-  "condition": {},
-  "editorSetting": {
-    "tabIndent": "insertSpaces",
-    "tabSize": 2
-  }
+  "projectname": "小法师炼词记"
 }

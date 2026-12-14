@@ -1,13 +1,14 @@
 /**
- * 语文诗词与科学百科通识分级题库
- * junior: 6-8岁（启蒙古诗、生活安全常识、大自然观察）
- * middle: 9-11岁（唐诗宋词、四字成语、地理天文与科学现象）
- * senior: 12-15岁（古文名篇、历史典故、物理化学与人文百科）
+ * 语文诗词与科学百科通识四档年级题库
+ * junior: 一二年级（启蒙古诗、生活安全常识、大自然观察）
+ * middle: 三四年级（中年级唐诗、寓言成语、四大发明与自然现象）
+ * upper : 五六年级（高年级诗词、四大名著、丝路历史与生命地理百科）
+ * senior: 初中（古文名篇、史学经典、诸子百家与物化原理）
  */
 
 (function () {
 const QUIZ = [
-  // === 6-8岁 (junior) ===
+  // === 一二年级 (junior) ===
   {
     id:'ge_j_q1',
     subject:'general',
@@ -54,7 +55,7 @@ const QUIZ = [
     answerText:'爱惜粮食，不浪费',
     explain:'《悯农》描绘了农民耕作的辛劳，提醒我们珍惜每一粒粮食。'},
 
-  // === 9-11岁 (middle) ===
+  // === 三四年级 (middle) ===
   {
     id:'ge_m_q1',
     subject:'general',
@@ -74,14 +75,14 @@ const QUIZ = [
     answerText:'木星',
     explain:'木星是太阳系中体积和质量最大的气态巨行星，体积可容纳约 1300 个地球。'},
   {
-    id:'ge_m_q3',
+    id:'ge_m_q6',
     subject:'general',
     ageTier:'middle',
-    prompt:'成语“温故知新”的意思最接近下列哪一项？',
-    subPrompt:'成语积累 · 论语名言',
-    options: ['复习旧知识从而获得新体会','喜欢温暖的旧衣服','知道今天天气变化','只学新课不看旧书'],
-    answerText:'复习旧知识从而获得新体会',
-    explain:'出自《论语》“温故而知新，可以为师矣”，“故”指学过的旧知识。'},
+    prompt:'寓言成语“亡羊补牢”告诉我们什么道理？',
+    subPrompt:'三年级寓言故事 · 成语智慧',
+    options: ['出了差错及时补救还不算晚','丢了羊就不用再修羊圈了','做事情要越快越好','每天都要去放羊'],
+    answerText:'出了差错及时补救还不算晚',
+    explain:'“亡羊补牢，为时未晚”，比喻犯错后及时发现并修补，就能防止继续受损失。'},
   {
     id:'ge_m_q4',
     subject:'general',
@@ -101,13 +102,60 @@ const QUIZ = [
     answerText:'0℃',
     explain:'标准大气压下，水的冰点为 0℃，沸点为 100℃，人体正常体温约 37℃。'},
 
-  // === 12-15岁 (senior) ===
+  // === 五六年级 (upper) ===
+  {
+    id:'ge_m_q3',
+    subject:'general',
+    ageTier:'upper',
+    prompt:'成语“温故知新”的意思最接近下列哪一项？',
+    subPrompt:'成语积累 · 论语名言',
+    options: ['复习旧知识从而获得新体会','喜欢温暖的旧衣服','知道今天天气变化','只学新课不看旧书'],
+    answerText:'复习旧知识从而获得新体会',
+    explain:'出自《论语》“温故而知新，可以为师矣”，“故”指学过的旧知识。'},
+  {
+    id:'ge_s_q3',
+    subject:'general',
+    ageTier:'upper',
+    prompt:'开辟了陆上“丝绸之路”、出使西域的西汉使者是谁？',
+    subPrompt:'中国古代史 · 中外交流',
+    options: ['张骞','郑和','玄奘','鉴真'],
+    answerText:'张骞',
+    explain:'汉武帝时期张骞出使西域，促进了汉朝与西域各国的往来，奠定了丝绸之路基础。'},
+  {
+    id:'ge_s_q4',
+    subject:'general',
+    ageTier:'upper',
+    prompt:'绿色植物通过光合作用吸收二氧化碳，并释放出哪种气体？',
+    subPrompt:'生命科学 · 光合作用',
+    options: ['氧气','氮气','氢气','氦气'],
+    answerText:'氧气',
+    explain:'光合作用利用光能将二氧化碳和水转化为有机物，并释放氧气维持碳氧平衡。'},
+  {
+    id:'ge_s_q5',
+    subject:'general',
+    ageTier:'upper',
+    prompt:'成语“破釜沉舟”与历史上哪位人物的巨鹿之战有关？',
+    subPrompt:'历史典故 · 成语溯源',
+    options: ['项羽','刘邦','韩信','勾践'],
+    answerText:'项羽',
+    explain:'巨鹿之战中项羽下令砸破做饭的锅（釜）、凿沉渡船，以示必胜决心。'},
+  {
+    id:'ge_u_q1',
+    subject:'general',
+    ageTier:'upper',
+    prompt:'五年级名著阅读《草船借箭》中，巧借大雾向曹军“借”十万支箭的是谁？',
+    subPrompt:'古典名著 · 《三国演义》',
+    options: ['诸葛亮','周瑜','鲁肃','黄盖'],
+    answerText:'诸葛亮',
+    explain:'诸葛亮通晓天文气象，算准江上大雾，用草把子船智取曹营十万支箭。'},
+
+  // === 初中 (senior) ===
   {
     id:'ge_s_q1',
     subject:'general',
     ageTier:'senior',
     prompt:'“先天下之忧而忧，后天下之乐而乐”出自哪篇千古名文？',
-    subPrompt:'古文经典 · 宋代文学',
+    subPrompt:'初中古文经典 · 宋代文学',
     options: ['范仲淹《岳阳楼记》','欧阳修《醉翁亭记》','王勃《滕王阁序》','柳宗元《小石潭记》'],
     answerText:'范仲淹《岳阳楼记》',
     explain:'出自北宋范仲淹《岳阳楼记》，体现了心系天下的家国情怀。'},
@@ -121,32 +169,32 @@ const QUIZ = [
     answerText:'光速远大于声速',
     explain:'闪电和雷声同时产生，但光速约 3×10⁸ m/s，远快于空气中约 340 m/s 的声速。'},
   {
-    id:'ge_s_q3',
+    id:'ge_s_q6',
     subject:'general',
     ageTier:'senior',
-    prompt:'开辟了陆上“丝绸之路”、出使西域的西汉使者是谁？',
-    subPrompt:'中国古代史 · 中外交流',
-    options: ['张骞','郑和','玄奘','鉴真'],
-    answerText:'张骞',
-    explain:'汉武帝时期张骞出使西域，促进了汉朝与西域各国的往来，奠定了丝绸之路基础。'},
+    prompt:'被鲁迅誉为“史家之绝唱，无韵之《离骚》”的我国第一部纪传体通史是？',
+    subPrompt:'史学经典 · 司马迁',
+    options: ['《史记》','《资治通鉴》','《汉书》','《左传》'],
+    answerText:'《史记》',
+    explain:'西汉司马迁所著《史记》记载了从黄帝到汉武帝约三千年的历史，为第一部纪传体通史。'},
   {
-    id:'ge_s_q4',
+    id:'ge_s_q7',
     subject:'general',
     ageTier:'senior',
-    prompt:'绿色植物通过光合作用吸收二氧化碳，并释放出哪种气体？',
-    subPrompt:'生物与化学 · 光合作用',
-    options: ['氧气','氮气','氢气','氦气'],
-    answerText:'氧气',
-    explain:'光合作用利用光能将二氧化碳和水转化为有机物，并释放氧气维持碳氧平衡。'},
+    prompt:'“落霞与孤鹜齐飞，秋水共长天一色”描写的是江南三大名楼中的哪一座？',
+    subPrompt:'王勃名篇 · 文化地理',
+    options: ['江西南昌滕王阁','湖北武汉黄鹤楼','湖南岳阳岳阳楼','山西永济鹳雀楼'],
+    answerText:'江西南昌滕王阁',
+    explain:'出自初唐王勃《滕王阁序》，滕王阁坐落于江西南昌赣江之滨。'},
   {
-    id:'ge_s_q5',
+    id:'ge_s_q8',
     subject:'general',
     ageTier:'senior',
-    prompt:'成语“破釜沉舟”与历史上哪位人物的巨鹿之战有关？',
-    subPrompt:'历史典故 · 成语溯源',
-    options: ['项羽','刘邦','韩信','勾践'],
-    answerText:'项羽',
-    explain:'巨鹿之战中项羽下令砸破做饭的锅（釜）、凿沉渡船，以示必胜决心。'}
+    prompt:'战国“百家争鸣”中，主张“兼爱、非攻”的思想学派是？',
+    subPrompt:'先秦诸子 · 思想文化史',
+    options: ['墨家','儒家','道家','法家'],
+    answerText:'墨家',
+    explain:'墨子创立的墨家学派提倡“兼爱”（无差别的爱）与“非攻”（反对不义战争）。'}
 ];
 
 const MATCH = [
@@ -167,14 +215,23 @@ const MATCH = [
   { id:'ge_m_m6', subject:'general', ageTier:'middle', left:'地球自转一圈', right:'约 24 小时（一天）', note:'地理常识'},
   { id:'ge_m_m7', subject:'general', ageTier:'middle', left:'造纸术改进者', right:'东汉蔡伦', note:'历史科技人物'},
 
-  // senior
+  // upper (五六年级)
+  { id:'ge_s_m2', subject:'general', ageTier:'upper', left:'海内存知己', right:'天涯若比邻', note:'王勃《送杜少府之任蜀州》'},
+  { id:'ge_s_m6', subject:'general', ageTier:'upper', left:'卧薪尝胆', right:'越王勾践发愤图强', note:'春秋历史典故'},
+  { id:'ge_u_m1', subject:'general', ageTier:'upper', left:'春风又绿江南岸', right:'明月何时照我还', note:'王安石《泊船瓜洲》'},
+  { id:'ge_u_m2', subject:'general', ageTier:'upper', left:'少壮不努力', right:'老大徒伤悲', note:'汉乐府《长歌行》'},
+  { id:'ge_u_m3', subject:'general', ageTier:'upper', left:'王冕《墨梅》', right:'只留清气满乾坤', note:'借梅抒发高洁志向'},
+  { id:'ge_u_m4', subject:'general', ageTier:'upper', left:'活字印刷术发明者', right:'北宋毕昇', note:'古代重大科技发明'},
+  { id:'ge_u_m5', subject:'general', ageTier:'upper', left:'世界屋脊', right:'青藏高原', note:'平均海拔超4000米'},
+
+  // senior (初中)
   { id:'ge_s_m1', subject:'general', ageTier:'senior', left:'会当凌绝顶', right:'一览众山小', note:'杜甫《望岳》'},
-  { id:'ge_s_m2', subject:'general', ageTier:'senior', left:'海内存知己', right:'天涯若比邻', note:'王勃《送杜少府之任蜀州》'},
   { id:'ge_s_m3', subject:'general', ageTier:'senior', left:'长风破浪会有时', right:'直挂云帆济沧海', note:'李白《行路难》'},
   { id:'ge_s_m4', subject:'general', ageTier:'senior', left:'化学符号 O₂', right:'氧气', note:'常见气体化学式'},
   { id:'ge_s_m5', subject:'general', ageTier:'senior', left:'化学符号 CO₂', right:'二氧化碳', note:'温室气体与光合原料'},
-  { id:'ge_s_m6', subject:'general', ageTier:'senior', left:'卧薪尝胆', right:'越王勾践发愤图强', note:'春秋历史典故'},
-  { id:'ge_s_m7', subject:'general', ageTier:'senior', left:'牛顿第一定律', right:'惯性定律', note:'经典力学基础'}
+  { id:'ge_s_m7', subject:'general', ageTier:'senior', left:'牛顿第一定律', right:'惯性定律', note:'经典力学基础'},
+  { id:'ge_s_m8', subject:'general', ageTier:'senior', left:'沉舟侧畔千帆过', right:'病树前头万木春', note:'刘禹锡《酬乐天》'},
+  { id:'ge_s_m9', subject:'general', ageTier:'senior', left:'先天下之忧而忧', right:'后天下之乐而乐', note:'范仲淹《岳阳楼记》'}
 ];
 
 const SPELL = [
@@ -208,7 +265,7 @@ const SPELL = [
     distractors: ['高','山'],
     explain:'“欲穷千里目，更上一层楼”鼓励我们不断进步、站得更高看得更远。'},
 
-  // middle
+  // middle (三四年级)
   {
     id:'ge_m_s1',
     subject:'general',
@@ -229,26 +286,46 @@ const SPELL = [
     displayJoiner: ' → ',
     explain:'太阳系行星由近及远：水星、金星、地球、火星、木星、土星、天王星、海王星。'},
   {
-    id:'ge_m_s3',
+    id:'ge_m_s4',
     subject:'general',
     ageTier:'middle',
+    title:'拼出李白《望庐山瀑布》名句',
+    hint:'7 个字：飞流直下______',
+    tokens: ['飞','流','直','下','三','千','尺'],
+    distractors: ['万','丈'],
+    explain:'“飞流直下三千尺，疑是银河落九天”生动写出了庐山瀑布的雄伟气势。'},
+
+  // upper (五六年级)
+  {
+    id:'ge_m_s3',
+    subject:'general',
+    ageTier:'upper',
     title:'拼出王安石《泊船瓜洲》名句',
     hint:'7 个字：春风又绿______',
     tokens: ['春','风','又','绿','江','南','岸'],
     distractors: ['吹','北'],
     explain:'“春风又绿江南岸，明月何时照我还”中的“绿”字是千古锤炼字眼的典范。'},
-
-  // senior
   {
     id:'ge_s_s1',
     subject:'general',
-    ageTier:'senior',
+    ageTier:'upper',
     title:'按朝代先后顺序排列以下四个历史时期',
-    hint:'唐宋元明清之前的脉络：秦汉 → 唐 → 宋 → 明',
+    hint:'秦汉 → 唐 → 宋 → 明',
     tokens: ['秦朝','唐朝','宋朝','明朝'],
     distractors: ['清朝'],
     displayJoiner: ' → ',
-    explain:'主要朝代顺序：夏商与西周，东周分两段，春秋和战国，一统秦两汉，三分魏蜀吴，二晋前后延，南北朝并立，隋唐五代传，宋元明清后。'},
+    explain:'主要朝代顺序：夏商与西周，东周分两段，春秋和战国，一统秦两汉，隋唐宋元明清。'},
+  {
+    id:'ge_u_s1',
+    subject:'general',
+    ageTier:'upper',
+    title:'拼出高适《别董大》豪迈送别名句',
+    hint:'7 个字：“莫愁前路无知己”的下一句',
+    tokens: ['天','下','谁','人','不','识','君'],
+    distractors: ['知','故'],
+    explain:'“莫愁前路无知己，天下谁人不识君”充满昂扬乐观的送别豪情。'},
+
+  // senior (初中)
   {
     id:'ge_s_s2',
     subject:'general',
@@ -266,7 +343,16 @@ const SPELL = [
     hint:'6 个字，写出它的对称下句',
     tokens: ['思','而','不','学','则','殆'],
     distractors: ['罔','知'],
-    explain:'“学而不思则罔，思而不学则殆”阐明了学习与思考必须相辅相成。'}
+    explain:'“学而不思则罔，思而不学则殆”阐明了学习与思考必须相辅相成。'},
+  {
+    id:'ge_s_s4',
+    subject:'general',
+    ageTier:'senior',
+    title:'拼出杜甫《望岳》登顶抒怀名句',
+    hint:'5 个字，“会当凌绝顶”的下一句',
+    tokens: ['一','览','众','山','小'],
+    distractors: ['高','低'],
+    explain:'“会当凌绝顶，一览众山小”抒发了不怕困难、敢于攀登绝顶俯视一切的雄心。'}
 ];
 
 const generalBankExport = {

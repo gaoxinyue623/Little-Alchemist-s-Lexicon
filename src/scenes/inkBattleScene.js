@@ -165,7 +165,15 @@
       this.chestBounce = 0;
       this.optAnimTimer = 0;
       this.optRects = [];
-      this.maxTime = this.questionStyle === 'judge' ? Math.max(10, (tierMeta.quizSeconds || 16) - 4) : (tierMeta.quizSeconds || 16);
+      this.baseQuizSeconds = tierMeta.quizSeconds || 16;
+      this.maxTime = this.questionStyle === 'judge' ? Math.max(10, this.baseQuizSeconds - 4) : this.baseQuizSeconds;
+      this.multiPicked = {};
+      this.sortPicked = [];
+      this.classifyPicked = {};
+      this.classifyLocked = {};
+      this.activeClassifyBucket = 0;
+      this.riddleCluesShown = 1;
+      this.riddleClueTimer = 0;
       this.freeHints = 1;
       this.manaCharge = 0;
       this.doubleScoreNext = false;
@@ -263,6 +271,26 @@
       this.selectedIdx = -1;
       this.lastCorrect = false;
       this.hiddenMap = {};
+      this.multiPicked = {};
+      this.sortPicked = [];
+      this.classifyPicked = {};
+      this.classifyLocked = {};
+      this.activeClassifyBucket = 0;
+      this.riddleCluesShown = 1;
+      this.riddleClueTimer = 0;
+      const curQ = this.questions[i];
+      const baseSec = this.baseQuizSeconds || 16;
+      const qt = (curQ && curQ.qType) || this.questionStyle;
+      this.maxTime =
+        qt === 'judge'
+          ? Math.max(10, baseSec - 4)
+          : qt === 'classify'
+          ? baseSec + 6
+          : qt === 'multi' || qt === 'sort'
+          ? baseSec + 5
+          : qt === 'riddle'
+          ? baseSec + 4
+          : baseSec;
       this.timeLeft = this.maxTime;
       this.spiritBoostUsed = false;
       this.mistVeilTimer = this.stageEvent && this.stageEvent.id === 'mist_weather'
@@ -338,7 +366,7 @@
       return line;
     }
 
-    /** 命中飘字：按年龄段突出不同信息 */
+    /** 命中飘字：按年级段突出不同信息 */
     _spawnHitFloat(gain, wasDouble, isCrit) {
       const { vfx } = this.app;
       const fb = this.fb;
@@ -349,6 +377,13 @@
           vfx.spawnFloatText(bx, by - 6, `${wasDouble ? '双倍暴击' : '暴击'} ${gain}`, '#FF9A5C', fb.floatSize + 5);
         } else {
           vfx.spawnFloatText(bx, by, `${gain}`, '#FFE47A', fb.floatSize);
+        }
+      } else if (this.ageTier === 'upper') {
+        if (isCrit) {
+          vfx.spawnFloatText(bx, by - 5, `${wasDouble ? '双倍速破' : '速破暴击'} +${gain}`, '#FFAE6B', fb.floatSize + 4);
+        } else {
+          const text = wasDouble ? `双倍破障 +${gain}` : this.combo >= 2 ? `连击 x${this.combo}` : `破障 +${gain}`;
+          vfx.spawnFloatText(bx, by, text, this.combo >= BATTLE_FEEDBACK.combo.ringThreshold ? '#8CF4FF' : '#FFE47A', fb.floatSize + (this.combo >= 3 ? 3 : 0));
         }
       } else if (this.ageTier === 'middle') {
         const text = wasDouble ? `双倍破障 +${gain}` : this.combo >= 2 ? `连击 x${this.combo}` : `破障 +${gain}`;
@@ -429,7 +464,10 @@
       this.manaCharge = 0;
       this.doubleScoreNext = true;
       this.score += 50;
-      if (audio) audio.playCast();
+      if (audio) {
+        audio.playCast();
+        if (audio.speakPraise) audio.speakPraise('嘿呀！双倍星辉，破除迷雾！', 'ultimate_cast');
+      }
       bridge.vibrate(false);
       this.bossBubble = '呜哇！星辉奥义太耀眼了！';
       this.bossBubbleTimer = 2.2;
@@ -469,6 +507,10 @@
         this.app.showToast('真伪辨识仅两印对决，无需驱散伪咒！');
         return;
       }
+      if (q.qType === 'sort' && this.sortPicked.length >= 2) {
+        this.app.showToast('星轨已点亮过半，顺势连完最后一程吧！');
+        return;
+      }
 
       if (this.freeHints <= 0) {
         const res = storage.spendCoins(15);
@@ -480,6 +522,41 @@
         this.freeHints--;
       }
 
+      if (q.qType === 'sort' && Array.isArray(q.correctOrderIndices)) {
+        this.hiddenMap._sortHintUsed = true;
+        this.sortPicked = q.correctOrderIndices.slice(0, 2);
+        if (audio) audio.playTap();
+        this.app.showToast('星轨指引：已自动锁定前 2 步正确符牌！');
+        return;
+      }
+
+      if (q.qType === 'classify' && Array.isArray(q.answerBuckets)) {
+        this.hiddenMap._classifyHintUsed = true;
+        for (let k = 0; k < Math.min(2, q.answerBuckets.length); k++) {
+          this.classifyPicked[k] = q.answerBuckets[k];
+          this.classifyLocked[k] = true;
+        }
+        if (audio) audio.playTap();
+        this.app.showToast('星匣指引：已自动锁定 2 张卡片的正确归属！');
+        return;
+      }
+
+      if (q.qType === 'multi' && Array.isArray(q.answerIndices)) {
+        const wrongs = [0, 1, 2, 3].filter((k) => k < q.options.length && q.answerIndices.indexOf(k) === -1);
+        if (wrongs.length > 0) {
+          const hideIdx = gameEngine.shuffle(wrongs)[0];
+          this.hiddenMap[hideIdx] = true;
+          delete this.multiPicked[hideIdx];
+        }
+        if (audio) audio.playTap();
+        this.app.showToast('已驱散 1 枚干扰伪印！');
+        return;
+      }
+
+      if (q.qType === 'riddle' && Array.isArray(q.clues)) {
+        this.riddleCluesShown = q.clues.length;
+      }
+
       const wrongs = [0, 1, 2, 3].filter((k) => k < q.options.length && k !== q.answerIndex);
       gameEngine.shuffle(wrongs).slice(0, 2).forEach((k) => {
         this.hiddenMap[k] = true;
@@ -488,16 +565,186 @@
       this.app.showToast('已驱散两道迷雾伪咒！');
     }
 
+    _toggleMultiOption(optIdx) {
+      if (this.answered || this.hiddenMap[optIdx]) return;
+      const { audio, vfx } = this.app;
+      if (this.multiPicked[optIdx]) {
+        delete this.multiPicked[optIdx];
+      } else {
+        this.multiPicked[optIdx] = true;
+        const r = this.optRects[optIdx];
+        if (r && vfx) vfx.spawnBurst(r.cx, r.cy, 'gold', 6);
+      }
+      if (audio) audio.playTap();
+    }
+
+    _submitMultiAnswer() {
+      if (this.answered) return;
+      const q = this.questions[this.idx];
+      if (!q || q.qType !== 'multi') return;
+      const pickedIndices = Object.keys(this.multiPicked)
+        .filter((k) => this.multiPicked[k])
+        .map(Number)
+        .sort((a, b) => a - b);
+      if (pickedIndices.length === 0) {
+        this.app.showToast('请先点选至少 1 枚星印再凝印施法哦~');
+        return;
+      }
+      const target = (q.answerIndices || []).slice().sort((a, b) => a - b);
+      const ok =
+        pickedIndices.length === target.length &&
+        pickedIndices.every((val, idx) => val === target[idx]);
+      const pickedText = pickedIndices.map((idx) => q.options[idx]).join('、');
+      const firstRect = this.optRects[pickedIndices[0]];
+      this._resolveQuestionOutcome({
+        ok,
+        isTimeout: false,
+        selectedIdx: pickedIndices[0],
+        pickedText,
+        tappedRect: firstRect
+      });
+    }
+
+    _tapSortOption(optIdx) {
+      if (this.answered || this.hiddenMap[optIdx]) return;
+      const { audio, vfx } = this.app;
+      const q = this.questions[this.idx];
+      if (!q || q.qType !== 'sort') return;
+
+      const existPos = this.sortPicked.indexOf(optIdx);
+      if (existPos !== -1) {
+        this.sortPicked = this.sortPicked.slice(0, existPos);
+        if (audio) audio.playTap();
+        return;
+      }
+
+      this.sortPicked.push(optIdx);
+      const r = this.optRects[optIdx];
+      if (r && vfx) vfx.spawnBurst(r.cx, r.cy, 'cyan', 6);
+      if (audio) audio.playTap();
+
+      if (this.sortPicked.length >= q.options.length) {
+        const ordered = q.orderedItems || [];
+        const ok = this.sortPicked.every((idx, step) => q.options[idx] === ordered[step]);
+        const pickedText = this.sortPicked.map((idx) => q.options[idx]).join(' → ');
+        this._resolveQuestionOutcome({
+          ok,
+          isTimeout: false,
+          selectedIdx: optIdx,
+          pickedText,
+          tappedRect: r
+        });
+      }
+    }
+
+    _undoSortStep() {
+      if (this.answered || this.sortPicked.length === 0) return;
+      this.sortPicked.pop();
+      if (this.app.audio) this.app.audio.playTap();
+    }
+
+    _selectClassifyBucket(bIdx) {
+      if (this.answered) return;
+      this.activeClassifyBucket = bIdx === 1 ? 1 : 0;
+      if (this.app.audio) this.app.audio.playTap();
+    }
+
+    _tapClassifyCard(optIdx) {
+      if (this.answered) return;
+      if (this.classifyLocked[optIdx]) {
+        this.app.showToast('该卡片已由星匣指引锁定！');
+        return;
+      }
+      const { audio, vfx } = this.app;
+      if (this.classifyPicked[optIdx] === undefined) {
+        this.classifyPicked[optIdx] = this.activeClassifyBucket;
+      } else {
+        this.classifyPicked[optIdx] = this.classifyPicked[optIdx] === 0 ? 1 : 0;
+      }
+      const r = this.optRects[optIdx];
+      if (r && vfx) {
+        vfx.spawnBurst(r.cx, r.cy, this.classifyPicked[optIdx] === 0 ? 'gold' : 'cyan', 6);
+      }
+      if (audio) audio.playTap();
+    }
+
+    _submitClassifyAnswer() {
+      if (this.answered) return;
+      const q = this.questions[this.idx];
+      if (!q || q.qType !== 'classify') return;
+      const total = q.options.length;
+      const placed = Object.keys(this.classifyPicked).filter((k) => this.classifyPicked[k] !== undefined).length;
+      if (placed < total) {
+        this.app.showToast(`还有 ${total - placed} 张知识卡尚未归匣哦~`);
+        return;
+      }
+      const ansBuckets = q.answerBuckets || [];
+      const ok = q.options.every((_, idx) => Number(this.classifyPicked[idx]) === Number(ansBuckets[idx]));
+      const bNames = q.buckets || ['甲匣', '乙匣'];
+      const g0 = q.options.filter((_, idx) => this.classifyPicked[idx] === 0);
+      const g1 = q.options.filter((_, idx) => this.classifyPicked[idx] === 1);
+      const pickedText = `${bNames[0]}：${g0.join('、') || '无'} ｜ ${bNames[1]}：${g1.join('、') || '无'}`;
+      this._resolveQuestionOutcome({
+        ok,
+        isTimeout: false,
+        selectedIdx: 0,
+        pickedText,
+        tappedRect: this.optRects[0]
+      });
+    }
+
+    _revealNextRiddleClue() {
+      if (this.answered) return;
+      const q = this.questions[this.idx];
+      if (!q || !Array.isArray(q.clues)) return;
+      if (this.riddleCluesShown < q.clues.length) {
+        this.riddleCluesShown += 1;
+        this.riddleClueTimer = 0;
+        if (this.app.audio) this.app.audio.playTap();
+      }
+    }
+
     _pickOption(optIdx, isTimeout = false) {
       if (this.answered || (optIdx >= 0 && this.hiddenMap[optIdx])) return;
+      const q = this.questions[this.idx];
+      if (!q) return;
+      const ok = !isTimeout && optIdx === q.answerIndex;
+      const pickedText = !isTimeout && optIdx >= 0 ? q.options[optIdx] : null;
+      const tappedRect = this.optRects[optIdx];
+      let bonusScore = 0;
+      let bonusLabel = '';
+      if (ok && q.qType === 'riddle' && Array.isArray(q.clues) && this.riddleCluesShown < q.clues.length) {
+        bonusScore = (q.clues.length - this.riddleCluesShown) * 10;
+        bonusLabel = `慧眼速破 +${bonusScore}!`;
+      }
+      this._resolveQuestionOutcome({
+        ok,
+        isTimeout,
+        selectedIdx: optIdx,
+        pickedText,
+        tappedRect,
+        bonusScore,
+        bonusLabel
+      });
+    }
+
+    _resolveQuestionOutcome({
+      ok,
+      isTimeout = false,
+      selectedIdx = -1,
+      pickedText = null,
+      tappedRect = null,
+      bonusScore = 0,
+      bonusLabel = ''
+    }) {
+      if (this.answered) return;
       const { storage, audio, camera, vfx } = this.app;
       const q = this.questions[this.idx];
       if (!q) return;
 
-      const ok = !isTimeout && optIdx === q.answerIndex;
       this.answered = true;
       this.timedOut = Boolean(isTimeout);
-      this.selectedIdx = optIdx;
+      this.selectedIdx = selectedIdx;
       this.lastCorrect = ok;
       this.optAnimTimer = 0.55;
       storage.recordAnswer({ question: q, isCorrect: ok, isReviewMode: this.reviewOnly });
@@ -505,23 +752,28 @@
         q,
         ok,
         timeout: Boolean(isTimeout),
-        picked: optIdx >= 0 ? q.options[optIdx] : null,
+        picked: pickedText,
         narrowed: Object.keys(this.hiddenMap).length > 0
       });
 
-      const tappedRect = this.optRects[optIdx] || { cx: this.app.runtime.width * 0.5, cy: this.app.runtime.height * 0.72 };
+      tappedRect = tappedRect || { cx: this.app.runtime.width * 0.5, cy: this.app.runtime.height * 0.72 };
 
       if (ok) {
+        const prevCharge = this.manaCharge;
         this.combo++;
         this.maxCombo = Math.max(this.maxCombo, this.combo);
         this.correctCount++;
         this.manaCharge = Math.min(3, this.manaCharge + 1);
+        const justChargedUlt = prevCharge < 3 && this.manaCharge === 3;
         const timeBonus = Math.round(this.timeLeft * 3);
-        const rawGain = 20 + this.combo * 5 + timeBonus;
+        const rawGain = 20 + this.combo * 5 + timeBonus + bonusScore;
         const gain = this.doubleScoreNext ? rawGain * 2 : rawGain;
         const wasDouble = this.doubleScoreNext;
         this.doubleScoreNext = false;
         this.score += gain;
+        if (bonusLabel) {
+          vfx.spawnFloatText(tappedRect.cx, tappedRect.cy - 26, bonusLabel, '#FFE87A', 14);
+        }
 
         // 推进轻量每日星辉委托（四选一连对 / 任意答对），完成时轻量庆祝不弹窗
         if (q.qType === 'choice') {
@@ -612,18 +864,28 @@
           (wasDouble || this.combo >= this.ringThreshold || this.timeLeft >= this.maxTime * (fb.critTimeRatio || 0.6));
         this.comboPop = 1;
         let voiceLine = pickLine(fb.praiseVoice);
+        let voiceHint = fb.voicePraise ? 'praise' : '';
         if (isRingCombo || isOwlCombo) {
           this.auraFlash = 1;
           if (fb.auraUpgradeText) {
             vfx.spawnFloatText(this.mage.x, this.mage.y - 18, formatLine(fb.auraUpgradeText, this._lineVars()), '#8CF4FF', 14);
           }
         }
-        if (isRingCombo) voiceLine = this._triggerComboCall();
+        if (isRingCombo) {
+          voiceLine = this._triggerComboCall();
+          voiceHint = 'combo_ring';
+        }
         if (isOwlCombo) {
           const owlLine = this._summonStarOwl();
-          if (fb.voicePraise) voiceLine = owlLine;
+          voiceLine = owlLine;
+          voiceHint = 'combo_owl';
+        } else if (!isRingCombo && justChargedUlt) {
+          voiceLine = '星辉攒满啦，快释放奥义大招吧！';
+          voiceHint = 'ultimate_ready';
         }
-        if (fb.voicePraise && voiceLine && audio && audio.speakPraise) audio.speakPraise(voiceLine);
+        if ((fb.voicePraise || voiceHint) && voiceLine && audio && audio.speakPraise) {
+          audio.speakPraise(voiceLine, voiceHint);
+        }
 
         vfx.spawnBurst(tappedRect.cx, tappedRect.cy, this.combo >= 3 ? 'cyan' : 'gold', Math.round(18 * fb.burstScale));
         const muzzle0 = this.mage.getMuzzleWorldPos();
@@ -707,16 +969,21 @@
             // 轻量随机变化：星辉祝福（本关首次答错不扣血）
             this.blessingReady = false;
             this._showOwlHint('星辉祝福护佑，本次不扣生命！');
+            if (audio && audio.speakPraise) audio.speakPraise('星辉保护你，第一次答错不会扣心心哦！', 'ev_blessing');
             vfx.spawnBurst(this.mage.x, this.mage.y - 52, 'gold', 22);
             vfx.spawnFloatText(this.mage.x, this.mage.y - 118, '星辉祝福 · 免扣血!', '#FFE88A', 14);
           } else if (this.shieldActive) {
             this.shieldActive = false;
             this._showOwlHint(BATTLE_FEEDBACK.lines.owlShieldSaved);
+            if (audio && audio.speakPraise) audio.speakPraise(BATTLE_FEEDBACK.lines.owlShieldSaved, 'shield_saved');
             vfx.spawnBurst(this.mage.x, this.mage.y - 52, 'cyan', 18);
           } else {
             this.playerHp = Math.max(0, this.playerHp - 1);
             if (this.fb.wrongFloat) {
               vfx.spawnFloatText(this.mage.x, this.mage.y - 122, this.fb.wrongFloat, '#FFB4A2', 14);
+            }
+            if (this.ageTier === 'junior' && audio && audio.speakPraise) {
+              audio.speakPraise('', isTimeout ? 'gentle_timeout' : 'wrong');
             }
           }
         }
@@ -885,6 +1152,20 @@
       this._updateFeedbackFx(dt);
 
       if (!this.answered && !this.app.modals.activeModal) {
+        const curQ = this.questions[this.idx];
+        if (
+          curQ &&
+          curQ.qType === 'riddle' &&
+          Array.isArray(curQ.clues) &&
+          this.riddleCluesShown < curQ.clues.length &&
+          this.mistVeilTimer <= 0
+        ) {
+          this.riddleClueTimer += dt;
+          if (this.riddleClueTimer >= 2.4) {
+            this.riddleClueTimer = 0;
+            this.riddleCluesShown += 1;
+          }
+        }
         this.timeLeft = Math.max(0, this.timeLeft - dt);
         if (this.timeLeft <= 0) {
           this._pickOption(-1, true);
@@ -1556,7 +1837,7 @@
 
       // 连击 2+ 舞台悬浮金色连击横幅
       if (this.combo >= 2) {
-        const popAmt = this.ageTier === 'middle' ? 0.5 : this.ageTier === 'junior' ? 0.35 : 0.18;
+        const popAmt = this.ageTier === 'middle' ? 0.5 : this.ageTier === 'upper' ? 0.36 : this.ageTier === 'junior' ? 0.35 : 0.18;
         const cPulse = (1 + Math.sin(this.time * 9) * 0.05) * (1 + this.comboPop * popAmt);
         ctx.save();
         ctx.translate(W * 0.5, topY + 56);
@@ -1564,7 +1845,7 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         if (this.ageTier === 'junior') {
-          // 6-8 岁：用星星数量表示连击，少文字
+          // 一二年级：用星星数量表示连击，少文字
           const n = Math.min(this.combo, 8);
           const bw = 20 + n * 18;
           ui.roundRectPath(ctx, -bw * 0.5, -13, bw, 26, 13);
@@ -1581,10 +1862,15 @@
             ctx.strokeStyle = '#5A3410';
             ctx.stroke();
           }
-        } else if (this.ageTier === 'middle') {
-          // 9-11 岁：突出连击数字 + 法阵等级
+        } else if (this.ageTier === 'middle' || this.ageTier === 'upper') {
+          // 三四年级 / 五六年级：突出连击数字 + 法阵等级
           ui.roundRectPath(ctx, -74, -15, 148, 30, 14);
-          ctx.fillStyle = this.combo >= 3 ? 'rgba(46, 125, 148, 0.94)' : 'rgba(229, 152, 38, 0.92)';
+          ctx.fillStyle =
+            this.combo >= 3
+              ? this.ageTier === 'upper'
+                ? 'rgba(62, 52, 128, 0.94)'
+                : 'rgba(46, 125, 148, 0.94)'
+              : 'rgba(229, 152, 38, 0.92)';
           ctx.fill();
           ctx.lineWidth = 2.2;
           ctx.strokeStyle = '#FFF5C4';
@@ -1596,7 +1882,7 @@
           ctx.fillStyle = '#FFE47A';
           ctx.fillText(`法阵Lv${this._auraLevel(this.combo)}`, 46, 1);
         } else {
-          // 12-15 岁：克制成熟的墨色牌
+          // 初中：克制成熟的墨色牌
           ui.roundRectPath(ctx, -56, -12, 112, 24, 6);
           ctx.fillStyle = 'rgba(28, 26, 42, 0.88)';
           ctx.fill();
@@ -1733,46 +2019,107 @@
       ui.drawWoodPlaque(ctx, W - 20, scrollY - 3, 12, scrollH + 6, 6);
 
       const subjMeta = this.app.storage.SUBJECT_META[q.subject] || this.app.storage.SUBJECT_META.all;
-      const modeTag =
-        q.qType === 'judge'
-          ? '闪电真伪辨识'
-          : q.qType === 'cloze'
-          ? '情景秘卷填空'
-          : '破障四选一';
+      const modeTagMap = {
+        judge: '闪电真伪辨识',
+        cloze: '情景秘卷填空',
+        multi: '多选星印共鸣',
+        sort: '星轨连珠排序',
+        odd_one: '火眼破妄找茬',
+        riddle: '三阶线索寻踪',
+        classify: '双匣知识归类',
+        choice: '破障四选一'
+      };
+      const modeColorMap = {
+        judge: '#9B3E2B',
+        cloze: '#2F6F7A',
+        multi: '#62389A',
+        sort: '#1D7466',
+        odd_one: '#A44422',
+        riddle: '#3F3A8E',
+        classify: '#8D4E1D',
+        choice: '#8A5B2E'
+      };
+      const modeTag = modeTagMap[q.qType] || '破障四选一';
       ctx.font = '900 11px "Songti SC", "PingFang SC", serif';
-      ctx.fillStyle = q.qType === 'judge' ? '#9B3E2B' : q.qType === 'cloze' ? '#2F6F7A' : '#8A5B2E';
+      ctx.fillStyle = modeColorMap[q.qType] || '#8A5B2E';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
+      const multiCountNote =
+        q.qType === 'multi' && Array.isArray(q.answerIndices) ? `（选齐 ${q.answerIndices.length} 项）` : '';
       ctx.fillText(
-        `【${subjMeta.shortName} · ${this.treasureMode ? '宝箱加分题' : modeTag}】${q.subPrompt ? ' ' + q.subPrompt : ''}${q.isReviewInsert ? ' · 错题重现' : ''}`,
+        `【${subjMeta.shortName} · ${this.treasureMode ? '宝箱加分题' : modeTag}】${multiCountNote}${q.subPrompt ? ' ' + q.subPrompt : ''}${q.isReviewInsert ? ' · 错题重现' : ''}`,
         scrollX + 18,
         scrollY + 11
       );
 
       // 英语题专属【朗读】小喇叭按钮
+      let rightBtnEdge = scrollX + scrollW - 12;
       if (q.subject === 'english') {
-        const spkX = scrollX + scrollW - 64;
+        const spkX = rightBtnEdge - 52;
         const spkY = scrollY + 7;
         ui.drawGoldButton(ctx, spkX, spkY, 52, 22, '朗读', { fontSize: 10.5, r: 10 });
         hitZones.add('quiz-speak-en', spkX - 4, spkY - 4, 60, 30, () => {
           if (this.app.audio && this.app.audio.speakEnglish) {
-            this.app.audio.speakEnglish(q.prompt || q.answerText);
+            this.app.audio.speakEnglish(q, { isAnswered: this.answered });
           }
+        });
+        rightBtnEdge = spkX - 6;
+      }
+
+      // 三阶寻踪题：可主动提前翻开下一条线索（早答有洞察加分）
+      if (q.qType === 'riddle' && Array.isArray(q.clues) && !this.answered && this.riddleCluesShown < q.clues.length) {
+        const cbW = 62;
+        const cbX = rightBtnEdge - cbW;
+        const cbY = scrollY + 7;
+        ui.drawGoldButton(ctx, cbX, cbY, cbW, 22, `线索${this.riddleCluesShown}/${q.clues.length}`, {
+          secondary: true,
+          fontSize: 10,
+          r: 10
+        });
+        hitZones.add('quiz-next-clue', cbX - 4, cbY - 4, cbW + 8, 30, () => this._revealNextRiddleClue());
+      }
+
+      if (q.qType === 'riddle' && Array.isArray(q.clues) && q.clues.length >= 2) {
+        const visibleCount = this.answered ? q.clues.length : Math.max(1, this.riddleCluesShown);
+        const clueLabels = ['线索一', '线索二', '线索三'];
+        for (let ci = 0; ci < Math.min(3, q.clues.length); ci++) {
+          const cy = scrollY + 33 + ci * 25;
+          const unlocked = ci < visibleCount;
+          ctx.save();
+          ui.roundRectPath(ctx, scrollX + 16, cy, scrollW - 32, 22, 7);
+          ctx.fillStyle = unlocked ? 'rgba(116, 86, 52, 0.11)' : 'rgba(92, 76, 118, 0.08)';
+          ctx.fill();
+          ctx.font = unlocked
+            ? '900 12.2px "Songti SC", "PingFang SC", serif'
+            : '700 11.2px "Songti SC", "PingFang SC", serif';
+          ctx.fillStyle = unlocked ? '#2E1C10' : '#7E6A58';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          const lineStr = unlocked
+            ? `${clueLabels[ci]}：${q.clues[ci]}`
+            : `${clueLabels[ci]}：迷雾封印中（早破有加分，点右上可揭晓）`;
+          const maxClueW = scrollW - 46;
+          let drawClue = lineStr;
+          if (ctx.measureText(drawClue).width > maxClueW) {
+            ctx.font = '800 10.6px "Songti SC", "PingFang SC", serif';
+          }
+          ctx.fillText(drawClue, scrollX + 23, cy + 11.5);
+          ctx.restore();
+        }
+      } else {
+        let displayStem = q.prompt || q.stem || '';
+        if (q.qType === 'cloze' && this.answered && displayStem.indexOf('[ ___ ]') !== -1) {
+          displayStem = displayStem.replace('[ ___ ]', `【${q.answerText}】`);
+        }
+
+        ui.drawWrappedText(ctx, displayStem, scrollX + 18, scrollY + 32, scrollW - 36, 21, {
+          font: '900 15.5px "Songti SC", "PingFang SC", serif',
+          color: '#2F1D10',
+          maxLines: 3
         });
       }
 
-      let displayStem = q.prompt || q.stem || '';
-      if (q.qType === 'cloze' && this.answered && displayStem.indexOf('[ ___ ]') !== -1) {
-        displayStem = displayStem.replace('[ ___ ]', `【${q.answerText}】`);
-      }
-
-      ui.drawWrappedText(ctx, displayStem, scrollX + 18, scrollY + 32, scrollW - 36, 21, {
-        font: '900 15.5px "Songti SC", "PingFang SC", serif',
-        color: '#2F1D10',
-        maxLines: 3
-      });
-
-      // 选项区：真伪辨识渲染双枚大型判印，其余题型渲染 4 枚石刻鎏金选项
+      // 选项区：按 7 大题型差异化呈现（真伪双印 / 多选2x2星印+施法钮 / 星轨连珠槽+2x2牌 / 破妄寻踪2x2魔镜 / 经典4横石刻）
       const optStartY = scrollY + scrollH + 12;
       const reserveBottom = this.answered ? 86 : 16;
       const availH = Math.max(168, H - optStartY - reserveBottom - runtime.safeBottom * 0.4);
@@ -1851,6 +2198,433 @@
 
           hitZones.add(`opt-${i}`, ox, cardY, cardW, cardH, () => this._pickOption(i));
         });
+      } else if (q.qType === 'multi' && q.options.length >= 3) {
+        // 多选星印：2x2 晶印卡阵 + 底部【凝印施法】金钮
+        const submitReserve = this.answered ? 0 : 48;
+        const gridH = Math.max(116, availH - submitReserve - 6);
+        const colGap = 10;
+        const rowGap = 9;
+        const cardW = (W - 32 - colGap) * 0.5;
+        const cardH = Math.min(82, Math.floor((gridH - rowGap) * 0.5));
+        const targetSet = new Set(q.answerIndices || []);
+        const pickedCount = Object.keys(this.multiPicked).filter((k) => this.multiPicked[k]).length;
+
+        q.options.forEach((optText, i) => {
+          if (this.hiddenMap[i]) return;
+          const col = i % 2;
+          const row = Math.floor(i / 2);
+          const ox = 16 + col * (cardW + colGap);
+          const oy = optStartY + row * (cardH + rowGap);
+          this.optRects[i] = { cx: ox + cardW * 0.5, cy: oy + cardH * 0.5, y: oy };
+          const picked = Boolean(this.multiPicked[i]);
+          const isRightOpt = targetSet.has(i);
+
+          let bgTop = picked ? '#6E48A8' : '#6F655E';
+          let bgBot = picked ? '#4B2E7C' : '#534A44';
+          let innerBorder = picked ? '#FFE68A' : '#C9B38C';
+          let tagText = picked ? '已点亮' : '点选';
+          let tagBg = picked ? 'rgba(255, 228, 122, 0.25)' : 'rgba(255, 255, 255, 0.12)';
+
+          if (this.answered) {
+            if (isRightOpt && picked) {
+              bgTop = '#4E9448';
+              bgBot = '#366D31';
+              innerBorder = '#FFF099';
+              tagText = '正解命中';
+            } else if (isRightOpt && !picked) {
+              bgTop = '#8C7230';
+              bgBot = '#66501D';
+              innerBorder = '#FFE47A';
+              tagText = '漏选正解';
+            } else if (!isRightOpt && picked) {
+              bgTop = '#9E3C2E';
+              bgBot = '#73261B';
+              innerBorder = '#FFA38F';
+              tagText = '误选伪印';
+            } else {
+              bgTop = '#5E5751';
+              bgBot = '#47413C';
+              innerBorder = '#9E9283';
+              tagText = '干扰项';
+            }
+          }
+
+          const pressed = hitZones.isPressed(`opt-${i}`);
+          const drawY = pressed ? oy + 2 : oy;
+
+          ctx.save();
+          ui.roundRectPath(ctx, ox, oy + 3, cardW, cardH, 13);
+          ctx.fillStyle = '#2B1B10';
+          ctx.fill();
+
+          ui.roundRectPath(ctx, ox, drawY, cardW, cardH, 13);
+          const og = ctx.createLinearGradient(ox, drawY, ox, drawY + cardH);
+          og.addColorStop(0, bgTop);
+          og.addColorStop(1, bgBot);
+          ctx.fillStyle = og;
+          ctx.fill();
+          ctx.lineWidth = picked || (this.answered && isRightOpt) ? 2.5 : 2;
+          ctx.strokeStyle = '#2A1A10';
+          ctx.stroke();
+
+          ui.roundRectPath(ctx, ox + 3, drawY + 3, cardW - 6, cardH - 6, 10);
+          ctx.lineWidth = picked ? 1.8 : 1.2;
+          ctx.strokeStyle = innerBorder;
+          ctx.stroke();
+
+          ui.roundRectPath(ctx, ox + 8, drawY + 7, 56, 16, 8);
+          ctx.fillStyle = tagBg;
+          ctx.fill();
+          ctx.font = '800 9.5px "PingFang SC", sans-serif';
+          ctx.fillStyle = picked || (this.answered && isRightOpt) ? '#FFE999' : '#E5D6BE';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(tagText, ox + 36, drawY + 15);
+
+          ui.drawWrappedText(ctx, String(optText), ox + 10, drawY + 28, cardW - 20, 15, {
+            font: '900 13px "Songti SC", "PingFang SC", serif',
+            color: '#FFF9EC',
+            maxLines: 2
+          });
+          ctx.restore();
+
+          hitZones.add(`opt-${i}`, ox, oy, cardW, cardH, () => this._toggleMultiOption(i));
+        });
+
+        if (!this.answered) {
+          const btnY = optStartY + cardH * 2 + rowGap + 8;
+          const needN = (q.answerIndices || []).length;
+          const btnText = `凝印施法（已选 ${pickedCount}/${needN} 项）`;
+          ui.drawGoldButton(ctx, 28, btnY, W - 56, 40, btnText, {
+            fontSize: 13.5,
+            secondary: pickedCount === 0,
+            pressed: hitZones.isPressed('quiz-multi-submit')
+          });
+          hitZones.add('quiz-multi-submit', 28, btnY, W - 56, 40, () => this._submitMultiAnswer());
+        }
+      } else if (q.qType === 'sort' && q.options.length >= 3) {
+        // 星轨连珠：顶部 4 阶星轨连线槽 + 下方 2x2 顺序符牌
+        const trackY = optStartY;
+        const trackH = 34;
+        const hasUndo = !this.answered && this.sortPicked.length > 0;
+        const trackW = hasUndo ? W - 86 : W - 32;
+        ui.roundRectPath(ctx, 16, trackY, trackW, trackH, 11);
+        ctx.fillStyle = 'rgba(44, 30, 20, 0.88)';
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = '#E5C67A';
+        ctx.stroke();
+
+        const slotCnt = q.options.length;
+        const slotGap = 4;
+        const slotW = (trackW - 12 - slotGap * (slotCnt - 1)) / slotCnt;
+        for (let s = 0; s < slotCnt; s++) {
+          const sx = 22 + s * (slotW + slotGap);
+          const sy = trackY + 5;
+          const pickedOptIdx = this.sortPicked[s];
+          const filled = pickedOptIdx !== undefined;
+          ui.roundRectPath(ctx, sx, sy, slotW, trackH - 10, 7);
+          ctx.fillStyle = filled ? '#2B7A6B' : 'rgba(255, 246, 224, 0.12)';
+          ctx.fill();
+          ctx.font = '800 10px "Songti SC", "PingFang SC", serif';
+          ctx.fillStyle = filled ? '#FFF9EC' : '#CBB89D';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const rawTxt = filled ? String(q.options[pickedOptIdx]) : `第${s + 1}步`;
+          ctx.fillText(rawTxt.slice(0, 5), sx + slotW * 0.5, sy + (trackH - 10) * 0.5 + 0.5);
+        }
+
+        if (hasUndo) {
+          ui.drawGoldButton(ctx, W - 64, trackY + 2, 48, 30, '撤回', { secondary: true, fontSize: 11, r: 9 });
+          hitZones.add('quiz-sort-undo', W - 66, trackY, 52, 34, () => this._undoSortStep());
+        }
+
+        const gridTop = trackY + trackH + 9;
+        const gridAvail = Math.max(108, availH - trackH - 10);
+        const colGap = 10;
+        const rowGap = 9;
+        const cardW = (W - 32 - colGap) * 0.5;
+        const cardH = Math.min(78, Math.floor((gridAvail - rowGap) * 0.5));
+
+        q.options.forEach((optText, i) => {
+          const col = i % 2;
+          const row = Math.floor(i / 2);
+          const ox = 16 + col * (cardW + colGap);
+          const oy = gridTop + row * (cardH + rowGap);
+          this.optRects[i] = { cx: ox + cardW * 0.5, cy: oy + cardH * 0.5, y: oy };
+          const stepPos = this.sortPicked.indexOf(i);
+          const picked = stepPos !== -1;
+          const trueStep = Array.isArray(q.orderedItems) ? q.orderedItems.indexOf(optText) : i;
+
+          let bgTop = picked ? '#2D8576' : '#73685E';
+          let bgBot = picked ? '#1D5E53' : '#554C44';
+          let innerBorder = picked ? '#9CF6E6' : '#DEC078';
+
+          if (this.answered) {
+            const stepRight = stepPos === trueStep;
+            bgTop = stepRight ? '#4E9448' : '#9E3C2E';
+            bgBot = stepRight ? '#356B30' : '#72261B';
+            innerBorder = stepRight ? '#FFF099' : '#FFA38F';
+          }
+
+          const pressed = hitZones.isPressed(`opt-${i}`);
+          const drawY = pressed ? oy + 2 : oy;
+
+          ctx.save();
+          ui.roundRectPath(ctx, ox, oy + 3, cardW, cardH, 13);
+          ctx.fillStyle = '#2B1B10';
+          ctx.fill();
+
+          ui.roundRectPath(ctx, ox, drawY, cardW, cardH, 13);
+          const og = ctx.createLinearGradient(ox, drawY, ox, drawY + cardH);
+          og.addColorStop(0, bgTop);
+          og.addColorStop(1, bgBot);
+          ctx.fillStyle = og;
+          ctx.fill();
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = '#2A1A10';
+          ctx.stroke();
+
+          ui.roundRectPath(ctx, ox + 3, drawY + 3, cardW - 6, cardH - 6, 10);
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = innerBorder;
+          ctx.stroke();
+
+          const badgeLabel = this.answered
+            ? `正解#${trueStep + 1}`
+            : picked
+            ? `第 ${stepPos + 1} 步`
+            : '点亮入轨';
+          ui.roundRectPath(ctx, ox + 8, drawY + 6, 56, 15, 7);
+          ctx.fillStyle = picked || this.answered ? 'rgba(255, 244, 180, 0.24)' : 'rgba(255, 255, 255, 0.12)';
+          ctx.fill();
+          ctx.font = '800 9.5px "PingFang SC", sans-serif';
+          ctx.fillStyle = picked || this.answered ? '#FFF2A6' : '#E6D8C3';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(badgeLabel, ox + 36, drawY + 13.5);
+
+          ui.drawWrappedText(ctx, String(optText), ox + 10, drawY + 26, cardW - 20, 15, {
+            font: '900 12.8px "Songti SC", "PingFang SC", serif',
+            color: '#FFF9EC',
+            maxLines: 2
+          });
+          ctx.restore();
+
+          hitZones.add(`opt-${i}`, ox, oy, cardW, cardH, () => this._tapSortOption(i));
+        });
+      } else if ((q.qType === 'odd_one' || q.qType === 'riddle') && q.options.length === 4) {
+        // 火眼破妄 & 三阶寻踪：2x2 魔镜/探案牌宫格布局（视觉与常规 4 横条鲜明区分）
+        const colGap = 11;
+        const rowGap = 10;
+        const cardW = (W - 32 - colGap) * 0.5;
+        const cardH = Math.min(96, Math.floor((availH - rowGap - 6) * 0.5));
+        const isOddMode = q.qType === 'odd_one';
+        const mirrorNames = isOddMode
+          ? ['甲镜 · 辨妄', '乙镜 · 辨妄', '丙镜 · 辨妄', '丁镜 · 辨妄']
+          : ['谜印 · 壹', '谜印 · 贰', '谜印 · 叁', '谜印 · 肆'];
+
+        q.options.forEach((optText, i) => {
+          if (this.hiddenMap[i]) return;
+          const col = i % 2;
+          const row = Math.floor(i / 2);
+          let ox = 16 + col * (cardW + colGap);
+          const oy = optStartY + row * (cardH + rowGap);
+          this.optRects[i] = { cx: ox + cardW * 0.5, cy: oy + cardH * 0.5, y: oy };
+          if (this.answered && i === this.selectedIdx && !this.lastCorrect && this.optAnimTimer > 0) {
+            ox += Math.sin(this.optAnimTimer * 52) * 5 * (this.optAnimTimer / 0.55);
+          }
+
+          let bgTop = isOddMode ? '#875442' : '#4E5184';
+          let bgBot = isOddMode ? '#643B2C' : '#373963';
+          let innerBorder = isOddMode ? '#F4C77B' : '#B9D6FF';
+
+          if (this.answered) {
+            if (i === q.answerIndex) {
+              bgTop = '#548C4A';
+              bgBot = '#3B6833';
+              innerBorder = '#FFE885';
+            } else if (i === this.selectedIdx && !this.lastCorrect) {
+              bgTop = '#A44232';
+              bgBot = '#782B1E';
+              innerBorder = '#FFAE96';
+            }
+          }
+
+          const pressed = hitZones.isPressed(`opt-${i}`);
+          const drawY = pressed ? oy + 2 : oy;
+
+          ctx.save();
+          ui.roundRectPath(ctx, ox, oy + 3, cardW, cardH, 14);
+          ctx.fillStyle = '#2B1B10';
+          ctx.fill();
+
+          ui.roundRectPath(ctx, ox, drawY, cardW, cardH, 14);
+          const og = ctx.createLinearGradient(ox, drawY, ox, drawY + cardH);
+          og.addColorStop(0, bgTop);
+          og.addColorStop(1, bgBot);
+          ctx.fillStyle = og;
+          ctx.fill();
+          ctx.lineWidth = 2.3;
+          ctx.strokeStyle = '#2B1B10';
+          ctx.stroke();
+
+          ui.roundRectPath(ctx, ox + 3.5, drawY + 3.5, cardW - 7, cardH - 7, 10.5);
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = innerBorder;
+          ctx.stroke();
+
+          ctx.font = '800 9.5px "Songti SC", "PingFang SC", serif';
+          ctx.fillStyle = isOddMode ? '#FFE3AD' : '#D9E8FF';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillText(mirrorNames[i], ox + cardW * 0.5, drawY + 8);
+
+          ui.drawWrappedText(ctx, String(optText), ox + cardW * 0.5, drawY + 27, cardW - 18, 15.5, {
+            font: String(optText).length > 14 ? '800 11.5px "Songti SC", "PingFang SC", serif' : '900 13.5px "Songti SC", "PingFang SC", serif',
+            color: '#FFF9EC',
+            align: 'center',
+            maxLines: 3
+          });
+          ctx.restore();
+
+          hitZones.add(`opt-${i}`, ox, oy, cardW, cardH, () => this._pickOption(i));
+        });
+      } else if (q.qType === 'classify' && q.options.length === 4) {
+        // 双匣知识归类：顶部双魔法匣选择器 + 2x2 知识卡片（轻点归匣/切换）+ 底部【归匣施法】按钮
+        const bNames = Array.isArray(q.buckets) && q.buckets.length >= 2 ? q.buckets : ['甲匣', '乙匣'];
+        const chestH = 30;
+        const chestGap = 10;
+        const chestW = (W - 32 - chestGap) * 0.5;
+        const count0 = q.options.filter((_, idx) => this.classifyPicked[idx] === 0).length;
+        const count1 = q.options.filter((_, idx) => this.classifyPicked[idx] === 1).length;
+
+        for (let b = 0; b < 2; b++) {
+          const cx = 16 + b * (chestW + chestGap);
+          const isAct = this.activeClassifyBucket === b;
+          ui.roundRectPath(ctx, cx, optStartY, chestW, chestH, 10);
+          ctx.fillStyle = b === 0 ? (isAct ? '#9C5819' : '#6A3F1B') : (isAct ? '#1C6480' : '#204558');
+          ctx.fill();
+          ctx.lineWidth = isAct ? 2.4 : 1.5;
+          ctx.strokeStyle = isAct ? '#FFE999' : '#2C1B10';
+          ctx.stroke();
+
+          ctx.font = '900 11px "Songti SC", "PingFang SC", serif';
+          ctx.fillStyle = b === 0 ? '#FFE8AE' : '#CAF3FF';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const cnt = b === 0 ? count0 : count1;
+          ctx.fillText(`${b === 0 ? '甲匣' : '乙匣'}：${bNames[b]} (${cnt})`, cx + chestW * 0.5, optStartY + chestH * 0.5 + 0.5);
+          hitZones.add(`classify-bucket-${b}`, cx, optStartY, chestW, chestH, () => this._selectClassifyBucket(b));
+        }
+
+        const gridTop = optStartY + chestH + 8;
+        const submitH = 36;
+        const colGap = 10;
+        const rowGap = 8;
+        const cardW = (W - 32 - colGap) * 0.5;
+        const gridAvailH = Math.max(108, availH - chestH - submitH - 18);
+        const cardH = Math.min(74, Math.floor((gridAvailH - rowGap) * 0.5));
+
+        q.options.forEach((optText, i) => {
+          const col = i % 2;
+          const row = Math.floor(i / 2);
+          const ox = 16 + col * (cardW + colGap);
+          const oy = gridTop + row * (cardH + rowGap);
+          this.optRects[i] = { cx: ox + cardW * 0.5, cy: oy + cardH * 0.5, y: oy };
+          const pickedB = this.classifyPicked[i];
+          const trueB = Array.isArray(q.answerBuckets) ? q.answerBuckets[i] : 0;
+
+          let bgTop = '#6A6056';
+          let bgBot = '#4E463E';
+          let innerBorder = '#D7C19C';
+          let tagText = '未归匣 · 点此放入';
+          let tagCol = '#EADAC0';
+
+          if (this.answered) {
+            if (pickedB === trueB) {
+              bgTop = '#4E8746';
+              bgBot = '#366530';
+              innerBorder = '#FFE885';
+              tagText = `正确 · ${trueB === 0 ? '甲匣' : '乙匣'}(${bNames[trueB]})`;
+              tagCol = '#FFF5B8';
+            } else {
+              bgTop = '#A24030';
+              bgBot = '#77291D';
+              innerBorder = '#FFAE96';
+              tagText = `应入${trueB === 0 ? '甲匣' : '乙匣'} · ${bNames[trueB]}`;
+              tagCol = '#FFD8CC';
+            }
+          } else if (pickedB === 0) {
+            bgTop = '#9A591D';
+            bgBot = '#733F12';
+            innerBorder = '#FFD87D';
+            tagText = `甲匣 · ${bNames[0]}${this.classifyLocked[i] ? ' [锁]' : ''}`;
+            tagCol = '#FFF0B8';
+          } else if (pickedB === 1) {
+            bgTop = '#226885';
+            bgBot = '#174B63';
+            innerBorder = '#93E8FF';
+            tagText = `乙匣 · ${bNames[1]}${this.classifyLocked[i] ? ' [锁]' : ''}`;
+            tagCol = '#D4F7FF';
+          }
+
+          const pressed = hitZones.isPressed(`opt-${i}`);
+          const drawY = pressed ? oy + 2 : oy;
+
+          ctx.save();
+          ui.roundRectPath(ctx, ox, oy + 3, cardW, cardH, 12);
+          ctx.fillStyle = '#2B1B10';
+          ctx.fill();
+
+          ui.roundRectPath(ctx, ox, drawY, cardW, cardH, 12);
+          const og = ctx.createLinearGradient(ox, drawY, ox, drawY + cardH);
+          og.addColorStop(0, bgTop);
+          og.addColorStop(1, bgBot);
+          ctx.fillStyle = og;
+          ctx.fill();
+          ctx.lineWidth = 2.1;
+          ctx.strokeStyle = '#2B1B10';
+          ctx.stroke();
+
+          ui.roundRectPath(ctx, ox + 3, drawY + 3, cardW - 6, cardH - 6, 9);
+          ctx.lineWidth = 1.3;
+          ctx.strokeStyle = innerBorder;
+          ctx.stroke();
+
+          ctx.font = '800 9.5px "Songti SC", "PingFang SC", serif';
+          ctx.fillStyle = tagCol;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillText(tagText, ox + cardW * 0.5, drawY + 6);
+
+          ui.drawWrappedText(ctx, String(optText), ox + cardW * 0.5, drawY + 23, cardW - 14, 14, {
+            font: String(optText).length > 10 ? '800 11.5px "Songti SC", "PingFang SC", serif' : '900 13px "Songti SC", "PingFang SC", serif',
+            color: '#FFF9EC',
+            align: 'center',
+            maxLines: 2
+          });
+          ctx.restore();
+
+          hitZones.add(`opt-${i}`, ox, oy, cardW, cardH, () => this._tapClassifyCard(i));
+        });
+
+        if (!this.answered) {
+          const placedCount = count0 + count1;
+          const btnY = gridTop + 2 * cardH + rowGap + 7;
+          const btnW = W - 64;
+          const btnX = 32;
+          ui.drawGoldButton(
+            ctx,
+            btnX,
+            btnY,
+            btnW,
+            submitH,
+            placedCount >= 4 ? '归匣完毕 · 凝印施法' : `归匣施法（已归类 ${placedCount}/4）`,
+            { fontSize: 13.5, r: 16, pressed: hitZones.isPressed('quiz-classify-submit') }
+          );
+          hitZones.add('quiz-classify-submit', btnX, btnY, btnW, submitH, () => this._submitClassifyAnswer());
+        }
       } else {
         const gap = 8;
         const optH = Math.min(52, Math.floor((availH - gap * 3) / 4));
@@ -1953,7 +2727,7 @@
       if (this.mistVeilTimer > 0 && !this.answered && this.optRects.length > 0) {
         const dur = (this.stageEvent && this.stageEvent.mistSeconds) || 1.0;
         const k = Math.min(1, this.mistVeilTimer / dur);
-        const topMist = this.optRects[0].y - 6;
+        const topMist = optStartY - 4;
         const mistH = Math.max(120, H - topMist - 8);
         ctx.save();
         ctx.globalAlpha = Math.min(0.95, 0.35 + k * 0.65);

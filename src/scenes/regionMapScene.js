@@ -1483,6 +1483,10 @@
             : selStage.mode === 'match'
             ? ' · 速配共鸣挑战'
             : ' · 无伤三星挑战'
+          : profile.ageTier === 'upper'
+          ? selStage.isBoss
+            ? ' · 高阶三阶段试炼'
+            : ' · 高阶进阶试炼'
           : '';
       ctx.fillText(`${tierMeta.label} · ${selStars}/3星${seniorChallengeTag}`, 24 + pillW + 8, drawerY + 54.5);
 

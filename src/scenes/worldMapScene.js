@@ -420,8 +420,8 @@
           this.app.storage.setSelectedSubject(firstSign.id);
           this.explore._goTo(firstSign.rx - 0.05, firstSign.ry + 0.03, () => {
             if (this.explore.detour) this.explore.detour.stayT = 30;
-            if (gProf.ageTier === 'junior' && this.app.audio && this.app.audio.speakPraise) {
-              this.app.audio.speakPraise('点路标，我陪你进去');
+            if (this.app.audio && this.app.audio.speakPraise) {
+              this.app.audio.speakPraise('点一点发光的路标，我陪你一起进去探险呀！', 'guide_welcome');
             }
           });
         } else if (this.firstGuideTimer > 0) {
@@ -901,7 +901,7 @@
       }
       ctx.restore();
 
-      // ====== 2. 左上角悬浮原木头像框 + 双槽木牌 + 迷你分龄条 ======
+      // ====== 2. 左上角悬浮原木头像框 + 双槽木牌 + 四档年级切换条 ======
       const topY = runtime.safeTop;
       ui.drawWoodPlaque(ctx, 52, topY + 5, 138, 42, 11, { dark: true });
 
@@ -956,7 +956,10 @@
       });
 
       const stripY = topY + 57;
-      ui.roundRectPath(ctx, 10, stripY, 156, 24, 12);
+      const tierCount = storage.AGE_TIERS.length;
+      const slotStep = 51;
+      const stripW = 4 + tierCount * slotStep;
+      ui.roundRectPath(ctx, 10, stripY, stripW, 24, 12);
       ctx.fillStyle = 'rgba(110, 74, 43, 0.9)';
       ctx.fill();
       ctx.lineWidth = 2;
@@ -1030,14 +1033,14 @@
       }
 
       storage.AGE_TIERS.forEach((tier, idx) => {
-        const px = 12 + idx * 51;
+        const px = 12 + idx * slotStep;
         const active = profile.ageTier === tier.id;
         if (active) {
           ui.roundRectPath(ctx, px, stripY + 2, 50, 20, 10);
           ctx.fillStyle = '#FAEAC9';
           ctx.fill();
         }
-        ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
+        ctx.font = '800 10px "Songti SC", "PingFang SC", serif';
         ctx.fillStyle = active ? '#382314' : '#F3E0BE';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';

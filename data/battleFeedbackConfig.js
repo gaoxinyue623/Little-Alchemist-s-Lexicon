@@ -41,9 +41,9 @@
       explainTimeoutPrefix: '迷雾变浓了，正解是【{answer}】：'
     },
 
-    // 分龄表现差异
+    // 年级表现差异
     tiers: {
-      // 6-8 岁：多语音夸奖、夸张动画、少文字
+      // 一二年级：多语音夸奖、活泼动画、少文字
       junior: {
         voicePraise: true,
         praiseVoice: ['真棒', '太厉害啦', '答对啦', '你真聪明', '好耶'],
@@ -59,7 +59,7 @@
         wrongFloat: '', // 答错不弹扣血文字，只靠红心变暗
         auraUpgradeText: ''
       },
-      // 9-11 岁：突出连击数字与法阵升级
+      // 三四年级：突出连击数字与法阵升级
       middle: {
         voicePraise: false,
         praiseVoice: [],
@@ -75,7 +75,24 @@
         wrongFloat: '-1 生命',
         auraUpgradeText: '法阵升级 Lv{level}'
       },
-      // 12-15 岁：突出暴击数字、Boss 破盾感，不幼稚化
+      // 五六年级：连击法阵升级 + 速破暴击与破盾反馈
+      upper: {
+        voicePraise: false,
+        praiseVoice: [],
+        praiseFloat: [],
+        floatSize: 17.5,
+        burstScale: 1.12,
+        shakeNormal: 4.2,
+        shakeCombo: 7.8,
+        cheerJumpOnHit: false,
+        showComboNumber: true,
+        showCritNumber: true,
+        critTimeRatio: 0.65,
+        showBossShield: true,
+        wrongFloat: '-1 生命',
+        auraUpgradeText: '法阵升级 Lv{level}'
+      },
+      // 初中：突出暴击数字、Boss 破盾感，干练沉稳
       senior: {
         voicePraise: false,
         praiseVoice: [],

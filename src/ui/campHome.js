@@ -170,16 +170,18 @@
       m.campMageBubbleTimer = 2.8;
       if (audio) {
         audio.playTap();
-        if (profile.ageTier === 'junior' && audio.speakPraise) audio.speakPraise(line);
+        if (audio.speakPraise) audio.speakPraise(line, 'camp_cheer');
       }
     });
 
-    // 点击猫头鹰：扑翼欢呼 + 语音/轻提示今日复习建议（若有错题可进手札）
+    // 点击猫头鹰：扑翼欢呼 + 小女孩拟人语音提示今日复习建议（若有错题可进手札）
     hitZones.add('camp-owl-tap', doorX - 4, doorY, 60, stH - 60, () => {
       m.settleOwl.cheer();
       if (audio) {
         audio.playTap();
-        if (profile.ageTier === 'junior' && audio.speakPraise) audio.speakPraise(advice.text);
+        if (audio.speakPraise) {
+          audio.speakPraise(advice.text, advice.hasMistakes ? 'camp_owl_advice' : 'camp_cheer');
+        }
       }
       if (advice.hasMistakes) {
         m.app.showToast('去手札净化迷雾小精灵吧~', 2.0);

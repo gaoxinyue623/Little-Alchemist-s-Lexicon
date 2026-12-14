@@ -19,6 +19,7 @@
   const lifeSciBank = flaMods.lifeAndScienceBank || require('../data/lifeAndScienceBank');
   const importedBank = flaMods.importedCuratedBank || require('../data/importedCuratedBank');
   const omniBank = flaMods.omniverseExpansionBank || require('../data/omniverseExpansionBank');
+  const diverseBank = flaMods.diverseQuestionBank || require('../data/diverseQuestionBank');
   const bossPhaseCfg = flaMods.bossPhaseConfig || require('../data/bossPhaseConfig');
   const storage = flaMods.storage || require('./storage');
 
@@ -42,14 +43,86 @@
 
   function prepareQuizQuestion(raw) {
     const qType = raw.qType || (Array.isArray(raw.options) && raw.options.length === 2 ? 'judge' : 'choice');
-    // 真伪辨识固定左真右伪顺序，便于玩家肌肉记忆极速判定；其余题型打乱选项
-    const finalOptions = qType === 'judge' ? raw.options.slice() : shuffle(raw.options || []);
-    const answerIndex = finalOptions.indexOf(raw.answerText);
     const stemText = raw.prompt || raw.stem || '';
     const explainText = raw.explain || raw.explanation || '';
+
+    if (qType === 'multi') {
+      const finalOptions = shuffle(raw.options || []);
+      const ansSet = new Set(Array.isArray(raw.answerTexts) ? raw.answerTexts : [raw.answerText]);
+      const answerIndices = [];
+      finalOptions.forEach((opt, idx) => {
+        if (ansSet.has(opt)) answerIndices.push(idx);
+      });
+      return {
+        ...raw,
+        qType: 'multi',
+        prompt: stemText,
+        stem: stemText,
+        explain: explainText,
+        explanation: explainText,
+        options: finalOptions,
+        answerIndices: answerIndices.length ? answerIndices : [0],
+        answerIndex: answerIndices.length ? answerIndices[0] : 0,
+        answerText: raw.answerText || Array.from(ansSet).join('、')
+      };
+    }
+
+    if (qType === 'sort') {
+      const ordered = Array.isArray(raw.orderedItems) ? raw.orderedItems.slice() : (raw.options || []).slice();
+      let finalOptions = shuffle(ordered);
+      if (finalOptions.length >= 2 && finalOptions.every((v, idx) => v === ordered[idx])) {
+        const tmp = finalOptions[0];
+        finalOptions[0] = finalOptions[1];
+        finalOptions[1] = tmp;
+      }
+      const correctOrderIndices = ordered.map((item) => finalOptions.indexOf(item));
+      return {
+        ...raw,
+        qType: 'sort',
+        orderedItems: ordered,
+        prompt: stemText,
+        stem: stemText,
+        explain: explainText,
+        explanation: explainText,
+        options: finalOptions,
+        correctOrderIndices,
+        answerIndex: correctOrderIndices[0] >= 0 ? correctOrderIndices[0] : 0,
+        answerText: raw.answerText || ordered.join(' → ')
+      };
+    }
+
+    if (qType === 'classify') {
+      const buckets = Array.isArray(raw.buckets) && raw.buckets.length >= 2 ? raw.buckets.slice(0, 2) : ['甲类', '乙类'];
+      const bMap = raw.bucketMap || {};
+      const finalOptions = shuffle(raw.options || []);
+      const answerBuckets = finalOptions.map((opt, idx) =>
+        bMap[opt] !== undefined ? Number(bMap[opt]) : idx % 2
+      );
+      return {
+        ...raw,
+        qType: 'classify',
+        buckets,
+        bucketMap: bMap,
+        prompt: stemText,
+        stem: stemText,
+        explain: explainText,
+        explanation: explainText,
+        options: finalOptions,
+        answerBuckets,
+        answerIndex: 0,
+        answerText:
+          raw.answerText ||
+          `${buckets[0]}：${finalOptions.filter((_, i) => answerBuckets[i] === 0).join('、')} ｜ ${buckets[1]}：${finalOptions.filter((_, i) => answerBuckets[i] === 1).join('、')}`
+      };
+    }
+
+    // 真伪辨识固定左真右伪顺序，便于玩家肌肉记忆极速判定；其余题型（choice/cloze/odd_one/riddle）打乱选项
+    const finalOptions = qType === 'judge' ? (raw.options || []).slice() : shuffle(raw.options || []);
+    const answerIndex = finalOptions.indexOf(raw.answerText);
     return {
       ...raw,
       qType,
+      clues: Array.isArray(raw.clues) ? raw.clues.slice() : undefined,
       prompt: stemText,
       stem: stemText,
       explain: explainText,
@@ -91,23 +164,28 @@
       .filter((q) => q.subject === wantedSubject);
   }
 
+  function filterStaticByTier(list, ageTier) {
+    if (!Array.isArray(list)) return [];
+    return list.filter((q) => q.ageTier === ageTier);
+  }
+
   function collectChoicePool(subjects, ageTier) {
     let pool = [];
-    const rawGeneralAndSci = generalBank.QUIZ.filter((q) => q.ageTier === ageTier)
-      .concat(richExp.GENERAL_EXTRA_CHOICE.filter((q) => q.ageTier === ageTier))
+    const rawGeneralAndSci = filterStaticByTier(generalBank.QUIZ, ageTier)
+      .concat(filterStaticByTier(richExp.GENERAL_EXTRA_CHOICE, ageTier))
       .concat(megaBank.getSubjectMegaPool('general', ageTier).choice);
 
     if (subjects.indexOf('english') !== -1) {
       pool = pool
-        .concat(englishBank.QUIZ.filter((q) => q.ageTier === ageTier))
-        .concat(richExp.ENGLISH_EXTRA_CHOICE.filter((q) => q.ageTier === ageTier))
+        .concat(filterStaticByTier(englishBank.QUIZ, ageTier))
+        .concat(filterStaticByTier(richExp.ENGLISH_EXTRA_CHOICE, ageTier))
         .concat(megaBank.getSubjectMegaPool('english', ageTier).choice)
         .concat(omniBank.getOmniversePool('english', ageTier).choice);
     }
     if (subjects.indexOf('math') !== -1) {
       pool = pool
-        .concat(mathBank.QUIZ.filter((q) => q.ageTier === ageTier))
-        .concat(richExp.MATH_EXTRA_CHOICE.filter((q) => q.ageTier === ageTier))
+        .concat(filterStaticByTier(mathBank.QUIZ, ageTier))
+        .concat(filterStaticByTier(richExp.MATH_EXTRA_CHOICE, ageTier))
         .concat(mathBank.generateDynamicMathQuiz(ageTier, 5))
         .concat(megaBank.getSubjectMegaPool('math', ageTier).choice)
         .concat(omniBank.getOmniversePool('math', ageTier).choice);
@@ -142,18 +220,18 @@
 
   function collectJudgePool(subjects, ageTier) {
     let pool = [];
-    const rawGeneralAndSci = richExp.GENERAL_JUDGE.filter((q) => q.ageTier === ageTier)
+    const rawGeneralAndSci = filterStaticByTier(richExp.GENERAL_JUDGE, ageTier)
       .concat(megaBank.getSubjectMegaPool('general', ageTier).judge);
 
     if (subjects.indexOf('english') !== -1) {
       pool = pool
-        .concat(richExp.ENGLISH_JUDGE.filter((q) => q.ageTier === ageTier))
+        .concat(filterStaticByTier(richExp.ENGLISH_JUDGE, ageTier))
         .concat(megaBank.getSubjectMegaPool('english', ageTier).judge)
         .concat(omniBank.getOmniversePool('english', ageTier).judge);
     }
     if (subjects.indexOf('math') !== -1) {
       pool = pool
-        .concat(richExp.MATH_JUDGE.filter((q) => q.ageTier === ageTier))
+        .concat(filterStaticByTier(richExp.MATH_JUDGE, ageTier))
         .concat(richExp.generateDynamicMathJudge(ageTier, 8));
     }
     if (subjects.indexOf('general') !== -1) {
@@ -183,18 +261,18 @@
 
   function collectClozePool(subjects, ageTier) {
     let pool = [];
-    const rawGeneralAndSci = richExp.GENERAL_CLOZE.filter((q) => q.ageTier === ageTier)
+    const rawGeneralAndSci = filterStaticByTier(richExp.GENERAL_CLOZE, ageTier)
       .concat(megaBank.getSubjectMegaPool('general', ageTier).cloze);
 
     if (subjects.indexOf('english') !== -1) {
       pool = pool
-        .concat(richExp.ENGLISH_CLOZE.filter((q) => q.ageTier === ageTier))
+        .concat(filterStaticByTier(richExp.ENGLISH_CLOZE, ageTier))
         .concat(megaBank.getSubjectMegaPool('english', ageTier).cloze)
         .concat(omniBank.getOmniversePool('english', ageTier).cloze);
     }
     if (subjects.indexOf('math') !== -1) {
       pool = pool
-        .concat(richExp.MATH_CLOZE.filter((q) => q.ageTier === ageTier))
+        .concat(filterStaticByTier(richExp.MATH_CLOZE, ageTier))
         .concat(richExp.generateDynamicMathCloze(ageTier, 8))
         .concat(omniBank.getOmniversePool('math', ageTier).cloze);
     }
@@ -221,6 +299,11 @@
       pool = pool.concat(omniBank.getOmniversePool('art', ageTier).cloze);
     }
     return pool;
+  }
+
+  function collectDiversePool(subjects, ageTier, qType) {
+    if (!diverseBank || typeof diverseBank.getDiversePool !== 'function') return [];
+    return diverseBank.getDiversePool(subjects, ageTier, qType);
   }
 
   function pickUnique(pool, limit, usedIds, recentSet, usedKeys, recentKeySet) {
@@ -289,27 +372,66 @@
       if (selected.length < count) {
         selected = selected.concat(pickUnique(collectChoicePool(subjects, ageTier), count - selected.length, usedIds, recentSet, usedKeys, recentKeySet));
       }
+    } else if (
+      questionStyle === 'multi' ||
+      questionStyle === 'sort' ||
+      questionStyle === 'odd_one' ||
+      questionStyle === 'riddle' ||
+      questionStyle === 'classify'
+    ) {
+      const mainPool = collectDiversePool(subjects, ageTier, questionStyle);
+      selected = pickUnique(mainPool, count, usedIds, recentSet, usedKeys, recentKeySet);
+      if (selected.length < count) {
+        // 同关卡主推该特色题型，若题数超出单科池容量则混入互补新题型保持丰富度
+        const companionTypes = ['classify', 'odd_one', 'riddle', 'multi', 'sort'].filter((t) => t !== questionStyle);
+        let companionPool = [];
+        companionTypes.forEach((t) => {
+          companionPool = companionPool.concat(collectDiversePool(subjects, ageTier, t));
+        });
+        selected = selected.concat(pickUnique(companionPool, count - selected.length, usedIds, recentSet, usedKeys, recentKeySet));
+      }
+      if (selected.length < count) {
+        selected = selected.concat(pickUnique(collectChoicePool(subjects, ageTier), count - selected.length, usedIds, recentSet, usedKeys, recentKeySet));
+      }
+    } else if (questionStyle === 'variety') {
+      // 百变秘卷关卡：一关之内体验双匣归类 + 多选星印 + 星轨连珠 + 火眼破妄 + 三阶寻踪！
+      const types = ['classify', 'multi', 'sort', 'odd_one', 'riddle'];
+      types.forEach((t) => {
+        if (selected.length < count) {
+          selected = selected.concat(pickUnique(collectDiversePool(subjects, ageTier, t), Math.max(1, Math.floor(count / 5)), usedIds, recentSet, usedKeys, recentKeySet));
+        }
+      });
+      if (selected.length < count) {
+        const extra = collectClozePool(subjects, ageTier).concat(collectJudgePool(subjects, ageTier), collectChoicePool(subjects, ageTier));
+        selected = selected.concat(pickUnique(extra, count - selected.length, usedIds, recentSet, usedKeys, recentKeySet));
+      }
+      selected = shuffle(selected);
     } else if (questionStyle === 'boss_gauntlet') {
-      // 守关 Boss 三阶段编排：第一阶段「破盾」(judge) -> 第二阶段「封印」(cloze) -> 第三阶段「合击」(choice+judge+cloze 混合)
+      // 守关 Boss 三阶段编排：第一阶段「破盾」(judge+odd_one) -> 第二阶段「封印」(cloze+riddle) -> 第三阶段「合击」(choice+multi+sort 全题型大合击)
       const [n1, n2, n3] = bossPhaseCfg.splitBossPhaseCounts(count);
       const tagPhase = (list, phase, phaseId) => list.map((q) => ({ ...q, bossPhase: phase, bossPhaseId: phaseId }));
 
-      let p1 = pickUnique(collectJudgePool(subjects, ageTier), n1, usedIds, recentSet, usedKeys, recentKeySet);
+      const n1Odd = n1 >= 2 ? 1 : 0;
+      let p1 = pickUnique(collectJudgePool(subjects, ageTier), n1 - n1Odd, usedIds, recentSet, usedKeys, recentKeySet)
+        .concat(n1Odd ? pickUnique(collectDiversePool(subjects, ageTier, 'odd_one'), n1Odd, usedIds, recentSet, usedKeys, recentKeySet) : []);
       if (p1.length < n1) {
-        p1 = p1.concat(pickUnique(collectChoicePool(subjects, ageTier), n1 - p1.length, usedIds, recentSet, usedKeys, recentKeySet));
+        p1 = p1.concat(pickUnique(collectJudgePool(subjects, ageTier).concat(collectChoicePool(subjects, ageTier)), n1 - p1.length, usedIds, recentSet, usedKeys, recentKeySet));
       }
 
-      let p2 = pickUnique(collectClozePool(subjects, ageTier), n2, usedIds, recentSet, usedKeys, recentKeySet);
+      const n2Riddle = n2 >= 2 ? 1 : 0;
+      let p2 = pickUnique(collectClozePool(subjects, ageTier), n2 - n2Riddle, usedIds, recentSet, usedKeys, recentKeySet)
+        .concat(n2Riddle ? pickUnique(collectDiversePool(subjects, ageTier, 'riddle'), n2Riddle, usedIds, recentSet, usedKeys, recentKeySet) : []);
       if (p2.length < n2) {
-        p2 = p2.concat(pickUnique(collectChoicePool(subjects, ageTier), n2 - p2.length, usedIds, recentSet, usedKeys, recentKeySet));
+        p2 = p2.concat(pickUnique(collectClozePool(subjects, ageTier).concat(collectChoicePool(subjects, ageTier)), n2 - p2.length, usedIds, recentSet, usedKeys, recentKeySet));
       }
 
-      const n3Judge = n3 >= 3 ? 1 : 0;
-      const n3Cloze = n3 >= 3 ? 1 : 0;
-      const n3Choice = Math.max(1, n3 - n3Judge - n3Cloze);
+      const n3Multi = n3 >= 3 ? 1 : 0;
+      const n3SortOrCls = n3 >= 4 ? 1 : 0;
+      const thirdExtraType = count >= 10 ? 'classify' : 'sort';
+      const n3Choice = Math.max(1, n3 - n3Multi - n3SortOrCls);
       let p3 = pickUnique(collectChoicePool(subjects, ageTier), n3Choice, usedIds, recentSet, usedKeys, recentKeySet)
-        .concat(n3Judge ? pickUnique(collectJudgePool(subjects, ageTier), n3Judge, usedIds, recentSet, usedKeys, recentKeySet) : [])
-        .concat(n3Cloze ? pickUnique(collectClozePool(subjects, ageTier), n3Cloze, usedIds, recentSet, usedKeys, recentKeySet) : []);
+        .concat(n3Multi ? pickUnique(collectDiversePool(subjects, ageTier, 'multi'), n3Multi, usedIds, recentSet, usedKeys, recentKeySet) : [])
+        .concat(n3SortOrCls ? pickUnique(collectDiversePool(subjects, ageTier, thirdExtraType), n3SortOrCls, usedIds, recentSet, usedKeys, recentKeySet) : []);
       if (p3.length < n3) {
         p3 = p3.concat(pickUnique(collectChoicePool(subjects, ageTier), n3 - p3.length, usedIds, recentSet, usedKeys, recentKeySet));
       }
@@ -372,18 +494,18 @@
     let pool = [];
     if (subjects.indexOf('english') !== -1) {
       pool = pool
-        .concat(englishBank.MATCH.filter((m) => m.ageTier === ageTier))
+        .concat(filterStaticByTier(englishBank.MATCH, ageTier))
         .concat(megaBank.getSubjectMegaPool('english', ageTier).match)
         .concat(omniBank.getOmniversePool('english', ageTier).match);
     }
     if (subjects.indexOf('math') !== -1) {
       pool = pool
-        .concat(mathBank.MATCH.filter((m) => m.ageTier === ageTier))
+        .concat(filterStaticByTier(mathBank.MATCH, ageTier))
         .concat(megaBank.getSubjectMegaPool('math', ageTier).match);
     }
     if (subjects.indexOf('general') !== -1) {
       pool = pool
-        .concat(generalBank.MATCH.filter((m) => m.ageTier === ageTier))
+        .concat(filterStaticByTier(generalBank.MATCH, ageTier))
         .concat(megaBank.getSubjectMegaPool('general', ageTier).match)
         .concat(omniBank.getOmniversePool('general', ageTier).match);
     }
@@ -461,6 +583,29 @@
   }
 
   /**
+   * 单词拼写统一小写化守卫：凡是以单字母为单位拼写英文单词的配方，
+   * 强制将目标字母序列、干扰字母及备用解全部规范为小写字母 (a-z)
+   */
+  function normalizeWordSpellingPuzzle(puzzle) {
+    if (!puzzle || !Array.isArray(puzzle.tokens) || puzzle.tokens.length === 0) return puzzle;
+    const isLetterSpelling = puzzle.tokens.every((t) => /^[A-Za-z]$/.test(String(t)));
+    if (!isLetterSpelling) return puzzle;
+    const tokens = puzzle.tokens.map((t) => String(t).toLowerCase());
+    const distractors = Array.isArray(puzzle.distractors)
+      ? puzzle.distractors.map((t) => (/^[A-Za-z]$/.test(String(t)) ? String(t).toLowerCase() : t))
+      : [];
+    const altTokens = Array.isArray(puzzle.altTokens)
+      ? puzzle.altTokens.map((seq) => (Array.isArray(seq) ? seq.map((t) => String(t).toLowerCase()) : seq))
+      : undefined;
+    return {
+      ...puzzle,
+      tokens,
+      distractors,
+      ...(altTokens ? { altTokens } : {})
+    };
+  }
+
+  /**
    * 生成【树屋坩埚炼金】关卡列表（融合单词拼写 + 连词成句 + 算式构造 + 古诗排序）
    */
   function getSpellRound({ subject = 'all', ageTier = 'junior', count = 4 }) {
@@ -470,21 +615,21 @@
     let pool = [];
     if (subjects.indexOf('english') !== -1) {
       pool = pool
-        .concat(englishBank.SPELL.filter((s) => s.ageTier === ageTier))
-        .concat(richExp.ENGLISH_EXTRA_SPELL.filter((s) => s.ageTier === ageTier))
+        .concat(filterStaticByTier(englishBank.SPELL, ageTier))
+        .concat(filterStaticByTier(richExp.ENGLISH_EXTRA_SPELL, ageTier))
         .concat(megaBank.getSubjectMegaPool('english', ageTier).spell)
         .concat(omniBank.getOmniversePool('english', ageTier).spell);
     }
     if (subjects.indexOf('math') !== -1) {
       pool = pool
-        .concat(mathBank.SPELL.filter((s) => s.ageTier === ageTier))
-        .concat(richExp.MATH_EXTRA_SPELL.filter((s) => s.ageTier === ageTier))
+        .concat(filterStaticByTier(mathBank.SPELL, ageTier))
+        .concat(filterStaticByTier(richExp.MATH_EXTRA_SPELL, ageTier))
         .concat(megaBank.getSubjectMegaPool('math', ageTier).spell);
     }
     if (subjects.indexOf('general') !== -1) {
       pool = pool
-        .concat(generalBank.SPELL.filter((s) => s.ageTier === ageTier))
-        .concat(richExp.GENERAL_EXTRA_SPELL.filter((s) => s.ageTier === ageTier))
+        .concat(filterStaticByTier(generalBank.SPELL, ageTier))
+        .concat(filterStaticByTier(richExp.GENERAL_EXTRA_SPELL, ageTier))
         .concat(megaBank.getSubjectMegaPool('general', ageTier).spell)
         .concat(omniBank.getOmniversePool('general', ageTier).spell);
     }
@@ -524,7 +669,8 @@
     if (typeof storage.markQuestionsSeen === 'function') {
       storage.markQuestionsSeen(picked.map((p) => p.id));
     }
-    return picked.map((puzzle) => {
+    return picked.map((rawPuzzle) => {
+      const puzzle = normalizeWordSpellingPuzzle(rawPuzzle);
       const distractors = Array.isArray(puzzle.distractors) ? puzzle.distractors : [];
       const allTokens = puzzle.tokens.concat(distractors);
       const tilePool = shuffle(
@@ -542,19 +688,23 @@
     });
   }
 
-  function checkSpellAnswer(puzzle, userTokens) {
+  function checkSpellAnswer(rawPuzzle, userTokens) {
+    const puzzle = normalizeWordSpellingPuzzle(rawPuzzle);
     if (!puzzle || !Array.isArray(userTokens)) return false;
+    const isLetterSpelling = Array.isArray(puzzle.tokens) && puzzle.tokens.every((t) => /^[a-z]$/.test(String(t)));
+    const normUser = isLetterSpelling ? userTokens.map((t) => String(t).toLowerCase()) : userTokens;
     const candidates = [puzzle.tokens].concat(Array.isArray(puzzle.altTokens) ? puzzle.altTokens : []);
     return candidates.some(
       (seq) =>
         Array.isArray(seq) &&
-        seq.length === userTokens.length &&
-        seq.every((val, idx) => val === userTokens[idx])
+        seq.length === normUser.length &&
+        seq.every((val, idx) => val === normUser[idx])
     );
   }
 
   const gameEngineExport = {
     shuffle,
+    collectDiversePool,
     getQuizRound,
     getMatchBoard,
     getSpellRound,

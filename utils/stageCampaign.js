@@ -159,17 +159,18 @@
         ? `无尽第 ${chapterIndex} 章终极魔王降临，三阶段混合试炼冲击更高星渊`
         : `无尽云途守关领主拦路，破盾封印合击赢取丰厚星辉`;
     } else if (posInArc === 1) {
-      if (chapterIndex % 2 === 1) {
-        mode = 'quiz';
-        questionStyle = 'choice';
-        styleLabel = '云途四选一破障';
-        count = 7;
-      } else {
-        mode = 'quiz';
-        questionStyle = 'cloze';
-        styleLabel = '星渊秘卷填空';
-        count = 7;
-      }
+      const p1Styles = [
+        { s: 'choice', l: '云途四选一破障' },
+        { s: 'riddle', l: '星渊三阶寻踪' },
+        { s: 'cloze', l: '星渊秘卷填空' },
+        { s: 'odd_one', l: '天穹火眼破妄' },
+        { s: 'classify', l: '苍穹双匣归类' }
+      ];
+      const p1 = p1Styles[(chapterIndex + seed) % p1Styles.length];
+      mode = 'quiz';
+      questionStyle = p1.s;
+      styleLabel = p1.l;
+      count = 6;
     } else if (posInArc === 2) {
       if (chapterIndex % 2 === 1) {
         mode = 'match';
@@ -178,7 +179,7 @@
         count = 6;
         desc = `云海高空散落着成对知识棱晶，激发闪电光弧接通${noun}`;
       } else {
-        const mindPool = ['magic_square', 'memory_matrix', 'pattern_cipher'];
+        const mindPool = ['magic_square', 'memory_matrix', 'pattern_cipher', 'memory_flip', 'star_maze'];
         const pickedMind = mindPool[(chapterIndex + seed) % mindPool.length];
         mode = 'mind';
         questionStyle = pickedMind;
@@ -187,6 +188,10 @@
             ? '洛书星盘等和阵'
             : pickedMind === 'pattern_cipher'
             ? '秘卷符文密码阵'
+            : pickedMind === 'memory_flip'
+            ? '星象知识翻牌阵'
+            : pickedMind === 'star_maze'
+            ? '星轨寻钥迷宫'
             : '高阶星轨记忆阵';
         count = 6;
         desc = `调动空间观察与数理推演，解开${noun}上空的古老星阵`;
@@ -199,7 +204,7 @@
         count = 5;
         desc = `按正确序列倾倒真言魔药，在${noun}炼成破雾灵剂`;
       } else {
-        const mindPool2 = ['sudoku', 'schulte', 'pattern_cipher', 'magic_square'];
+        const mindPool2 = ['sudoku', 'schulte', 'twenty_four', 'star_maze', 'pattern_cipher', 'magic_square'];
         const pickedMind2 = mindPool2[(stageIndex + seed) % mindPool2.length];
         mode = 'mind';
         questionStyle = pickedMind2;
@@ -208,6 +213,10 @@
             ? '天穹符文数独'
             : pickedMind2 === 'schulte'
             ? '极速舒尔特星阵'
+            : pickedMind2 === 'twenty_four'
+            ? '巧算星盘凑标阵'
+            : pickedMind2 === 'star_maze'
+            ? '星轨寻钥迷宫'
             : pickedMind2 === 'magic_square'
             ? '洛书星盘等和阵'
             : '秘卷符文密码阵';
@@ -215,11 +224,19 @@
         desc = `凝神静气看破阵眼规律，稳步攀登无尽云阶`;
       }
     } else if (posInArc === 4) {
+      const p4Styles = [
+        { s: 'classify', l: '苍穹双匣归类', c: 6 },
+        { s: 'multi', l: '苍穹多选星印', c: 6 },
+        { s: 'sort', l: '无尽星轨连珠', c: 6 },
+        { s: 'judge', l: '极速真伪审判', c: 8 },
+        { s: 'variety', l: '星渊百变秘卷', c: 7 }
+      ];
+      const p4 = p4Styles[(chapterIndex + (seed >>> 2)) % p4Styles.length];
       mode = 'quiz';
-      questionStyle = chapterIndex % 3 === 0 ? 'cloze' : 'judge';
-      styleLabel = questionStyle === 'judge' ? '极速真伪审判' : '高阶秘卷补全';
-      count = 8;
-      desc = `云雾渐浓伪咒频现，火眼金睛直指领主殿前`;
+      questionStyle = p4.s;
+      styleLabel = p4.l;
+      count = p4.c;
+      desc = `云雾渐浓秘卷百变，灵活切换思维直指领主殿前`;
     }
 
     const waveBase = ENDLESS_RX_WAVE[(stageIndex - 1) % ENDLESS_RX_WAVE.length];
@@ -275,8 +292,8 @@
         { name: '断桥短语', mode: 'quiz', questionStyle: 'cloze', styleLabel: '情景秘卷填空', desc: '断桥需要短语真言搭桥，补全对话让断桥复原', count: 7, bossType: 'lantern', bossName: '迷雾灯笼精' },
         { name: '虹晶矿洞', mode: 'mind', questionStyle: 'memory_matrix', styleLabel: '虹晶星轨记忆阵', desc: '矿洞虹晶记录着灯王旧忆，记住闪过的星石位置唤醒壁画', count: 6, bossType: 'star_whale', bossName: '虹晶回音' },
         { name: '倒影语法', mode: 'spell', questionStyle: 'spell', styleLabel: '进阶连词炼金', desc: '溪水倒影里语序被打乱，炼回流畅地道英语句型', count: 5, bossType: 'mist_wisp', bossName: '迷雾幻灵' },
-        { name: '灯王前夜', mode: 'quiz', questionStyle: 'judge', styleLabel: '极速语法审判', desc: '灯王被伪咒缠住前留下最后真言，辨清迷雾线索', count: 8, bossType: 'crystal_drake', bossName: '溪谷虹晶灯王' },
-        { name: '虹晶灯王', mode: 'quiz', questionStyle: 'boss_gauntlet', styleLabel: '终极守关 Boss', desc: '终极 Boss 战，三阶段净化伪咒让虹晶灯王归位', count: 10, bossType: 'crystal_drake', bossName: '溪谷虹晶灯王', isBoss: true }
+        { name: '灯王前夜', mode: 'quiz', questionStyle: 'odd_one', styleLabel: '火眼语法破妄', desc: '魔镜映出似是而非的词句，揪出隐藏的异类与语法破绽', count: 6, bossType: 'crystal_drake', bossName: '溪谷虹晶灯王' },
+        { name: '虹晶灯王', mode: 'quiz', questionStyle: 'boss_gauntlet', styleLabel: '终极守关 Boss', desc: '终极 Boss 战，三阶段多元题型净化伪咒让灯王归位', count: 10, bossType: 'crystal_drake', bossName: '溪谷虹晶灯王', isBoss: true }
       ])
     },
 
@@ -299,13 +316,13 @@
       stages: buildTenStages('2', 'math', [
         { name: '断算浮桥', mode: 'quiz', questionStyle: 'choice', styleLabel: '算术应用破障', desc: '浮桥少了一截，补上算式让算术浮桥亮起', count: 6, bossType: 'golem', bossName: '错算星尘' },
         { name: '云海刻度', mode: 'match', questionStyle: 'match', styleLabel: '等式星盘共鸣', desc: '看清云海刻度，配对算式、几何公式与单位换算', count: 5, bossType: 'crystal_drake', bossName: '云海刻度灵' },
-        { name: '几何风车', mode: 'mind', questionStyle: 'schulte', styleLabel: '舒尔特专注阵', desc: '按数字顺序快速点亮风车刻度，训练专注力让风车转动', count: 5, bossType: 'flame_imp', bossName: '风车小灵' },
+        { name: '几何风车', mode: 'mind', questionStyle: 'twenty_four', styleLabel: '巧算星盘凑标', desc: '灵活组合数字星牌与运算符号凑出目标灵数，驱动算理风车旋转', count: 5, bossType: 'flame_imp', bossName: '风车小灵' },
         { name: '迷雾数列', mode: 'quiz', questionStyle: 'judge', styleLabel: '闪电算理辨伪', desc: '识破藏在雾后的运算与几何陷阱，找回数列规律', count: 7, bossType: 'mist_wisp', bossName: '迷雾数列兽' },
         { name: '错算星环兽', mode: 'quiz', questionStyle: 'boss_gauntlet', styleLabel: '中章守关 Boss', desc: '符号被雾吹乱了，三阶段合击帮它吐出半枚星环', count: 8, bossType: 'golem', bossName: '错算星环兽', isBoss: true },
         { name: '星环算式', mode: 'quiz', questionStyle: 'cloze', styleLabel: '数列缺项填空', desc: '把运算符号与数列缺项放回原位，复原星环', count: 7, bossType: 'star_whale', bossName: '星环回音' },
         { name: '悬岛方程', mode: 'mind', questionStyle: 'sudoku', styleLabel: '符文数独秘阵', desc: '每行每列每宫数字不重复，用逻辑数独稳住云海悬岛', count: 6, bossType: 'crystal_drake', bossName: '方程小灵' },
         { name: '云桥应用题', mode: 'spell', questionStyle: 'spell', styleLabel: '公式数列炼金', desc: '先读题再搭桥，精准排布代数公式接通云桥', count: 5, bossType: 'lantern', bossName: '云桥守卫' },
-        { name: '星环前夜', mode: 'quiz', questionStyle: 'judge', styleLabel: '高阶数理辨伪', desc: '别怕星环、怕的是环里的雾，辨明高阶数理真伪', count: 8, bossType: 'mist_wisp', bossName: '星环虹晶王' },
+        { name: '星环前夜', mode: 'quiz', questionStyle: 'multi', styleLabel: '多选星印共鸣', desc: '不止一枚星印蕴藏真解，选齐所有正确数理星印凝印破雾', count: 6, bossType: 'mist_wisp', bossName: '星环虹晶王' },
         { name: '星环虹晶王', mode: 'quiz', questionStyle: 'boss_gauntlet', styleLabel: '终极守关 Boss', desc: '终极三阶段决战，打碎迷雾让浮岛星轨恢复', count: 10, bossType: 'crystal_drake', bossName: '星环虹晶王', isBoss: true }
       ])
     },
@@ -333,9 +350,9 @@
         { name: '古碑迷雾', mode: 'quiz', questionStyle: 'judge', styleLabel: '文史典故辨伪', desc: '碑文是真的雾是假的，辨清朝代与诗人真伪', count: 7, bossType: 'mist_wisp', bossName: '古碑雾灵' },
         { name: '墨雾书蠹王', mode: 'quiz', questionStyle: 'boss_gauntlet', styleLabel: '中章守关 Boss', desc: '书页里全是雾，三阶段合击帮书蠹王吐出半页诗', count: 8, bossType: 'golem', bossName: '墨雾书蠹王', isBoss: true },
         { name: '诗篓补句', mode: 'quiz', questionStyle: 'cloze', styleLabel: '飞花令秘卷填空', desc: '按顺序放回传世诗句缺字，点亮发光诗篓', count: 7, bossType: 'lantern', bossName: '诗篓小灵' },
-        { name: '竹林史话', mode: 'quiz', questionStyle: 'choice', styleLabel: '中华历史探索', desc: '历史不是雾是人写的灯，纵览中华王朝与国粹', count: 7, bossType: 'golem', bossName: '史话竹灵' },
-        { name: '成语石阵', mode: 'mind', questionStyle: 'schulte', styleLabel: '竹林舒尔特阵', desc: '依数字次序点亮石阵竹简，锻炼视觉广度与专注力', count: 5, bossType: 'crystal_drake', bossName: '石阵守卫' },
-        { name: '古林前夜', mode: 'quiz', questionStyle: 'judge', styleLabel: '闪电文史审判', desc: '守林太久雾把巨王当成了树，极速判别文史真伪', count: 8, bossType: 'flame_imp', bossName: '青苔古林巨王' },
+        { name: '竹林史话', mode: 'quiz', questionStyle: 'riddle', styleLabel: '三阶名士寻踪', desc: '竹简逐层浮现三条线索，越早看破历史名士与名篇得分越高', count: 6, bossType: 'golem', bossName: '史话竹灵' },
+        { name: '成语石阵', mode: 'mind', questionStyle: 'memory_flip', styleLabel: '翰墨星象翻牌', desc: '铭记并翻开成对的经典词句与学科卡片，唤醒竹林石阵', count: 5, bossType: 'crystal_drake', bossName: '石阵守卫' },
+        { name: '古林前夜', mode: 'quiz', questionStyle: 'sort', styleLabel: '星轨诗史连珠', desc: '按原诗句序与历史朝代先后，依次点亮四枚竹简连成星轨', count: 6, bossType: 'flame_imp', bossName: '青苔古林巨王' },
         { name: '青苔古林巨王', mode: 'quiz', questionStyle: 'boss_gauntlet', styleLabel: '终极守关 Boss', desc: '终极三阶段决战，打碎年轮上的雾让古林复苏', count: 10, bossType: 'golem', bossName: '青苔古林巨王', isBoss: true }
       ])
     },
@@ -363,9 +380,9 @@
         { name: '垃圾分类雾', mode: 'quiz', questionStyle: 'judge', styleLabel: '生活误区辨伪', desc: '丢错桶雾就多一团，识破生活分类与伪常识陷阱', count: 7, bossType: 'mist_wisp', bossName: '分类雾灵' },
         { name: '谣言烟火精', mode: 'quiz', questionStyle: 'boss_gauntlet', styleLabel: '中章守关 Boss', desc: '它不是火是传错的烟，三阶段合击帮它散去谣言', count: 8, bossType: 'golem', bossName: '谣言烟火精', isBoss: true },
         { name: '营养餐盘', mode: 'quiz', questionStyle: 'cloze', styleLabel: '生活秘卷填空', desc: '荤素搭配雾就少，补全营养护眼与生活妙招', count: 7, bossType: 'lantern', bossName: '餐盘小灵' },
-        { name: '消防小巷', mode: 'mind', questionStyle: 'sudoku', styleLabel: '安全逻辑数独', desc: '用逻辑数独点亮小巷安全通道，每行每列不重复', count: 6, bossType: 'crystal_drake', bossName: '消防雾灵' },
-        { name: '真相告示牌', mode: 'spell', questionStyle: 'spell', styleLabel: '安全热词炼金', desc: '先查证再转发，拼装安全防灾与网络安全核心词', count: 5, bossType: 'flame_imp', bossName: '告示牌灵' },
-        { name: '炎王前夜', mode: 'quiz', questionStyle: 'judge', styleLabel: '高阶谣言辨伪', desc: '烧谣言不烧好奇心，快速识破饮食与急救陷阱', count: 8, bossType: 'mist_wisp', bossName: '暖阳智者炎王' },
+        { name: '消防小巷', mode: 'quiz', questionStyle: 'classify', styleLabel: '双匣安全归类', desc: '把交通守则、垃圾分类与火场逃生卡片精准归入双魔法匣', count: 6, bossType: 'crystal_drake', bossName: '消防雾灵' },
+        { name: '真相告示牌', mode: 'mind', questionStyle: 'star_maze', styleLabel: '安全疏散寻钥迷宫', desc: '规划最优路线收集全部应急星钥，避开石墙安全抵达疏散出口', count: 5, bossType: 'flame_imp', bossName: '告示牌灵' },
+        { name: '炎王前夜', mode: 'quiz', questionStyle: 'multi', styleLabel: '多选安全星印', desc: '点亮所有正确的急救护眼与防诈守则，凝印守护小镇平安', count: 6, bossType: 'mist_wisp', bossName: '暖阳智者炎王' },
         { name: '暖阳智者炎王', mode: 'quiz', questionStyle: 'boss_gauntlet', styleLabel: '终极守关 Boss', desc: '终极三阶段决战，打碎谣言让集市恢复暖阳', count: 10, bossType: 'flame_imp', bossName: '暖阳智者炎王', isBoss: true }
       ])
     },
@@ -395,7 +412,7 @@
         { name: '行星轨道', mode: 'quiz', questionStyle: 'cloze', styleLabel: '科学秘卷填空', desc: '行星不抢道雾才不撞，补全空间站与物理定律', count: 7, bossType: 'crystal_drake', bossName: '轨道小灵' },
         { name: '人体小宇宙', mode: 'mind', questionStyle: 'schulte', styleLabel: '节律舒尔特阵', desc: '身体也有专注节律，按序点亮方格激发观察潜能', count: 7, bossType: 'golem', bossName: '心跳小灵' },
         { name: '物理浪花', mode: 'spell', questionStyle: 'spell', styleLabel: '高阶科学炼金', desc: '力有方向雾也有，组合地理与天文核心专有名词', count: 5, bossType: 'lantern', bossName: '浪花守卫' },
-        { name: '星鲸前夜', mode: 'quiz', questionStyle: 'judge', styleLabel: '高阶科学审判', desc: '沉得太久雾把它当成了岛，闪电检验科学定律', count: 8, bossType: 'mist_wisp', bossName: '深海星鲸古王' },
+        { name: '星鲸前夜', mode: 'quiz', questionStyle: 'riddle', styleLabel: '三阶万物寻踪', desc: '顺着三条渐进科考线索抽丝剥茧，锁定神秘天体与生命奥秘', count: 6, bossType: 'mist_wisp', bossName: '深海星鲸古王' },
         { name: '深海星鲸古王', mode: 'quiz', questionStyle: 'boss_gauntlet', styleLabel: '终极守关 Boss', desc: '终极三阶段决战，打碎背上的雾让星光恢复', count: 10, bossType: 'star_whale', bossName: '深海星鲸古王', isBoss: true }
       ])
     },
@@ -425,7 +442,7 @@
         { name: '密电残卷', mode: 'quiz', questionStyle: 'cloze', styleLabel: '密码秘卷填空', desc: '破译残卷里的隐藏移位密码，接通云端传讯塔', count: 7, bossType: 'lantern', bossName: '密电小灵' },
         { name: '符文密码锁', mode: 'mind', questionStyle: 'pattern_cipher', styleLabel: '秘卷符文密码阵', desc: '观察序列周期与递进法则，选出缺失阵眼解锁大门', count: 6, bossType: 'clockwork_gear', bossName: '星锁守卫' },
         { name: '指令炼金术', mode: 'spell', questionStyle: 'spell', styleLabel: '算法步骤炼金', desc: '先后次序决定成败，按严谨步骤排列机关运行流程', count: 5, bossType: 'flame_imp', bossName: '流程小灵' },
-        { name: '主脑前夜', mode: 'quiz', questionStyle: 'judge', styleLabel: '高阶逻辑审判', desc: '在万千齿轮轰鸣中保持清醒，连续看穿逻辑陷阱', count: 8, bossType: 'golem', bossName: '奇巧星核主脑' },
+        { name: '主脑前夜', mode: 'quiz', questionStyle: 'odd_one', styleLabel: '火眼逻辑破妄', desc: '在四面魔镜中一眼揪出违背密码规律或逻辑推论的异类项', count: 6, bossType: 'golem', bossName: '奇巧星核主脑' },
         { name: '奇巧星核主脑', mode: 'quiz', questionStyle: 'boss_gauntlet', styleLabel: '终极守关 Boss', desc: '终极三阶段决战，校准天机星核让机关城永续运转', count: 10, bossType: 'clockwork_gear', bossName: '奇巧星核主脑', isBoss: true }
       ])
     },
@@ -455,7 +472,7 @@
         { name: '非遗匠心', mode: 'quiz', questionStyle: 'cloze', styleLabel: '人文秘卷填空', desc: '从青花瓷到皮影戏，补全流传千年的中华匠心密码', count: 7, bossType: 'golem', bossName: '青花瓷灵' },
         { name: '色彩韵律阵', mode: 'mind', questionStyle: 'pattern_cipher', styleLabel: '幻彩韵律密码阵', desc: '色彩与节拍皆有章法，推演规律补全缺失的琉璃花窗', count: 6, bossType: 'prism_muse', bossName: '花窗精灵' },
         { name: '交响乐章', mode: 'mind', questionStyle: 'memory_matrix', styleLabel: '星音记忆矩阵', desc: '记住乐章亮起的星音坐标，在画布上精准复现和弦', count: 5, bossType: 'star_whale', bossName: '和弦回音' },
-        { name: '仙灵前夜', mode: 'quiz', questionStyle: 'judge', styleLabel: '高阶人文审判', desc: '美从来不怕时光只怕遗忘，辨清世界人文与艺术史话', count: 8, bossType: 'crystal_drake', bossName: '天籁虹彩仙王' },
+        { name: '仙灵前夜', mode: 'quiz', questionStyle: 'sort', styleLabel: '星轨美学连珠', desc: '按音阶高低、非遗烧造工序与艺术史脉络依次点亮星轨', count: 6, bossType: 'crystal_drake', bossName: '天籁虹彩仙王' },
         { name: '天籁虹彩仙王', mode: 'quiz', questionStyle: 'boss_gauntlet', styleLabel: '终极守关 Boss', desc: '终极三阶段决战，拂去画廊尘雾让万千色彩重绽光芒', count: 10, bossType: 'prism_muse', bossName: '天籁虹彩仙王', isBoss: true }
       ])
     },
@@ -485,7 +502,7 @@
         { name: '生活星桥', mode: 'quiz', questionStyle: 'cloze', styleLabel: '全科情景填空', desc: '安全与美学皆是魔法，修补残卷接通星桥', count: 7, bossType: 'star_whale', bossName: '星桥小灵' },
         { name: '万象题阵', mode: 'mind', questionStyle: 'sudoku', styleLabel: '万象符文数独', desc: '先看清规律再落子，挑战全科贤者逻辑数独试炼', count: 6, bossType: 'clockwork_gear', bossName: '题阵守卫' },
         { name: '贤者试炼印', mode: 'spell', questionStyle: 'spell', styleLabel: '高阶万象炼金', desc: '不是全对才叫贤者是敢复习，高阶混合炼金', count: 5, bossType: 'prism_muse', bossName: '试炼印灵' },
-        { name: '神王前夜', mode: 'quiz', questionStyle: 'judge', styleLabel: '终极全科审判', desc: '神王收拢八界是怕它们再散，连续识破伪咒', count: 8, bossType: 'mist_wisp', bossName: '万象星海神王' },
+        { name: '神王前夜', mode: 'quiz', questionStyle: 'variety', styleLabel: '万象百变秘卷', desc: '多选星印、星轨连珠、火眼破妄与三阶寻踪轮番上阵的全能试炼', count: 8, bossType: 'mist_wisp', bossName: '万象星海神王' },
         { name: '万象星海神王', mode: 'quiz', questionStyle: 'boss_gauntlet', styleLabel: '终极全科 Boss', desc: '终极三阶段决战，打碎混雾让八界星轨合一', count: 10, bossType: 'star_whale', bossName: '万象星海神王', isBoss: true }
       ])
     }

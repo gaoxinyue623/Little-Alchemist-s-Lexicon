@@ -798,8 +798,8 @@
 
       // 木架魔药素材瓶阵列
       const shelfY = slotY + 64;
-      const cols = Math.min(4, Math.max(3, Math.ceil(this.pool.length / 2)));
-      const bGap = 10;
+      const cols = this.pool.length > 8 ? 5 : Math.min(4, Math.max(3, Math.ceil(this.pool.length / 2)));
+      const bGap = this.pool.length > 8 ? 8 : 10;
       const bW = Math.min(74, (W - 32 - bGap * (cols - 1)) / cols);
       const bH = 74;
       const rows = Math.ceil(this.pool.length / cols);

@@ -1,5 +1,5 @@
 /**
- * 玩家学习档案、分龄配置、错题本与成就系统本地存储
+ * 玩家学习档案、年级难度配置、错题本与成就系统本地存储
  * 同时兼容微信小程序 wx Storage 与 Node 测试环境
  */
 
@@ -40,8 +40,8 @@ const GENDERS = [
 const AGE_TIERS = [
   {
     id: 'junior',
-    label: '6-8岁',
-    badge: '见习学徒',
+    label: '一二年级',
+    badge: '启蒙学徒',
     gradeText: '一至二年级 · 晨光启蒙试炼',
     quizSeconds: 18,
     matchPairs: 4,
@@ -51,20 +51,31 @@ const AGE_TIERS = [
   },
   {
     id: 'middle',
-    label: '9-11岁',
-    badge: '游历法师',
-    gradeText: '三至五年级 · 秘境进阶试炼',
-    quizSeconds: 15,
+    label: '三四年级',
+    badge: '进阶学徒',
+    gradeText: '三至四年级 · 星火进阶试炼',
+    quizSeconds: 16,
+    matchPairs: 5,
+    matchSeconds: 62,
+    spellHints: 2,
+    monsterHp: 5
+  },
+  {
+    id: 'upper',
+    label: '五六年级',
+    badge: '高阶法师',
+    gradeText: '五至六年级 · 秘境高阶试炼',
+    quizSeconds: 14,
     matchPairs: 6,
-    matchSeconds: 65,
+    matchSeconds: 58,
     spellHints: 2,
     monsterHp: 6
   },
   {
     id: 'senior',
-    label: '12-15岁',
+    label: '初中',
     badge: '秘境贤者',
-    gradeText: '六年级至初中 · 贤者深渊试炼',
+    gradeText: '初中七至九年级 · 贤者深渊试炼',
     quizSeconds: 12,
     matchPairs: 6,
     matchSeconds: 52,
@@ -167,7 +178,7 @@ const ACHIEVEMENTS = [
   { id: 'all_rounder', title: '八界旅人', desc: '在至少 4 座不同秘境各答对 3 题以上', iconKey: 'biome-all' },
   { id: 'mistake_slayer', title: '破障封印师', desc: '在魔导手札讨伐战中净化错题', iconKey: 'quill-scroll' },
   { id: 'star_20', title: '星辉满囊', desc: '累计收集 20 枚星辉宝石', iconKey: 'mana-crystal' },
-  { id: 'senior_clear', title: '贤者试炼印', desc: '在 12-15岁 秘境贤者难度下完成试炼', iconKey: 'wax-medal' },
+  { id: 'senior_clear', title: '贤者试炼印', desc: '在 初中 秘境贤者难度下完成试炼', iconKey: 'wax-medal' },
   { id: 'endless_pioneer', title: '无尽破雾者', desc: '在任意秘境突破第 10 关踏入无尽云途', iconKey: 'prism-ring' },
   { id: 'combo_10', title: '十连星陨', desc: '单局达成 10 次以上无瑕连击', iconKey: 'prism-core' },
   { id: 'star_60', title: '苍穹星冠', desc: '累计收集 60 枚星辉宝石', iconKey: 'star-wood-on' }
@@ -1131,11 +1142,17 @@ function recordAnswer({ question, isCorrect, isReviewMode = false }) {
         id: question.id,
         subject: question.subject,
         ageTier: question.ageTier || profile.ageTier,
+        qType: question.qType || 'choice',
         prompt: question.prompt || question.title || '',
         subPrompt: question.subPrompt || question.hint || '',
         options: Array.isArray(question.options) && question.options.length >= 2
           ? question.options
           : null,
+        answerTexts: Array.isArray(question.answerTexts) ? question.answerTexts.slice() : undefined,
+        orderedItems: Array.isArray(question.orderedItems) ? question.orderedItems.slice() : undefined,
+        clues: Array.isArray(question.clues) ? question.clues.slice() : undefined,
+        buckets: Array.isArray(question.buckets) ? question.buckets.slice() : undefined,
+        bucketMap: question.bucketMap ? { ...question.bucketMap } : undefined,
         answerText: question.answerText || (Array.isArray(question.tokens) ? question.tokens.join(question.displayJoiner || '') : ''),
         explain: question.explain || '',
         wrongCount: 1,
@@ -1293,7 +1310,7 @@ function settleGameSession({
   const profile = touchDailyStreak();
   const prevRank = getRankInfo(profile.xp);
 
-  const tierBonus = ageTier === 'senior' ? 1.35 : ageTier === 'middle' ? 1.15 : 1;
+  const tierBonus = ageTier === 'senior' ? 1.4 : ageTier === 'upper' ? 1.25 : ageTier === 'middle' ? 1.15 : 1;
   const clampedStars = Math.max(0, Math.min(3, stars));
   const earnedCoins = clampedStars > 0 ? Math.max(10, Math.round((correctCount * 8 + clampedStars * 12) * tierBonus)) : Math.max(4, correctCount * 3);
   const earnedXp = clampedStars > 0 ? Math.max(15, Math.round((correctCount * 12 + clampedStars * 15 + maxCombo * 3) * tierBonus)) : Math.max(5, correctCount * 4);

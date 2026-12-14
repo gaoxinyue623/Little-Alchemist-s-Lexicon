@@ -5,7 +5,7 @@
  */
 (function () {
   const CAMP_HOME = {
-    // 点击小法师时的今日鼓励语（按年龄段）
+    // 点击小法师时的今日鼓励语（按年级段）
     dailyCheers: {
       junior: [
         '你今天超棒！',
@@ -19,6 +19,12 @@
         '今天也和魔杖一起探索新秘境吧！',
         '遇到迷雾别怕，多读一遍就会散开。',
         '你的星辉一直在悄悄变多哦！'
+      ],
+      upper: [
+        '高阶秘卷虽有挑战，一步步推理就能点亮真相！',
+        '每攻克一道难题，你的魔导星盘就更璀璨一分。',
+        '善用错题手札复盘，五六年级的你已是营地栋梁！',
+        '稳住呼吸找准关键词，没有解不开的符文谜阵。'
       ],
       senior: [
         '每天往前一小步，回头已是山海。',
@@ -91,7 +97,7 @@
 
   /** 获取当日一句鼓励语（同日稳定，重复点击可顺序轮换） */
   function getDailyCheer(dateKey, ageTier, tapCount = 0) {
-    const tier = ageTier === 'senior' ? 'senior' : ageTier === 'middle' ? 'middle' : 'junior';
+    const tier = CAMP_HOME.dailyCheers[ageTier] ? ageTier : 'junior';
     const list = CAMP_HOME.dailyCheers[tier];
     const base = hashStr(`${dateKey}|camp_cheer|${tier}`) % list.length;
     return list[(base + tapCount) % list.length];
