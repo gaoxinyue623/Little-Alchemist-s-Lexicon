@@ -6,6 +6,7 @@
       { "type": "folder", "value": "web" },
       { "type": "folder", "value": "dist-h5" },
       { "type": "folder", "value": "dist-wxgame" },
+      { "type": "folder", "value": "docs" },
       { "type": "folder", "value": "scripts" },
       { "type": "folder", "value": "assets/icons" },
       { "type": "file", "value": "assets/rigs/cloud-spirit.svg" },
