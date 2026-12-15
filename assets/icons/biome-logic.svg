@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+    <defs>
+      
+  <linearGradient id="goldRim" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#FFF6D6"/>
+    <stop offset="45%" stop-color="#E8C27A"/>
+    <stop offset="100%" stop-color="#A87B34"/>
+  </linearGradient>
+  <linearGradient id="goldFill" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#FFF3C4"/>
+    <stop offset="50%" stop-color="#F0C165"/>
+    <stop offset="100%" stop-color="#BE852E"/>
+  </linearGradient>
+  <radialGradient id="softGlow" cx="50%" cy="45%" r="55%">
+    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55"/>
+    <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+  </radialGradient>
+
+      <radialGradient id="loBg" cx="45%" cy="32%" r="70%">
+        <stop offset="0%" stop-color="#6B4D7C"/>
+        <stop offset="58%" stop-color="#3A284C"/>
+        <stop offset="100%" stop-color="#1E142B"/>
+      </radialGradient>
+    </defs>
+    <circle cx="32" cy="32" r="28" fill="url(#loBg)" stroke="url(#goldRim)" stroke-width="1.8"/>
+    <!-- 精密黄铜主齿轮 -->
+    <circle cx="29" cy="33" r="14" fill="none" stroke="url(#goldFill)" stroke-width="5.5" stroke-dasharray="4.4 2.9"/>
+    <circle cx="29" cy="33" r="11.5" fill="url(#goldFill)" stroke="#FFF5D4" stroke-width="0.9"/>
+    <!-- 副啮合铜齿轮 -->
+    <circle cx="44" cy="20" r="7.5" fill="none" stroke="#F6D58E" stroke-width="3.6" stroke-dasharray="3.2 2.4"/>
+    <circle cx="44" cy="20" r="5.5" fill="#D49A45" stroke="#FFF4D0" stroke-width="0.8"/>
+    <!-- 发光密码星锁孔 -->
+    <circle cx="29" cy="31" r="4" fill="#68EEFF"/>
+    <polygon points="27,33 31,33 32,40 26,40" fill="#68EEFF"/>
+  </svg>

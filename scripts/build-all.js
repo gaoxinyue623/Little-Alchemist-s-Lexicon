@@ -252,16 +252,68 @@ function buildWxGame() {
       urlCheck: false,
       es6: true,
       enhance: true,
-      minified: true
+      minified: true,
+      postcss: false,
+      compileWorklet: false,
+      uglifyFileName: false,
+      uploadWithSourceMap: true,
+      packNpmManually: false,
+      packNpmRelationList: [],
+      minifyWXSS: true,
+      minifyWXML: true,
+      localPlugins: false,
+      disableUseStrict: false,
+      useCompilerPlugins: false,
+      condition: false,
+      babelSetting: {
+        ignore: [],
+        disablePlugins: [],
+        outputPath: ''
+      }
     },
     compileType: 'game',
     libVersion: '3.3.4',
     appid: 'wxe252266fdee7343b',
-    projectname: '小法师炼词记'
+    projectname: '小法师炼词记',
+    simulatorPluginLibVersion: {},
+    packOptions: {
+      ignore: [],
+      include: []
+    },
+    isGameTourist: false,
+    editorSetting: {}
   };
   fs.writeFileSync(
     path.join(out, 'project.config.json'),
     JSON.stringify(wxGameProjectCfg, null, 2),
+    'utf8'
+  );
+
+  const wxGamePrivateCfg = {
+    libVersion: '3.18.2',
+    projectname: '%E5%B0%8F%E6%B3%95%E5%B8%88%E7%82%BC%E8%AF%8D%E8%AE%B0',
+    setting: {
+      urlCheck: false,
+      coverView: false,
+      lazyloadPlaceholderEnable: false,
+      skylineRenderEnable: false,
+      preloadBackgroundData: false,
+      autoAudits: false,
+      useApiHook: true,
+      showShadowRootInWxmlPanel: false,
+      useStaticServer: false,
+      useLanDebug: false,
+      showES6CompileOption: false,
+      compileHotReLoad: false,
+      useGlassEaselForWxml: false,
+      checkInvalidKey: true,
+      ignoreDevUnusedFiles: true,
+      bigPackageSizeSupport: false
+    }
+  };
+  fs.writeFileSync(
+    path.join(out, 'project.private.config.json'),
+    JSON.stringify(wxGamePrivateCfg, null, 2),
     'utf8'
   );
 

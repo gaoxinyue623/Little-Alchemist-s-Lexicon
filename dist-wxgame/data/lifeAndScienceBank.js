@@ -93,7 +93,7 @@ senior: [
 ['能量守恒定律', '能量既不会凭空产生也不会凭空消失，只能从一种形式转化为另一种', '物理定律', '只要设计出足够精巧的齿轮就能造出无需能源的永动机', '自然界最基本的法则之一：能量只能相互转化，总量保持[ ___ ]。', '守恒', ['递增', '递减', '随机']],
 ['元素周期表', '俄国科学家门捷列夫发现元素周期律并编制出早期元素周期表', '化学史话', '元素周期表是按元素名称的英文字母顺序随意排列的', '1869年编制出第一张系统元素周期表的科学家是[ ___ ]。', '门捷列夫', ['牛顿', '伽利略', '达尔文']],
 ['地球大气臭氧层', '平流层中的臭氧层能有效吸收太阳有害紫外线，保护地表生命', '地球环境', '臭氧层位于地壳内部，能阻止岩浆冷却凝固', '保护地球生命免受过量太阳紫外线伤害的天然屏障是[ ___ ]。', '臭氧层', ['地幔层', '对流云', '岩石圈']],
-['人工卫星与第一宇宙速度', '航天器绕地球做圆周运动的最小发射速度约为 7.9 km/s', '航天物理', '物体只要达到每秒 100 米的速度就能脱离地球飞向火星', '航天器环绕地球运行的最小发射速度（第一宇宙速度）约 [ ___ ] km/s。', '7.9', ['1.2', '3.0', '30']],
+['人工卫星与第一宇宙速度', '航天器绕地球做圆周运动的最小发射速度约为 7.9 km/s', '航天物理', '航天器只要达到 7.9 km/s 的第一宇宙速度就能彻底脱离太阳系引力束缚', '航天器环绕地球运行的最小发射速度（第一宇宙速度）约 [ ___ ] km/s。', '7.9', ['1.2', '3.0', '16.7']],
 ['法拉第电磁感应', '闭合电路的一部分导体在磁场中做切割磁感线运动时会产生感应电流', '电磁物理', '发电机不需要消耗任何机械能就能凭空源源不断产生电能', '现代发电机的核心物理原理是英国科学家法拉第发现的[ ___ ]现象。', '电磁感应', ['毛细吸水', '光的色散', '布朗运动']]
 ]
 };
@@ -107,6 +107,14 @@ const spell = [];
 list.forEach((entry, idx) => {
 const [topic, rightDesc, cat, wrongDesc, clozePrompt, clozeAns, clozeDists] = entry;
 const others = shuffle(list.filter((_, j) => j !== idx)).slice(0, 3);
+const d1 =
+clozePrompt && clozePrompt.indexOf('[ ___ ]') !== -1 && clozeDists[0]
+? clozePrompt.replace('[ ___ ]', clozeDists[0]).replace(/。$/, '')
+: others[0][1];
+const d2 =
+clozePrompt && clozePrompt.indexOf('[ ___ ]') !== -1 && clozeDists[1]
+? clozePrompt.replace('[ ___ ]', clozeDists[1]).replace(/。$/, '')
+: others[1][1];
 choice.push({
 id: `ls_${subject}_${ageTier}_c_${idx}`,
 subject,
@@ -114,11 +122,11 @@ ageTier,
 qType: 'choice',
 prompt: `【${cat}】关于“${topic}”，哪一项说法是正确的？`,
 subPrompt: subject === 'life' ? '生活百科秘卷' : '星海博物秘卷',
-options: [rightDesc, others[0][1], others[1][1], wrongDesc],
+options: [rightDesc, wrongDesc, d1, d2],
 answerText: rightDesc,
-explain: `${topic}：${rightDesc}。`
+explain: `关键辨析：正确核心是“${clozeAns}”（勿与${clozeDists.slice(0, 2).join('、')}混淆）——${rightDesc}。`
 });
-const isTrue = idx % 2 === 0;
+const isTrue = Math.random() < 0.5;
 judge.push({
 id: `ls_${subject}_${ageTier}_jd_${idx}`,
 subject,
@@ -141,23 +149,33 @@ options: [clozeAns, clozeDists[0], clozeDists[1], clozeDists[2]],
 answerText: clozeAns,
 explain: `正确答案是【${clozeAns}】：${rightDesc}。`
 });
+const cleanAnsM = String(clozeAns || '').trim();
+const safeLeftM =
+cleanAnsM.length >= 2 && topic.indexOf(cleanAnsM) !== -1
+? clozePrompt.replace('[ ___ ]', '____').replace(/[。？！]$/, '').slice(0, 18)
+: topic;
 match.push({
 id: `ls_${subject}_${ageTier}_m_${idx}`,
 subject,
 ageTier,
-left: topic,
-right: clozeAns,
+left: safeLeftM,
+right: `${cat} · ${clozeAns}`,
 note: rightDesc
 });
 const cleanWord = String(clozeAns).replace(/\s+/g, '');
 if (cleanWord.length >= 2 && cleanWord.length <= 5 && !/^[0-9A-Za-z.]+$/.test(cleanWord)) {
 const tokens = cleanWord.split('');
 const extraPool = shuffle(['星', '光', '水', '火', '风', '山', '海', '安', '绿', '天'].filter((c) => tokens.indexOf(c) === -1));
+const maskedTopic = topic.indexOf(cleanWord) !== -1 ? topic.split(cleanWord).join('____') : topic;
+const safeSpellTitle =
+maskedTopic === '____'
+? `【${cat}炼金】根据线索拼出核心热词`
+: `【${cat}炼金】拼出“${maskedTopic}”的关键热词`;
 spell.push({
 id: `ls_${subject}_${ageTier}_s_${idx}`,
 subject,
 ageTier,
-title: `【知识炼金】拼出“${topic}”的关键热词`,
+title: safeSpellTitle,
 hint: clozePrompt.replace('[ ___ ]', '____'),
 tokens,
 distractors: extraPool.slice(0, 2),
@@ -168,13 +186,8 @@ explain: `${topic}关键热词【${clozeAns}】：${rightDesc}。`
 });
 return { choice, judge, cloze, match, spell };
 }
-const cache = {};
 function getLifeOrSciencePool(subject, ageTier) {
-const key = `${subject}_${ageTier}`;
-if (!cache[key]) {
-cache[key] = buildFromAtlas(subject, subject === 'life' ? LIFE_ATLAS : SCIENCE_ATLAS, ageTier);
-}
-return cache[key];
+return buildFromAtlas(subject, subject === 'life' ? LIFE_ATLAS : SCIENCE_ATLAS, ageTier);
 }
 const exported = {
 getLifeOrSciencePool

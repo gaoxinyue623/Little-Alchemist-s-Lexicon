@@ -39,7 +39,8 @@ this.owlBubbleTimer = 0;
 this.dragBottle = null; 
 this.bottleRects = [];
 this.cauldronZone = { x: 195, y: 210, r: 66 };
-bridge.loadImage('assets/art/workshop-stage.jpg');
+this.stageBgArt = 'assets/art/stage-all.jpg';
+bridge.loadImage('assets/art/stage-all.jpg');
 }
 enter(params = {}) {
 const { storage, gameEngine, audio, camera, vfx } = this.app;
@@ -49,6 +50,9 @@ this.ageTier = params.ageTier || profile.ageTier || 'junior';
 this.regionId = params.regionId || null;
 this.stageIndex = params.stageIndex || null;
 this.stageConfig = params.stageConfig || null;
+const th = ui.setActiveSubject ? ui.setActiveSubject(this.regionId || this.subject) : ui.getSubjectTheme(this.subject);
+this.stageBgArt = th.stageArt || 'assets/art/stage-all.jpg';
+bridge.loadImage(this.stageBgArt);
 const tierMeta = storage.getAgeTierMeta(this.ageTier);
 this.mage.setGender(profile.gender);
 this.mage.setFacing(1);
@@ -207,16 +211,48 @@ const { storage, gameEngine, audio, camera, vfx } = this.app;
 const pz = this.puzzles[this.idx];
 const userTokens = this.slots.map((s) => s.char);
 const ok = gameEngine.checkSpellAnswer(pz, userTokens);
-const answerStr = pz.tokens.join(pz.displayJoiner || '');
+const joiner = typeof pz.displayJoiner === 'string' ? pz.displayJoiner : '';
+const answerStr = pz.tokens.join(joiner);
+const userAttemptStr = userTokens.join(joiner);
+const reviewOptions = [answerStr];
+const pushReviewOpt = (cand) => {
+if (cand && reviewOptions.indexOf(cand) === -1 && reviewOptions.length < 4) {
+reviewOptions.push(cand);
+}
+};
+if (!ok && userAttemptStr !== answerStr) pushReviewOpt(userAttemptStr);
+if (Array.isArray(pz.distractors) && pz.distractors.length > 0) {
+pz.distractors.forEach((d, di) => {
+const alt = pz.tokens.slice();
+alt[di % alt.length] = d;
+pushReviewOpt(alt.join(joiner));
+});
+}
+if (pz.tokens.length >= 2 && !pz.unordered) {
+const rev = pz.tokens.slice().reverse().join(joiner);
+pushReviewOpt(rev);
+const swap = pz.tokens.slice();
+const t0 = swap[0];
+swap[0] = swap[1];
+swap[1] = t0;
+pushReviewOpt(swap.join(joiner));
+}
+const fallbackNoise = ['顺序颠倒的伪咒配方', '掺入杂质的失衡配方', '遗漏核心要素的配方'];
+let fnIdx = 0;
+while (reviewOptions.length < 4 && fnIdx < fallbackNoise.length) {
+pushReviewOpt(fallbackNoise[fnIdx++]);
+}
 storage.recordAnswer({
 question: {
 id: pz.id,
 subject: pz.subject,
 ageTier: this.ageTier,
-stem: `${pz.title || ''}${pz.hint ? ' (' + pz.hint + ')' : ''}`,
+qType: 'choice',
+prompt: `${pz.title || '炼金配方'}${pz.hint ? '（' + pz.hint + '）' : ''}`,
+subPrompt: '炼金错题回炉净化',
 answerText: answerStr,
-explanation: pz.explain || pz.explanation || '',
-options: []
+explain: pz.explain || pz.explanation || '',
+options: reviewOptions
 },
 isCorrect: ok,
 isReviewMode: false
@@ -400,7 +436,7 @@ onPointerMove(x, y) {
 if (!this.dragBottle) return;
 const dx = x - this.dragBottle.startX;
 const dy = y - this.dragBottle.startY;
-if (Math.hypot(dx, dy) > 8) {
+if (Math.hypot(dx, dy) > 16) {
 this.dragBottle.moved = true;
 }
 const vx = x - this.dragBottle.prevX;
@@ -417,7 +453,7 @@ if (!db.moved) {
 this._pourBottleIntoSlot(db.poolIdx);
 return true;
 }
-if (y < this.cauldronZone.y + 185) {
+if (y < this.cauldronZone.y + 245) {
 this.bottleRects[db.poolIdx] = {
 ...(this.bottleRects[db.poolIdx] || {}),
 cx: x,
@@ -504,8 +540,8 @@ ctx.beginPath();
 ctx.rect(0, 0, W, stageH);
 ctx.clip();
 ctx.translate(camera.shakeOffsetX, camera.shakeOffsetY);
-if (!ui.drawCoverImage(ctx, 'assets/art/workshop-stage.jpg', -6, -6, W + 12, stageH + 12, 0.5, 0.58)) {
-ctx.fillStyle = '#5A3E2B';
+if (!ui.drawCoverImage(ctx, this.stageBgArt, -6, -6, W + 12, stageH + 12, 0.5, 0.52)) {
+ctx.fillStyle = '#20223C';
 ctx.fillRect(0, 0, W, stageH);
 }
 this.mage.x = 76;
@@ -528,15 +564,23 @@ ctx.arc(cx, cy - 16, 62, 0, Math.PI * 2);
 ctx.fill();
 ctx.restore();
 ctx.save();
-ctx.fillStyle = '#4B3A33';
-ctx.strokeStyle = '#261811';
-ctx.lineWidth = 3;
+const caulGrad = ctx.createRadialGradient(cx - 12, cy - 8, 6, cx, cy + 8, 48);
+caulGrad.addColorStop(0, '#585284');
+caulGrad.addColorStop(0.65, '#2A2648');
+caulGrad.addColorStop(1, '#16142B');
+ctx.fillStyle = caulGrad;
+ctx.strokeStyle = 'rgba(255, 236, 182, 0.72)';
+ctx.lineWidth = 1.4;
 ctx.beginPath();
 ctx.arc(cx, cy + 4, 44, 0, Math.PI * 2);
 ctx.fill();
 ctx.stroke();
-ui.roundRectPath(ctx, cx - 48, cy - 26, 96, 16, 8);
-ctx.fillStyle = '#D59F48';
+ui.roundRectPath(ctx, cx - 48, cy - 26, 96, 15, 7.5);
+const rimGrad = ctx.createLinearGradient(cx - 48, cy - 26, cx + 48, cy - 11);
+rimGrad.addColorStop(0, '#FFF5CC');
+rimGrad.addColorStop(0.5, '#E4B65E');
+rimGrad.addColorStop(1, '#9E6E24');
+ctx.fillStyle = rimGrad;
 ctx.fill();
 ctx.stroke();
 ctx.fillStyle = this.cauldronColor;
@@ -568,25 +612,33 @@ ctx.stroke();
 ctx.restore();
 }
 ctx.restore();
-ui.drawWoodPlaque(ctx, 10, topY, 38, 38, 19);
+const activeSubj = this.regionId || this.subject || 'all';
+const th = ui.getSubjectTheme(activeSubj);
+ui.drawWoodPlaque(ctx, 10, topY, 38, 38, 19, { subject: activeSubj, noPattern: true });
 ui.drawIcon(ctx, 'assets/ui/wood-back.png', 18, topY + 8, 22, 22);
 hitZones.add('spell-back', 8, topY - 2, 44, 44, () => {
 if (this.app.audio) this.app.audio.playTap();
 if (this.regionId) {
+if (this.app.tryRefundUntouchedStage) {
+this.app.tryRefundUntouchedStage(this.idx > 0 || this.correctCount > 0 || this.currentHadWrong);
+}
 this.app.openRegionMap(this.regionId, { focusStage: this.stageIndex || 1 });
 } else {
 this.app.switchScene('world');
 }
 });
-ui.drawWoodPlaque(ctx, 56, topY + 3, 152, 32, 16, { dark: true });
-ctx.font = '900 11.5px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = '#FFF7E5';
-ctx.textAlign = 'center';
+ui.drawWoodPlaque(ctx, 54, topY + 3, 156, 32, 16, { dark: true, subject: activeSubj, noPattern: true });
+ui.drawIcon(ctx, th.icon, 60, topY + 8, 22, 22);
+ctx.font = '700 11px "PingFang SC", sans-serif';
+ctx.fillStyle = '#FFF9F0';
+ctx.textAlign = 'left';
 ctx.textBaseline = 'middle';
-ctx.fillText(`配方 ${this.idx + 1}/${this.puzzles.length} · ${this.score}分`, 132, topY + 19);
+ctx.fillText(`配方 ${this.idx + 1}/${this.puzzles.length} · ${this.score}分`, 86, topY + 19);
 const hintTxt = this.hintsLeft > 0 ? `提示(${this.hintsLeft})` : '提示(12)';
 ui.drawGoldButton(ctx, W - 86, topY + 3, 76, 32, hintTxt, {
-fontSize: 11,
+fontSize: 10.8,
+themed: true,
+subject: activeSubj,
 pressed: hitZones.isPressed('spell-hint')
 });
 hitZones.add('spell-hint', W - 86, topY + 3, 76, 32, () => this._useHint());
@@ -635,25 +687,34 @@ vfx.spawnFloatText(this.mage.x, this.mage.y - 80, '护盾开启!', '#9CF6FF', 14
 const benchY = stageH;
 const benchH = H - benchY;
 const bgGrad = ctx.createLinearGradient(0, benchY, 0, H);
-bgGrad.addColorStop(0, '#C7996B');
-bgGrad.addColorStop(1, '#9E6F44');
+bgGrad.addColorStop(0, th.glassDarkTop.replace(/0\.\d+\)/, '0.96)'));
+bgGrad.addColorStop(1, th.glassDarkBot.replace(/0\.\d+\)/, '0.98)'));
 ctx.fillStyle = bgGrad;
 ctx.fillRect(0, benchY, W, benchH);
-ctx.strokeStyle = '#3B2516';
-ctx.lineWidth = 3;
+ui.drawSubjectPattern(ctx, 0, benchY, W, benchH, activeSubj, 0.09);
+ctx.strokeStyle = ui.createGoldRimGradient(ctx, 0, benchY, W, 2, th);
+ctx.lineWidth = 1.2;
 ctx.beginPath();
 ctx.moveTo(0, benchY);
 ctx.lineTo(W, benchY);
 ctx.stroke();
 const pz = this.puzzles[this.idx];
 if (!pz) return;
-ui.drawParchmentPanel(ctx, 14, benchY + 12, W - 28, 78, 14);
-ctx.font = '800 11px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = '#8A5B2E';
-ctx.textAlign = 'left';
-ctx.textBaseline = 'top';
-ctx.fillText(pz.hint ? `提示：${pz.hint}（可拖拽药水入锅）` : '点击或将魔药瓶拖入上方坩埚', 26, benchY + 18);
-ui.drawWrappedText(ctx, pz.title || pz.prompt || '', 26, benchY + 38, W - 52, 19, {
+ui.drawParchmentPanel(ctx, 14, benchY + 10, W - 28, 82, 15, { subject: activeSubj });
+ui.drawWrappedText(
+ctx,
+pz.hint ? `提示：${pz.hint}` : '点击或将魔药瓶拖入上方坩埚',
+26,
+benchY + 16,
+W - 52,
+14,
+{
+font: '800 10.8px "Songti SC", "PingFang SC", serif',
+color: '#8A5B2E',
+maxLines: 1
+}
+);
+ui.drawWrappedText(ctx, pz.title || pz.prompt || '', 26, benchY + 34, W - 52, 19, {
 font: '900 14.5px "Songti SC", "PingFang SC", serif',
 color: '#321F13',
 maxLines: 2
@@ -677,13 +738,17 @@ ctx.fill();
 ctx.lineWidth = 2.4;
 ctx.strokeStyle = this.status === 'wrong' ? '#A43524' : '#3B2516';
 ctx.stroke();
-const sLen = String(s.char).length;
-const slotFont = sLen >= 6 ? 11 : sLen >= 4 ? 13 : sLen >= 2 ? 15 : 18;
+const sStr = String(s.char);
+const sLen = sStr.length;
+const isAscii = /^[A-Za-z0-9'._-]+$/.test(sStr);
+const slotFont = isAscii
+? (sLen >= 9 ? 9.5 : sLen >= 6 ? 11.5 : 14)
+: (sLen >= 6 ? 9.8 : sLen >= 4 ? 12 : sLen >= 2 ? 14.5 : 18);
 ctx.font = `900 ${slotFont}px "Songti SC", "PingFang SC", serif`;
 ctx.fillStyle = '#2F1C0F';
 ctx.textAlign = 'center';
 ctx.textBaseline = 'middle';
-ctx.fillText(s.char, sx + slotW * 0.5, slotY + slotH * 0.5 + 1);
+ctx.fillText(sStr, sx + slotW * 0.5, slotY + slotH * 0.5 + 1, Math.max(18, slotW - 6));
 } else {
 ctx.fillStyle = 'rgba(42, 24, 11, 0.38)';
 ctx.fill();
@@ -728,23 +793,57 @@ ctx.fill();
 ctx.restore();
 return;
 }
-ui.roundRectPath(ctx, bx, by + 3, bW, bH, 12);
-ctx.fillStyle = '#4A2E19';
+ui.roundRectPath(ctx, bx, by, bW, bH, 14);
+ctx.fillStyle = 'rgba(250, 248, 255, 0.93)';
+ctx.shadowColor = 'rgba(8, 10, 24, 0.25)';
+ctx.shadowBlur = 9;
+ctx.shadowOffsetY = 3;
 ctx.fill();
-ui.roundRectPath(ctx, bx, by, bW, bH, 12);
-ctx.fillStyle = '#FAF0DA';
-ctx.fill();
-ctx.lineWidth = 2.2;
-ctx.strokeStyle = '#3B2516';
+ctx.shadowColor = 'transparent';
+ctx.lineWidth = 1.15;
+ctx.strokeStyle = th.rimMid;
 ctx.stroke();
 ui.drawIcon(ctx, item.theme.icon, bx + (bW - 34) * 0.5, by + 6, 34, 34);
-const cLen = String(item.char).length;
-const bFont = cLen >= 7 ? 11 : cLen >= 4 ? 13 : 16;
-ctx.font = `900 ${bFont}px "Songti SC", "PingFang SC", serif`;
-ctx.fillStyle = '#2E1B0E';
+const bStr = String(item.char);
+const cLen = bStr.length;
+const isAsciiB = /^[A-Za-z0-9'._-]+$/.test(bStr);
+const bFont = isAsciiB
+? (cLen >= 9 ? 10 : cLen >= 6 ? 12 : 15)
+: (cLen >= 6 ? 10 : cLen >= 4 ? 12.5 : 15.5);
+ctx.font = `700 ${bFont}px "PingFang SC", sans-serif`;
+ctx.fillStyle = '#221E38';
 ctx.textAlign = 'center';
 ctx.textBaseline = 'top';
-ctx.fillText(item.char, bx + bW * 0.5, by + 46);
+ctx.fillText(bStr, bx + bW * 0.5, by + 45, Math.max(20, bW - 8));
+});
+}
+if (this.status === 'wrong') {
+const barY = H - 66 - Math.max(8, runtime.safeBottom * 0.4);
+ui.drawWoodPlaque(ctx, 14, barY, W - 28, 58, 14, { dark: true });
+ui.drawWrappedText(
+ctx,
+'配方顺序失衡：点上方红槽可单格取出，或点右侧一键重摆',
+24,
+barY + 12,
+W - 140,
+16,
+{
+font: '800 11.5px "Songti SC", "PingFang SC", serif',
+color: '#FFE3D6',
+maxLines: 2
+}
+);
+ui.drawGoldButton(ctx, W - 106, barY + 10, 82, 38, '清空重摆', { secondary: true, fontSize: 12 });
+hitZones.add('spell-clear-wrong', W - 106, barY + 10, 82, 38, () => {
+for (let i = 0; i < this.slots.length; i++) {
+const sl = this.slots[i];
+if (sl && !sl.locked) {
+if (this.pool[sl.poolIndex]) this.pool[sl.poolIndex].used = false;
+this.slots[i] = null;
+}
+}
+this.status = 'playing';
+if (this.app.audio) this.app.audio.playTap();
 });
 }
 if (this.status === 'solved') {

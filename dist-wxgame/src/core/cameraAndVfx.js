@@ -30,13 +30,17 @@ this.shakeTime = Math.max(this.shakeTime, duration);
 hitStop(seconds = 0.048) {
 this.hitStopTimer = Math.max(this.hitStopTimer, seconds);
 }
-clampToBounds(viewW, viewH, worldW, worldH) {
+clampToBounds(viewW, viewH, worldW, worldH, padTop = 0, padRight = 0, padBottom = 0, padLeft = 0) {
 const scaledW = worldW * this.targetZoom;
 const scaledH = worldH * this.targetZoom;
-const maxPanX = Math.max(0, (scaledW - viewW) * 0.5);
-const maxPanY = Math.max(0, (scaledH - viewH) * 0.5);
-this.targetX = Math.max(-maxPanX, Math.min(maxPanX, this.targetX));
-this.targetY = Math.max(-maxPanY, Math.min(maxPanY, this.targetY));
+const baseX = Math.max(0, (scaledW - viewW) * 0.5);
+const baseY = Math.max(0, (scaledH - viewH) * 0.5);
+const minX = -baseX - padRight;
+const maxX = baseX + padLeft;
+const minY = -baseY - padBottom;
+const maxY = baseY + padTop;
+this.targetX = Math.max(minX, Math.min(maxX, this.targetX));
+this.targetY = Math.max(minY, Math.min(maxY, this.targetY));
 }
 update(dt) {
 if (this.hitStopTimer > 0) {

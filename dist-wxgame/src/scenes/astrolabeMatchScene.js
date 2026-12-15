@@ -31,7 +31,8 @@ this.stageConfig = null;
 this.astrolabeSpinBoost = 0;
 this.time = 0;
 this.cardRects = [];
-bridge.loadImage('assets/art/sky-stage.jpg');
+this.stageBgArt = 'assets/art/stage-all.jpg';
+bridge.loadImage('assets/art/stage-all.jpg');
 bridge.loadImage('assets/ui/prism-ring.png');
 bridge.loadImage('assets/ui/prism-core.png');
 }
@@ -43,6 +44,9 @@ this.ageTier = params.ageTier || profile.ageTier || 'junior';
 this.regionId = params.regionId || null;
 this.stageIndex = params.stageIndex || null;
 this.stageConfig = params.stageConfig || null;
+const th = ui.setActiveSubject ? ui.setActiveSubject(this.regionId || this.subject) : ui.getSubjectTheme(this.subject);
+this.stageBgArt = th.stageArt || 'assets/art/stage-all.jpg';
+bridge.loadImage(this.stageBgArt);
 const tierMeta = storage.getAgeTierMeta(this.ageTier);
 this.mage.setGender(profile.gender);
 this.mage.setFacing(1);
@@ -115,9 +119,14 @@ this.app.showToast('星轨已点亮共鸣棱晶！');
 }
 }
 _tapCard(idx) {
-if (this.wrongTimer > 0) return;
+if (this.wrongTimer > 0 || this.mistVeilTimer > 0) return;
 const card = this.cards[idx];
-if (!card || card.matched || idx === this.firstIdx) return;
+if (!card || card.matched) return;
+if (idx === this.firstIdx) {
+this.firstIdx = -1;
+if (this.app.audio) this.app.audio.playTap();
+return;
+}
 const { audio, vfx, camera } = this.app;
 if (audio) audio.playTap();
 if (this.firstIdx === -1) {
@@ -314,7 +323,7 @@ if (this.hintTimer <= 0) this.hintPair = null;
 }
 if (this.eventBannerTimer > 0) this.eventBannerTimer = Math.max(0, this.eventBannerTimer - dt);
 if (this.mistVeilTimer > 0) this.mistVeilTimer = Math.max(0, this.mistVeilTimer - dt);
-if (this.matchedPairs < this.totalPairs && !this.storyOverlay && !this.app.modals.activeModal) {
+if (this.matchedPairs < this.totalPairs && !this.storyOverlay && !this.app.modals.activeModal && this.mistVeilTimer <= 0) {
 this.timeLeft = Math.max(0, this.timeLeft - dt);
 if (this.timeLeft <= 10 && this.timeLeft > 0) {
 this.astrolabeSpinBoost = Math.max(this.astrolabeSpinBoost, 4.0 + (10 - this.timeLeft) * 0.5);
@@ -378,22 +387,22 @@ ctx.beginPath();
 ctx.rect(0, 0, W, bannerH);
 ctx.clip();
 ctx.translate(camera.shakeOffsetX, camera.shakeOffsetY);
-if (!ui.drawCoverImage(ctx, 'assets/art/sky-stage.jpg', 0, 0, W, bannerH, 0.5, 0.36)) {
-ctx.fillStyle = '#CBE7F2';
+if (!ui.drawCoverImage(ctx, this.stageBgArt, 0, 0, W, bannerH, 0.5, 0.42)) {
+ctx.fillStyle = '#1E2A48';
 ctx.fillRect(0, 0, W, bannerH);
 }
-const astX = W - 88;
-const astY = bannerH * 0.48;
+const astX = W - 56;
+const astY = Math.min(bannerH - 42, topY + 120);
 const ringTex = bridge.getTexture('assets/ui/prism-ring.png');
 const coreTex = bridge.getTexture('assets/ui/prism-core.png');
 if (ringTex && ringTex.loaded) {
 ctx.save();
 ctx.translate(astX, astY);
 ctx.rotate(this.time * (0.55 + this.astrolabeSpinBoost * 0.4));
-ctx.drawImage(ringTex.img, -54, -54, 108, 108);
+ctx.drawImage(ringTex.img, -42, -42, 84, 84);
 ctx.restore();
 }
-hitZones.add('match-astrolabe-tap', astX - 48, astY - 48, 96, 96, () => {
+hitZones.add('match-astrolabe-tap', astX - 40, astY - 40, 80, 80, () => {
 this.astrolabeSpinBoost = 6.0;
 if (this.app.audio) this.app.audio.playTap();
 vfx.spawnBurst(astX, astY, 'cyan', 16);
@@ -402,7 +411,7 @@ this.mage.playWin();
 if (coreTex && coreTex.loaded) {
 ctx.save();
 ctx.translate(astX, astY + Math.sin(this.time * 2.5) * 4);
-ctx.drawImage(coreTex.img, -34, -34, 68, 68);
+ctx.drawImage(coreTex.img, -27, -27, 54, 54);
 ctx.restore();
 }
 this.mage.x = 104;
@@ -467,41 +476,50 @@ ctx.stroke();
 ctx.restore();
 this._renderConstellation(ctx, 118, topY + 38, W - 216, bannerH - topY - 46);
 ctx.restore();
-ui.drawWoodPlaque(ctx, 10, topY, 38, 38, 19);
+const activeSubj = this.regionId || this.subject || 'all';
+const th = ui.getSubjectTheme(activeSubj);
+ui.drawWoodPlaque(ctx, 10, topY, 38, 38, 19, { subject: activeSubj, noPattern: true });
 ui.drawIcon(ctx, 'assets/ui/wood-back.png', 18, topY + 8, 22, 22);
 hitZones.add('match-back', 8, topY - 2, 44, 44, () => {
 if (this.app.audio) this.app.audio.playTap();
 if (this.regionId) {
+if (this.app.tryRefundUntouchedStage) {
+this.app.tryRefundUntouchedStage(this.matchedPairs > 0 || (this.wrongAttempts && this.wrongAttempts.length > 0));
+}
 this.app.openRegionMap(this.regionId, { focusStage: this.stageIndex || 1 });
 } else {
 this.app.switchScene('world');
 }
 });
-ui.drawWoodPlaque(ctx, 56, topY + 3, 146, 32, 16, { dark: true });
-ctx.font = '900 11.5px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = '#FFF7E5';
-ctx.textAlign = 'center';
-ctx.textBaseline = 'middle';
-ctx.fillText(`共鸣 ${this.matchedPairs}/${this.totalPairs} · ${this.score}分`, 129, topY + 19);
-ui.drawWoodPlaque(ctx, W - 154, topY + 3, 68, 32, 16, { dark: true });
-ui.drawIcon(ctx, 'assets/ui/hourglass.png', W - 146, topY + 10, 16, 16);
-ctx.fillStyle = '#FFE89E';
+ui.drawWoodPlaque(ctx, 54, topY + 3, 150, 32, 16, { dark: true, subject: activeSubj, noPattern: true });
+ui.drawIcon(ctx, th.icon, 60, topY + 8, 22, 22);
+ctx.font = '700 11px "PingFang SC", sans-serif';
+ctx.fillStyle = '#FFF9F0';
 ctx.textAlign = 'left';
-ctx.fillText(`${Math.ceil(this.timeLeft)}s`, W - 126, topY + 19.5);
+ctx.textBaseline = 'middle';
+ctx.fillText(`共鸣 ${this.matchedPairs}/${this.totalPairs} · ${this.score}分`, 86, topY + 19);
+ui.drawWoodPlaque(ctx, W - 154, topY + 3, 68, 32, 16, { dark: true, subject: activeSubj, noPattern: true });
+ui.drawIcon(ctx, 'assets/ui/hourglass.png', W - 146, topY + 10, 16, 16);
+ctx.fillStyle = th.accentBright;
+ctx.textAlign = 'left';
+ctx.fillText(`${Math.ceil(this.timeLeft)}s`, W - 126, topY + 19);
 ui.drawGoldButton(ctx, W - 80, topY + 3, 70, 32, '星轨(10)', {
-fontSize: 11,
+fontSize: 10.8,
+themed: true,
+subject: activeSubj,
 pressed: hitZones.isPressed('match-hint')
 });
 hitZones.add('match-hint', W - 80, topY + 3, 70, 32, () => this._triggerHint());
 const boardY = bannerH;
 const boardH = H - boardY;
 const bgGrad = ctx.createLinearGradient(0, boardY, 0, H);
-bgGrad.addColorStop(0, '#EFE6D4');
-bgGrad.addColorStop(1, '#DCD0B6');
+bgGrad.addColorStop(0, th.glassDarkTop.replace(/0\.\d+\)/, '0.95)'));
+bgGrad.addColorStop(1, th.glassDarkBot.replace(/0\.\d+\)/, '0.98)'));
 ctx.fillStyle = bgGrad;
 ctx.fillRect(0, boardY, W, boardH);
-ctx.strokeStyle = '#3B2516';
-ctx.lineWidth = 3;
+ui.drawSubjectPattern(ctx, 0, boardY, W, boardH, activeSubj, 0.08);
+ctx.strokeStyle = ui.createGoldRimGradient(ctx, 0, boardY, W, 2, th);
+ctx.lineWidth = 1.2;
 ctx.beginPath();
 ctx.moveTo(0, boardY);
 ctx.lineTo(W, boardY);
@@ -552,32 +570,39 @@ return;
 }
 ctx.save();
 if (isSel || isHint) {
-ctx.shadowColor = isHint ? 'rgba(92, 228, 250, 0.95)' : 'rgba(255, 210, 76, 0.95)';
-ctx.shadowBlur = 14;
+ctx.shadowColor = isHint ? 'rgba(92, 228, 250, 0.85)' : th.glow;
+ctx.shadowBlur = 16;
+} else {
+ctx.shadowColor = 'rgba(8, 10, 26, 0.26)';
+ctx.shadowBlur = 10;
+ctx.shadowOffsetY = 3;
 }
-ui.roundRectPath(ctx, cx, cy + 3, cardW, cardH, 13);
-ctx.fillStyle = '#75634B';
-ctx.fill();
 const drawY = isSel ? cy - 2 : cy;
-ui.roundRectPath(ctx, cx, drawY, cardW, cardH, 13);
-ctx.fillStyle = isWrong ? '#FBE0D8' : isSel ? '#FFF7D6' : isHint ? '#E5FBFF' : '#FAF3E4';
+ui.roundRectPath(ctx, cx, drawY, cardW, cardH, 14);
+ctx.fillStyle = isWrong
+? 'rgba(255, 224, 228, 0.96)'
+: isSel
+? 'rgba(255, 249, 226, 0.98)'
+: isHint
+? 'rgba(230, 252, 255, 0.97)'
+: 'rgba(250, 248, 255, 0.93)';
 ctx.fill();
-ctx.shadowBlur = 0;
-ctx.lineWidth = 2.3;
-ctx.strokeStyle = isWrong ? '#A13422' : '#4A3120';
+ctx.shadowColor = 'transparent';
+ctx.lineWidth = isSel ? 1.8 : 1.15;
+ctx.strokeStyle = isWrong ? '#E05268' : isSel ? th.accent : th.rimMid;
 ctx.stroke();
-const gemColor = card.side === 'left' ? '#4CB8D4' : '#E59F3C';
+const gemColor = card.side === 'left' ? '#36C2E8' : th.accent;
 ctx.fillStyle = gemColor;
 ctx.beginPath();
 ctx.moveTo(cx + cardW * 0.5, drawY + 8);
-ctx.lineTo(cx + cardW * 0.5 + 6, drawY + 16);
-ctx.lineTo(cx + cardW * 0.5, drawY + 24);
-ctx.lineTo(cx + cardW * 0.5 - 6, drawY + 16);
+ctx.lineTo(cx + cardW * 0.5 + 5.5, drawY + 15);
+ctx.lineTo(cx + cardW * 0.5, drawY + 22);
+ctx.lineTo(cx + cardW * 0.5 - 5.5, drawY + 15);
 ctx.closePath();
 ctx.fill();
-ui.drawWrappedText(ctx, card.text, cx + cardW * 0.5, drawY + 32, cardW - 14, 17, {
-font: `900 ${cols === 3 ? 13 : 14.5}px "Songti SC", "PingFang SC", serif`,
-color: '#321F13',
+ui.drawWrappedText(ctx, card.text, cx + cardW * 0.5, drawY + 30, cardW - 14, 17, {
+font: `700 ${cols === 3 ? 13 : 14.5}px "PingFang SC", sans-serif`,
+color: '#221E38',
 align: 'center',
 maxLines: 3
 });
@@ -587,17 +612,22 @@ hitZones.add(`card-${idx}`, cx, cy, cardW, cardH, () => this._tapCard(idx));
 if (this.mistVeilTimer > 0) {
 const dur = (this.stageEvent && this.stageEvent.mistSeconds) || 1.0;
 const k = Math.min(1, this.mistVeilTimer / dur);
+const mistTop = boardY + padY;
 ctx.save();
 ctx.globalAlpha = Math.min(0.95, 0.35 + k * 0.65);
-ui.roundRectPath(ctx, 10, gridTop - 4, W - 20, Math.max(160, H - gridTop - 8), 16);
+ui.roundRectPath(ctx, 10, mistTop - 4, W - 20, Math.max(160, H - mistTop - 8), 16);
 ctx.fillStyle = '#E4E9F0';
 ctx.fill();
 ctx.font = '900 13px "Songti SC", "PingFang SC", serif';
 ctx.fillStyle = '#4B5568';
 ctx.textAlign = 'center';
 ctx.textBaseline = 'middle';
-ctx.fillText('迷雾缓缓散开中...', W * 0.5, gridTop + 80);
+ctx.fillText('迷雾缓缓散开中...（轻触可拨开）', W * 0.5, mistTop + 80);
 ctx.restore();
+hitZones.add('match-mist-veil', 10, mistTop - 4, W - 20, Math.max(160, H - mistTop - 8), () => {
+this.mistVeilTimer = 0;
+if (this.app.audio) this.app.audio.playTap();
+});
 }
 for (const sd of this.stardustScatter) {
 const a = Math.max(0, 1 - sd.life / sd.maxLife);

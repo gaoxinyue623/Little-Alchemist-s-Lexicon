@@ -902,20 +902,32 @@
       ctx.scale(sx, sy);
 
       if (this.kind === 'crystal_drake' || this.kind === 'prism') {
-        // 虹晶飞龙：旋转星环 + 棱晶核 + 拍打青色晶翼
+        // 虹晶飞龙：无黑边厚涂极光晶翼 + 旋转鎏金星环 + 折射棱晶核心
         const flap = Math.sin(this.time * 6) * 0.25;
+        const aura = ctx.createRadialGradient(0, 0, 8, 0, 0, 62);
+        aura.addColorStop(0, 'rgba(200, 252, 255, 0.55)');
+        aura.addColorStop(1, 'rgba(72, 186, 255, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, 62, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.save();
-        ctx.fillStyle = 'rgba(116, 236, 255, 0.62)';
-        ctx.strokeStyle = '#2B5B78';
-        ctx.lineWidth = 2;
         [-1, 1].forEach((side) => {
           ctx.save();
           ctx.scale(side, 1);
           ctx.rotate(flap);
+          const wg = ctx.createLinearGradient(16, -34, 62, 14);
+          wg.addColorStop(0, 'rgba(232, 254, 255, 0.92)');
+          wg.addColorStop(0.55, 'rgba(92, 218, 255, 0.78)');
+          wg.addColorStop(1, 'rgba(42, 126, 214, 0.62)');
+          ctx.fillStyle = wg;
+          ctx.strokeStyle = 'rgba(240, 254, 255, 0.85)';
+          ctx.lineWidth = 1.1;
           ctx.beginPath();
           ctx.moveTo(16, -4);
-          ctx.quadraticCurveTo(56, -34, 62, -4);
-          ctx.quadraticCurveTo(44, 14, 18, 10);
+          ctx.quadraticCurveTo(56, -36, 64, -4);
+          ctx.quadraticCurveTo(44, 16, 18, 10);
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
@@ -927,120 +939,151 @@
         if (ringTex && ringTex.loaded) {
           ctx.save();
           ctx.rotate(this.time * 0.9);
-          ctx.drawImage(ringTex.img, -54, -54, 108, 108);
+          ctx.drawImage(ringTex.img, -56, -56, 112, 112);
           ctx.restore();
         }
         if (coreTex && coreTex.loaded) {
-          ctx.drawImage(coreTex.img, -42, -42, 84, 84);
+          ctx.drawImage(coreTex.img, -44, -44, 88, 88);
         }
       } else if (this.kind === 'mist_wisp') {
-        // 迷雾幻灵：紫青水彩幽雾团 + 俏皮发光金眼 + 飘荡触须
+        // 迷雾幻灵：无黑边柔光星雾体积球体 + 次表面散射边缘光 + 灵动发光星眸
         const tint = this.mistTint;
-        const g = ctx.createRadialGradient(0, -6, 8, 0, 0, 52);
-        g.addColorStop(0, tint ? tint.light : '#E8DCFF');
-        g.addColorStop(0.55, tint ? tint.mid : '#8A74C8');
+        const g = ctx.createRadialGradient(0, -8, 6, 0, 0, 56);
+        g.addColorStop(0, tint ? tint.light : 'rgba(236, 224, 255, 0.92)');
+        g.addColorStop(0.55, tint ? tint.mid : 'rgba(138, 112, 216, 0.45)');
         g.addColorStop(1, 'rgba(72, 54, 128, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(0, 0, 52, 0, Math.PI * 2);
+        ctx.arc(0, 0, 56, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = tint ? tint.body : '#6B58A6';
-        ctx.strokeStyle = tint ? tint.line : '#2D1E4A';
-        ctx.lineWidth = 2.6;
+        const bodyGrad = ctx.createRadialGradient(-8, -14, 4, 0, 6, 40);
+        bodyGrad.addColorStop(0, tint ? tint.light : '#F4EEFF');
+        bodyGrad.addColorStop(0.52, tint ? tint.body : '#8870CF');
+        bodyGrad.addColorStop(1, tint ? tint.line : '#463284');
+        ctx.fillStyle = bodyGrad;
+        ctx.strokeStyle = 'rgba(246, 238, 255, 0.62)';
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.arc(0, -6, 30, Math.PI, 0);
-        ctx.quadraticCurveTo(32, 24, 18, 34 + Math.sin(this.time * 5) * 4);
-        ctx.quadraticCurveTo(4, 22, 0, 36 - Math.sin(this.time * 5) * 4);
-        ctx.quadraticCurveTo(-8, 22, -20, 34 + Math.sin(this.time * 5) * 4);
-        ctx.quadraticCurveTo(-32, 24, -30, -6);
+        ctx.quadraticCurveTo(33, 24, 18, 35 + Math.sin(this.time * 5) * 4);
+        ctx.quadraticCurveTo(4, 22, 0, 37 - Math.sin(this.time * 5) * 4);
+        ctx.quadraticCurveTo(-8, 22, -20, 35 + Math.sin(this.time * 5) * 4);
+        ctx.quadraticCurveTo(-33, 24, -30, -6);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        // 狡黠发光金眼
-        ctx.fillStyle = '#FFE87A';
+        ctx.shadowColor = 'rgba(255, 232, 122, 0.85)';
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = '#FFF3A6';
         ctx.beginPath();
-        ctx.ellipse(-10, -4, 5.5, 4, -0.2, 0, Math.PI * 2);
-        ctx.ellipse(10, -4, 5.5, 4, 0.2, 0, Math.PI * 2);
+        ctx.ellipse(-10, -4, 5.5, 4.2, -0.18, 0, Math.PI * 2);
+        ctx.ellipse(10, -4, 5.5, 4.2, 0.18, 0, Math.PI * 2);
         ctx.fill();
+        ctx.shadowBlur = 0;
       } else if (this.kind === 'flame_imp') {
-        // 烟火小精：跃动暖橙火焰身躯 + 炽热火冠 + 俏皮表情
-        const fg = ctx.createRadialGradient(0, 0, 6, 0, 0, 54);
-        fg.addColorStop(0, 'rgba(255, 242, 168, 0.92)');
-        fg.addColorStop(0.55, 'rgba(245, 126, 56, 0.65)');
+        // 烟火小精：无黑边体积暖阳焰灵 + 多层流光火羽
+        const fg = ctx.createRadialGradient(0, -2, 6, 0, 0, 58);
+        fg.addColorStop(0, 'rgba(255, 246, 184, 0.95)');
+        fg.addColorStop(0.52, 'rgba(252, 138, 62, 0.58)');
         fg.addColorStop(1, 'rgba(220, 64, 32, 0)');
         ctx.fillStyle = fg;
         ctx.beginPath();
-        ctx.arc(0, 0, 54, 0, Math.PI * 2);
+        ctx.arc(0, 0, 58, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = '#F27D38';
-        ctx.strokeStyle = '#4A2010';
-        ctx.lineWidth = 2.6;
+        const coreG = ctx.createRadialGradient(-6, -10, 4, 0, 6, 42);
+        coreG.addColorStop(0, '#FFFAD6');
+        coreG.addColorStop(0.45, '#FF9E44');
+        coreG.addColorStop(1, '#C8421E');
+        ctx.fillStyle = coreG;
+        ctx.strokeStyle = 'rgba(255, 242, 192, 0.72)';
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.moveTo(0, -44 + Math.sin(this.time * 8) * 3);
-        ctx.quadraticCurveTo(32, -16, 28, 14);
+        ctx.moveTo(0, -45 + Math.sin(this.time * 8) * 3.5);
+        ctx.quadraticCurveTo(33, -16, 28, 14);
         ctx.quadraticCurveTo(22, 34, 0, 34);
         ctx.quadraticCurveTo(-22, 34, -28, 14);
-        ctx.quadraticCurveTo(-32, -16, 0, -44 + Math.sin(this.time * 8) * 3);
+        ctx.quadraticCurveTo(-33, -16, 0, -45 + Math.sin(this.time * 8) * 3.5);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = '#FFF5B8';
+        ctx.fillStyle = '#FFFDF0';
         ctx.beginPath();
-        ctx.arc(-9, 4, 5, 0, Math.PI * 2);
-        ctx.arc(9, 4, 5, 0, Math.PI * 2);
+        ctx.arc(-9, 4, 5.2, 0, Math.PI * 2);
+        ctx.arc(9, 4, 5.2, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#3D1C0E';
+        ctx.fillStyle = '#4A1E0C';
         ctx.beginPath();
-        ctx.arc(-9, 4, 2.3, 0, Math.PI * 2);
-        ctx.arc(9, 4, 2.3, 0, Math.PI * 2);
+        ctx.arc(-9, 4, 2.4, 0, Math.PI * 2);
+        ctx.arc(9, 4, 2.4, 0, Math.PI * 2);
         ctx.fill();
       } else if (this.kind === 'star_whale') {
-        // 深海星鲸：青靛星辰飞鲸 + 摆动星尾 + 身上闪烁星座光点
+        // 深海星鲸：无黑边极光体积天体飞鲸 + 星河光斑
         const tailSwing = Math.sin(this.time * 4.2) * 8;
-        ctx.fillStyle = '#3B7EA8';
-        ctx.strokeStyle = '#1B3852';
-        ctx.lineWidth = 2.6;
+        const whaleAura = ctx.createRadialGradient(-4, 0, 8, 0, 0, 58);
+        whaleAura.addColorStop(0, 'rgba(132, 242, 255, 0.36)');
+        whaleAura.addColorStop(1, 'rgba(20, 90, 160, 0)');
+        ctx.fillStyle = whaleAura;
         ctx.beginPath();
-        ctx.ellipse(-6, 0, 38, 25, -0.06, 0, Math.PI * 2);
+        ctx.arc(0, 0, 58, 0, Math.PI * 2);
+        ctx.fill();
+
+        const wg = ctx.createLinearGradient(-36, -24, 16, 26);
+        wg.addColorStop(0, '#8CF2FF');
+        wg.addColorStop(0.45, '#2E8CC0');
+        wg.addColorStop(1, '#143C6E');
+        ctx.fillStyle = wg;
+        ctx.strokeStyle = 'rgba(216, 250, 255, 0.68)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.ellipse(-6, 0, 39, 25, -0.06, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        // 星鲸尾鳍
         ctx.beginPath();
         ctx.moveTo(28, 0);
-        ctx.quadraticCurveTo(46, -18 + tailSwing, 52, -12 + tailSwing);
-        ctx.quadraticCurveTo(42, 4, 50, 18 + tailSwing);
+        ctx.quadraticCurveTo(46, -18 + tailSwing, 53, -12 + tailSwing);
+        ctx.quadraticCurveTo(42, 4, 51, 18 + tailSwing);
         ctx.quadraticCurveTo(36, 12, 26, 6);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        // 腹部浅白与星座光点
-        ctx.fillStyle = '#D9F4FF';
+        const bellyG = ctx.createLinearGradient(-10, 4, -10, 22);
+        bellyG.addColorStop(0, 'rgba(232, 252, 255, 0.92)');
+        bellyG.addColorStop(1, 'rgba(164, 228, 248, 0.55)');
+        ctx.fillStyle = bellyG;
         ctx.beginPath();
         ctx.ellipse(-10, 12, 24, 9, 0, 0, Math.PI);
         ctx.fill();
-        ctx.fillStyle = '#FFE88A';
-        for (let s = 0; s < 4; s++) {
+
+        ctx.fillStyle = '#FFF2A6';
+        for (let s = 0; s < 5; s++) {
           ctx.beginPath();
-          ctx.arc(-20 + s * 11, -8 + (s % 2) * 5, 2.1, 0, Math.PI * 2);
+          ctx.arc(-22 + s * 10, -8 + (s % 2) * 5, 1.9, 0, Math.PI * 2);
           ctx.fill();
         }
-        ctx.fillStyle = '#182C3E';
+        ctx.fillStyle = '#0D2238';
         ctx.beginPath();
-        ctx.arc(-28, -2, 3.5, 0, Math.PI * 2);
+        ctx.arc(-28, -2, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(-29.2, -3.2, 1.2, 0, Math.PI * 2);
         ctx.fill();
       } else if (this.kind === 'clockwork_gear') {
-        // 奇巧发条傀儡：双层反向啮合旋转黄铜齿轮 + 顶部旋转发条钥匙 + 琥珀发光独眼星核
-        const drawGear = (radius, teeth, angle, fillCol, strokeCol) => {
+        // 奇巧发条傀儡：香槟鎏金金属立体渐变双层啮合齿轮 + 蓝宝石透镜星核
+        const drawGear = (radius, teeth, angle, topCol, botCol) => {
           ctx.save();
           ctx.rotate(angle);
-          ctx.fillStyle = fillCol;
-          ctx.strokeStyle = strokeCol;
-          ctx.lineWidth = 2.2;
+          const gg = ctx.createLinearGradient(-radius, -radius, radius, radius);
+          gg.addColorStop(0, topCol);
+          gg.addColorStop(1, botCol);
+          ctx.fillStyle = gg;
+          ctx.strokeStyle = 'rgba(255, 248, 220, 0.78)';
+          ctx.lineWidth = 1.15;
           ctx.beginPath();
           const step = (Math.PI * 2) / teeth;
           for (let i = 0; i < teeth; i++) {
@@ -1062,14 +1105,13 @@
           ctx.restore();
         };
 
-        // 顶部发条小钥匙
         ctx.save();
         ctx.translate(0, -46);
         const keyScaleX = Math.cos(this.time * 3.4);
         ctx.scale(Math.max(0.2, Math.abs(keyScaleX)), 1);
-        ctx.strokeStyle = '#5A3814';
-        ctx.fillStyle = '#F2C56B';
-        ctx.lineWidth = 2.4;
+        ctx.fillStyle = '#F6D27E';
+        ctx.strokeStyle = '#FFF6D8';
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.rect(-3, 0, 6, 12);
         ctx.fill();
@@ -1081,17 +1123,16 @@
         ctx.stroke();
         ctx.restore();
 
-        drawGear(44, 10, this.time * 0.75, '#C89242', '#472B12');
-        drawGear(31, 8, -this.time * 1.15, '#E6BA6C', '#472B12');
+        drawGear(44, 10, this.time * 0.75, '#F2CA78', '#8C5B1E');
+        drawGear(31, 8, -this.time * 1.15, '#FFF0B8', '#B87E2E');
 
-        // 中心琥珀星核透镜独眼
-        const eyeGrad = ctx.createRadialGradient(-3, -4, 2, 0, 0, 17);
-        eyeGrad.addColorStop(0, '#FFFBE0');
-        eyeGrad.addColorStop(0.55, '#62E3F7');
-        eyeGrad.addColorStop(1, '#1E6482');
+        const eyeGrad = ctx.createRadialGradient(-4, -5, 2, 0, 0, 17);
+        eyeGrad.addColorStop(0, '#FFFFFF');
+        eyeGrad.addColorStop(0.48, '#66EEFF');
+        eyeGrad.addColorStop(1, '#164E78');
         ctx.fillStyle = eyeGrad;
-        ctx.strokeStyle = '#3B2310';
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#FFF5D2';
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.arc(0, 0, 16, 0, Math.PI * 2);
         ctx.fill();
@@ -1099,28 +1140,30 @@
 
         ctx.fillStyle = '#FFFFFF';
         ctx.beginPath();
-        ctx.arc(-5, -5, 4, 0, Math.PI * 2);
+        ctx.arc(-5, -5, 3.8, 0, Math.PI * 2);
         ctx.fill();
       } else if (this.kind === 'prism_muse') {
-        // 幻彩音律灵：极光琉璃光环 + 竖琴双翼金色琴弦 + 律动漂浮音符冠冕
-        const aura = ctx.createRadialGradient(0, -2, 6, 0, 0, 56);
-        aura.addColorStop(0, 'rgba(255, 244, 252, 0.95)');
-        aura.addColorStop(0.52, 'rgba(232, 134, 198, 0.55)');
+        // 幻彩音律灵：无黑边极光琉璃光环 + 鎏金竖琴羽翼 + 珍珠灵体
+        const aura = ctx.createRadialGradient(0, -2, 6, 0, 0, 58);
+        aura.addColorStop(0, 'rgba(255, 246, 254, 0.96)');
+        aura.addColorStop(0.52, 'rgba(238, 138, 206, 0.52)');
         aura.addColorStop(1, 'rgba(138, 92, 210, 0)');
         ctx.fillStyle = aura;
         ctx.beginPath();
-        ctx.arc(0, 0, 56, 0, Math.PI * 2);
+        ctx.arc(0, 0, 58, 0, Math.PI * 2);
         ctx.fill();
 
-        // 竖琴琉璃羽翼与金弦
         const wingFlap = Math.sin(this.time * 5.2) * 0.18;
         [-1, 1].forEach((side) => {
           ctx.save();
           ctx.scale(side, 1);
           ctx.rotate(wingFlap);
-          ctx.fillStyle = 'rgba(255, 214, 240, 0.85)';
-          ctx.strokeStyle = '#6A305E';
-          ctx.lineWidth = 2.2;
+          const wg = ctx.createLinearGradient(16, -34, 56, 16);
+          wg.addColorStop(0, 'rgba(255, 236, 250, 0.92)');
+          wg.addColorStop(1, 'rgba(196, 138, 238, 0.72)');
+          ctx.fillStyle = wg;
+          ctx.strokeStyle = 'rgba(255, 244, 214, 0.86)';
+          ctx.lineWidth = 1.2;
           ctx.beginPath();
           ctx.moveTo(16, -6);
           ctx.quadraticCurveTo(52, -36, 56, -6);
@@ -1128,9 +1171,8 @@
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
-          // 琴弦细线
-          ctx.strokeStyle = '#FFE28A';
-          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = '#FFE99E';
+          ctx.lineWidth = 1.1;
           for (let s = 1; s <= 3; s++) {
             ctx.beginPath();
             ctx.moveTo(22 + s * 7, -14 - s * 2);
@@ -1140,22 +1182,20 @@
           ctx.restore();
         });
 
-        // 温润琉璃灵体与微笑眼眸
-        const bodyG = ctx.createLinearGradient(0, -28, 0, 28);
-        bodyG.addColorStop(0, '#FFF6FB');
-        bodyG.addColorStop(0.6, '#F4B6DC');
-        bodyG.addColorStop(1, '#B87CE0');
+        const bodyG = ctx.createRadialGradient(-6, -12, 3, 0, 4, 30);
+        bodyG.addColorStop(0, '#FFFFFF');
+        bodyG.addColorStop(0.55, '#F6BBE2');
+        bodyG.addColorStop(1, '#A66ED8');
         ctx.fillStyle = bodyG;
-        ctx.strokeStyle = '#52244A';
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = 'rgba(255, 246, 230, 0.82)';
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.ellipse(0, 2, 24, 27, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        // 弯弯笑眼
-        ctx.strokeStyle = '#4A1E40';
-        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = '#52224C';
+        ctx.lineWidth = 2.0;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.arc(-8, 0, 4.5, Math.PI * 1.15, Math.PI * 1.85);
@@ -1163,17 +1203,15 @@
         ctx.arc(8, 0, 4.5, Math.PI * 1.15, Math.PI * 1.85);
         ctx.stroke();
 
-        // 头顶环绕跃动的双八分音符星冠
         for (let n = -1; n <= 1; n += 2) {
           const nx = n * 16;
           const ny = -34 + Math.sin(this.time * 4.5 + n) * 4;
-          ctx.fillStyle = '#FFE47A';
-          ctx.strokeStyle = '#5C3812';
-          ctx.lineWidth = 1.6;
+          ctx.fillStyle = '#FFE98E';
+          ctx.strokeStyle = '#FFF8DC';
+          ctx.lineWidth = 1.1;
           ctx.beginPath();
           ctx.arc(nx, ny + 6, 3.6, 0, Math.PI * 2);
           ctx.fill();
-          ctx.stroke();
           ctx.beginPath();
           ctx.moveTo(nx + 3, ny + 6);
           ctx.lineTo(nx + 3, ny - 5);

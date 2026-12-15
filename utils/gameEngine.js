@@ -145,6 +145,7 @@
   // 生成去重语义指纹（屏蔽题库不同文件中同题不同 ID 的重复题！）
   function makePromptKey(q) {
     const raw = String(q.prompt || q.stem || q.title || `${q.left || ''}=${q.right || ''}`);
+    const bucketSig = Array.isArray(q.buckets) ? q.buckets.join('&') : '';
     const clean = raw
       .replace(/【[^】]*】/g, '')
       .replace(/[？?！!。，,、：“”"'《》\s()（）\[\]_]/g, '')
@@ -152,7 +153,7 @@
     const ans = String(q.answerText || q.right || (Array.isArray(q.tokens) ? q.tokens.join('') : ''))
       .replace(/\s+/g, '')
       .toLowerCase();
-    return `${clean.slice(0, 26)}|${ans.slice(0, 12)}`;
+    return bucketSig ? `${bucketSig}|${clean.slice(0, 20)}|${ans.slice(0, 16)}` : `${clean.slice(0, 26)}|${ans.slice(0, 12)}`;
   }
 
   function filterByExactSubject(list, wantedSubject) {
@@ -205,6 +206,7 @@
     if (subjects.indexOf('science') !== -1) {
       pool = pool
         .concat(filterByExactSubject(rawGeneralAndSci, 'science'))
+        .concat(megaBank.getSubjectMegaPool('science', ageTier).choice)
         .concat(lifeSciBank.getLifeOrSciencePool('science', ageTier).choice)
         .concat(importedBank.getImportedBySubjectAndTier('science', ageTier))
         .concat(omniBank.getOmniversePool('science', ageTier).choice);
@@ -692,13 +694,19 @@
     const puzzle = normalizeWordSpellingPuzzle(rawPuzzle);
     if (!puzzle || !Array.isArray(userTokens)) return false;
     const isLetterSpelling = Array.isArray(puzzle.tokens) && puzzle.tokens.every((t) => /^[a-z]$/.test(String(t)));
-    const normUser = isLetterSpelling ? userTokens.map((t) => String(t).toLowerCase()) : userTokens;
+    const normUser = isLetterSpelling ? userTokens.map((t) => String(t).toLowerCase()) : userTokens.map(String);
+    if (puzzle.unordered) {
+      if (normUser.length !== puzzle.tokens.length) return false;
+      const a = normUser.slice().sort();
+      const b = puzzle.tokens.map(String).sort();
+      return a.every((val, idx) => val === b[idx]);
+    }
     const candidates = [puzzle.tokens].concat(Array.isArray(puzzle.altTokens) ? puzzle.altTokens : []);
     return candidates.some(
       (seq) =>
         Array.isArray(seq) &&
         seq.length === normUser.length &&
-        seq.every((val, idx) => val === normUser[idx])
+        seq.every((val, idx) => String(val) === normUser[idx])
     );
   }
 

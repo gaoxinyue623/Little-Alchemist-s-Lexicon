@@ -310,7 +310,7 @@ const SPELL = [
     subject:'general',
     ageTier:'upper',
     title:'按朝代先后顺序排列以下四个历史时期',
-    hint:'秦汉 → 唐 → 宋 → 明',
+    hint:'从秦始皇统一六国起，按朝代先后排序',
     tokens: ['秦朝','唐朝','宋朝','明朝'],
     distractors: ['清朝'],
     displayJoiner: ' → ',

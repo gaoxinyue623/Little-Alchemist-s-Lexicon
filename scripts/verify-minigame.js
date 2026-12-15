@@ -200,6 +200,14 @@ function testWxMiniGameRuntime() {
   };
 
   const tapZone = (app, idPrefix) => {
+    if (
+      idPrefix.indexOf('mist') === -1 &&
+      app.currentScene &&
+      app.currentScene.mistVeilTimer > 0
+    ) {
+      app.currentScene.mistVeilTimer = 0;
+      app.tick(0.016, mockCtx);
+    }
     const z = app.hitZones.zones.find((item) => item.id === idPrefix || item.id.startsWith(idPrefix));
     assert(z, `HitZone "${idPrefix}" not found among: ${app.hitZones.zones.map((x) => x.id).join(', ')}`);
     const cx = z.x + z.w * 0.5;
@@ -649,6 +657,9 @@ function testWxMiniGameRuntime() {
       tapZone(liveApp, `opt-${stepOptIdx}`);
       liveApp.tick(0.016, mockCtx);
     }
+    assert(!liveApp.quizScene.answered, 'Sort should wait for confirmation before grading');
+    tapZone(liveApp, 'quiz-sort-submit');
+    liveApp.tick(0.016, mockCtx);
     assert(liveApp.quizScene.answered && liveApp.quizScene.lastCorrect === true, 'Sort question sequence completion failed');
 
     // 3. 火眼破妄 (english Stage 9)
@@ -741,10 +752,264 @@ function testWxMiniGameRuntime() {
     assert(liveApp.mindScene.finished === true, 'Star maze trial did not complete via BFS path');
     liveApp.modals.close();
 
+    // 4d. 六大全新多科方格解题玩法 (字母数独 / 英语纵横字格 / 字母寻词方格 / 诗词九宫十二宫 / 多科纵横字格 / 纵横算式方格) + 地图【方格题阵】入口校验
+    for (const tier of ['junior', 'middle', 'upper', 'senior']) {
+      const as = mpMod.generateAlphaSudoku(tier);
+      assert(as.letters.every((ch) => /^[a-z]$/.test(ch)), `Alpha sudoku letters must be lowercase in ${tier}`);
+      assert(as.solution[0].join('') === as.magicWord, `Alpha sudoku row 0 should spell magic word ${as.magicWord}`);
+      const wc = mpMod.generateWordCross(tier);
+      assert(
+        wc.openSkeleton === true &&
+          wc.words.length >= 3 &&
+          wc.words.every((w) => /^[a-z]+$/.test(w.word) && typeof w.num === 'number' && w.num >= 1) &&
+          wc.keys.every((ch) => /^[a-z]$/.test(ch)),
+        `WordCross lowercase or structure invalid in ${tier}`
+      );
+      for (let r = 0; r < wc.size; r++) {
+        for (let c = 0; c < wc.size; c++) {
+          const cell = wc.solution[r][c];
+          if (cell !== null) {
+            assert(/^[a-z]$/.test(cell), `WordCross board cell must be lowercase a-z in ${tier}, got "${cell}"`);
+          }
+        }
+      }
+      const pc = mpMod.generatePoemCross(tier);
+      assert(pc.openSkeleton === true && pc.words.length >= 3 && pc.keys.length >= 6, `PoemCross invalid in ${tier}`);
+      const ws = mpMod.generateWordSearch(tier);
+      assert(ws.targets.length >= 3 && ws.board.length >= 5, `WordSearch invalid in ${tier}`);
+      const pg = mpMod.generatePoemGrid(tier);
+      assert(pg.rounds.length === 3 && pg.rounds[0].tiles.length >= 9, `PoemGrid invalid in ${tier}`);
+      const ic = mpMod.generateIdiomCross(tier, 'science');
+      assert(ic.words.length >= 3 && ic.keys.length >= 6, `IdiomCross invalid in ${tier}`);
+      const cc = mpMod.generateCalcCross(tier);
+      if (tier === 'junior') {
+        assert(cc.solution[0][1] === '+' && cc.solution[2][1] === '+', 'Junior calc_cross must be pure addition');
+      }
+    }
+    for (const subj of ['english', 'math', 'general', 'life', 'science', 'logic', 'art', 'all']) {
+      assert(mpMod.getSubjectGridModes(subj).length >= 3, `Expected >=3 grid modes for ${subj}`);
+    }
+
+    // 秘境地图一键打开【方格题阵】并端到端通关英语纵横字格 (word_cross)
+    liveApp.openRegionMap('english');
+    stepFrames(2);
+    tapZone(liveApp, 'region-open-grid-menu');
+    liveApp.tick(0.016, mockCtx);
+    assert(liveApp.regionScene.gridMenuOpen === true, 'RegionMap grid menu failed to open');
+    tapZone(liveApp, 'grid-mode-word_cross');
+    stepFrames(2);
+    assert(liveApp.currentSceneKey === 'mind' && liveApp.mindScene.puzzleKind === 'word_cross', 'Failed to launch word_cross from grid menu');
+    let crossGuard = 0;
+    while (!liveApp.mindScene.finished && liveApp.mindScene.selCell && crossGuard < 20) {
+      crossGuard++;
+      const { r, c } = liveApp.mindScene.selCell;
+      const wantCh = liveApp.mindScene.puzzle.solution[r][c];
+      const kIdx = liveApp.mindScene.puzzle.keys.indexOf(wantCh);
+      assert(kIdx !== -1, `Missing key "${wantCh}" in word_cross keypad`);
+      tapZone(liveApp, `cross-key-${kIdx}`);
+      liveApp.tick(0.016, mockCtx);
+    }
+    assert(liveApp.mindScene.finished === true && liveApp.modals.activeModal === 'settlement', 'word_cross failed to finish');
+    liveApp.modals.close();
+
+    // 端到端通关字母寻词方格 (word_search)
+    liveApp.startTrial('mind', { subject: 'english', regionId: 'english', ageTier: 'middle', questionStyle: 'word_search' });
+    stepFrames(2);
+    for (const target of liveApp.mindScene.puzzle.targets) {
+      for (const pt of target.cells) {
+        tapZone(liveApp, `ws-cell-${pt.r}-${pt.c}`);
+        liveApp.tick(0.016, mockCtx);
+      }
+    }
+    assert(liveApp.mindScene.finished === true && liveApp.modals.activeModal === 'settlement', 'word_search failed to finish');
+    liveApp.modals.close();
+
+    // 端到端通关真言字母数独 (alpha_sudoku)
+    liveApp.startTrial('mind', { subject: 'english', regionId: 'english', ageTier: 'upper', questionStyle: 'alpha_sudoku' });
+    stepFrames(2);
+    let alphaGuard = 0;
+    while (!liveApp.mindScene.finished && liveApp.mindScene.selCell && alphaGuard < 30) {
+      alphaGuard++;
+      const { r, c } = liveApp.mindScene.selCell;
+      const ch = liveApp.mindScene.puzzle.solution[r][c];
+      tapZone(liveApp, `sudoku-key-${ch}`);
+      liveApp.tick(0.016, mockCtx);
+    }
+    assert(liveApp.mindScene.finished === true && liveApp.modals.activeModal === 'settlement', 'alpha_sudoku failed to finish');
+    liveApp.modals.close();
+
+    // 端到端通关古诗九宫/十二宫方格 (poem_grid，艺术秘境第 1 关默认即古诗方格)
+    liveApp.storage.saveProfile({ ...liveApp.storage.loadProfile(), ageTier: 'upper', energy: 8 });
+    liveApp.startCampaignStage({ regionId: 'art', stageIndex: 1 });
+    stepFrames(2);
+    assert(liveApp.mindScene.puzzleKind === 'poem_grid', 'Expected art Stage 1 to launch poem_grid');
+    for (let rIdx = 0; rIdx < 3; rIdx++) {
+      const rd = liveApp.mindScene.puzzle.rounds[liveApp.mindScene.poemRoundIdx];
+      const usedIdx = new Set();
+      for (const ch of rd.verseChars) {
+        const tIdx = rd.tiles.findIndex((t, i) => t === ch && !usedIdx.has(i));
+        usedIdx.add(tIdx);
+        tapZone(liveApp, `poem-tile-${tIdx}`);
+        liveApp.tick(0.016, mockCtx);
+      }
+    }
+    assert(liveApp.mindScene.finished === true && liveApp.modals.activeModal === 'settlement', 'poem_grid failed to finish');
+    liveApp.modals.close();
+
+    // 端到端通关博物纵横填字格 (idiom_cross，科学秘境第 1 关默认即纵横填字格)
+    liveApp.storage.saveProfile({ ...liveApp.storage.loadProfile(), ageTier: 'middle', energy: 8 });
+    liveApp.startCampaignStage({ regionId: 'science', stageIndex: 1 });
+    stepFrames(2);
+    assert(liveApp.mindScene.puzzleKind === 'idiom_cross', 'Expected science Stage 1 to launch idiom_cross');
+    let idiomGuard = 0;
+    while (!liveApp.mindScene.finished && liveApp.mindScene.selCell && idiomGuard < 20) {
+      idiomGuard++;
+      const { r, c } = liveApp.mindScene.selCell;
+      const wantCh = liveApp.mindScene.puzzle.solution[r][c];
+      const kIdx = liveApp.mindScene.puzzle.keys.indexOf(wantCh);
+      assert(kIdx !== -1, `Missing key "${wantCh}" in idiom_cross keypad`);
+      tapZone(liveApp, `cross-key-${kIdx}`);
+      liveApp.tick(0.016, mockCtx);
+    }
+    assert(liveApp.mindScene.finished === true && liveApp.modals.activeModal === 'settlement', 'idiom_cross failed to finish');
+    liveApp.modals.close();
+
+    // 端到端通关全新开放式古诗名句十字填字 (poem_cross，云梦竹林第 2 关 + 词号快捷胶囊切换校验)
+    liveApp.storage.saveProfile({ ...liveApp.storage.loadProfile(), ageTier: 'junior', energy: 8 });
+    liveApp.startCampaignStage({ regionId: 'general', stageIndex: 2 });
+    stepFrames(2);
+    assert(liveApp.mindScene.puzzleKind === 'poem_cross', 'Expected general Stage 2 to launch poem_cross');
+    if (liveApp.mindScene.puzzle.words.length >= 2) {
+      tapZone(liveApp, 'cross-clue-1');
+      liveApp.tick(0.016, mockCtx);
+      assert(liveApp.mindScene.crossActiveWordIdx === 1, 'Tapping cross-clue-1 pill should switch active crossword clue');
+    }
+    let poemCrossGuard = 0;
+    while (!liveApp.mindScene.finished && liveApp.mindScene.selCell && poemCrossGuard < 25) {
+      poemCrossGuard++;
+      const { r, c } = liveApp.mindScene.selCell;
+      const wantCh = liveApp.mindScene.puzzle.solution[r][c];
+      const kIdx = liveApp.mindScene.puzzle.keys.indexOf(wantCh);
+      assert(kIdx !== -1, `Missing key "${wantCh}" in poem_cross keypad`);
+      tapZone(liveApp, `cross-key-${kIdx}`);
+      liveApp.tick(0.016, mockCtx);
+    }
+    assert(liveApp.mindScene.finished === true && liveApp.modals.activeModal === 'settlement', 'poem_cross failed to finish');
+    liveApp.modals.close();
+
+    // 端到端通关纵横算式方格 (calc_cross)
+    liveApp.startTrial('mind', { subject: 'math', regionId: 'math', ageTier: 'senior', questionStyle: 'calc_cross' });
+    stepFrames(2);
+    let calcGuard = 0;
+    while (!liveApp.mindScene.finished && liveApp.mindScene.selCell && calcGuard < 20) {
+      calcGuard++;
+      const { r, c } = liveApp.mindScene.selCell;
+      const wantNum = liveApp.mindScene.puzzle.solution[r][c];
+      const kIdx = liveApp.mindScene.puzzle.keys.indexOf(wantNum);
+      assert(kIdx !== -1, `Missing key "${wantNum}" in calc_cross keypad`);
+      tapZone(liveApp, `calc-key-${kIdx}`);
+      liveApp.tick(0.016, mockCtx);
+    }
+    assert(liveApp.mindScene.finished === true && liveApp.modals.activeModal === 'settlement', 'calc_cross failed to finish');
+    liveApp.modals.close();
+
     // 5. Boss 三阶段大合击现已融合 >= 4 种不同题型
     const bossMix = liveApp.gameEngine.getQuizRound({ subject: 'all', ageTier: 'upper', count: 10, questionStyle: 'boss_gauntlet' });
     const bossMixTypes = new Set(bossMix.map((x) => x.qType));
     assert(bossMixTypes.size >= 4, `Expected >= 4 distinct qTypes in upgraded Boss gauntlet, got ${bossMixTypes.size}`);
+
+    // 6. P0 专项回归校验：数独/字母数独 100% 唯一解 + 无序炼金配方自由语序判对 + 星盘迷雾天气零崩溃 + 炼金错题净化
+    for (const tier of ['junior', 'middle', 'upper', 'senior']) {
+      for (let k = 0; k < 10; k++) {
+        const sd = mpMod.generateSudoku(tier);
+        const solCnt = mpMod.countSudokuSolutions(sd.grid, sd.size, sd.boxR, sd.boxC, 2);
+        assert(solCnt === 1, `Sudoku in ${tier} must have unique solution, got ${solCnt}`);
+        const asd = mpMod.generateAlphaSudoku(tier);
+        const numGrid = asd.grid.map((row) => row.map((ch) => (ch ? asd.letters.indexOf(ch) + 1 : 0)));
+        const aCnt = mpMod.countAlphaSudokuSolutions(numGrid, asd.size, asd.boxR, asd.boxC, 2);
+        assert(aCnt === 1, `AlphaSudoku in ${tier} must have unique solution, got ${aCnt}`);
+      }
+    }
+    const unorderedSample = {
+      id: 'test_unordered_four_inv',
+      subject: 'general',
+      ageTier: 'middle',
+      title: '排出中国古代四大发明',
+      tokens: ['造纸术', '印刷术', '火药', '指南针'],
+      unordered: true,
+      distractors: ['蒸汽机']
+    };
+    assert(
+      liveApp.gameEngine.checkSpellAnswer(unorderedSample, ['指南针', '造纸术', '火药', '印刷术']) === true,
+      'Unordered spell set should accept any valid permutation'
+    );
+    assert(
+      liveApp.gameEngine.checkSpellAnswer(unorderedSample, ['指南针', '造纸术', '火药', '蒸汽机']) === false,
+      'Unordered spell set must still reject distractor tokens'
+    );
+    // 星盘配对遇迷雾天气渲染不崩溃且支持取消首张选牌
+    liveApp.switchScene('match', {
+      subject: 'science',
+      ageTier: 'middle',
+      stageEvent: { id: 'mist_weather', mistSeconds: 1.0 }
+    });
+    stepFrames(3);
+    liveApp.matchScene.mistVeilTimer = 0;
+    liveApp.tick(0.016, mockCtx);
+    tapZone(liveApp, 'card-0');
+    assert(liveApp.matchScene.firstIdx === 0, 'Expected card-0 selected');
+    tapZone(liveApp, 'card-0');
+    assert(liveApp.matchScene.firstIdx === -1, 'Tapping selected card again should deselect');
+    // 炼金错题收录进错题手札后具备完整题干与选项，可正常发起净化小远征
+    liveApp.switchScene('spell', { subject: 'art', ageTier: 'junior' });
+    stepFrames(2);
+    const sp0 = liveApp.spellScene.puzzles[0];
+    liveApp.spellScene.slots = sp0.tokens.map((_, i) => ({
+      char: i === 0 && sp0.distractors && sp0.distractors[0] ? sp0.distractors[0] : '错',
+      poolIndex: i
+    }));
+    liveApp.spellScene._checkCompletion();
+    const latestMistake = liveApp.storage.loadProfile().mistakes[0];
+    assert(
+      latestMistake && latestMistake.id === sp0.id && latestMistake.prompt.length > 3 && Array.isArray(latestMistake.options) && latestMistake.options.length >= 2,
+      'Alchemy mistake should store full prompt and >=2 review options'
+    );
+    assert(liveApp.startPurifyExpedition('art') === true, 'Purify expedition should launch cleanly for Alchemy mistakes');
+
+    // 7. P2 专项回归校验：双匣归类 6 题专场零凑数 + 初中 7x7 字母寻词 + 主线前10关全激活配对与炼金 + 24点程序化可解
+    for (const tier of ['junior', 'middle', 'upper', 'senior']) {
+      for (const subj of ['english', 'math', 'general', 'life', 'science', 'logic', 'art']) {
+        const clsRound = liveApp.gameEngine.getQuizRound({ subject: subj, ageTier: tier, count: 6, questionStyle: 'classify' });
+        assert(
+          clsRound.length === 6 && clsRound.every((q) => q.qType === 'classify'),
+          `Expected 6 pure classify questions for ${subj}/${tier}, got types: ${clsRound.map((q) => q.qType).join(',')}`
+        );
+      }
+      for (let tRun = 0; tRun < 5; tRun++) {
+        const tf = mpMod.generateTwentyFour(tier);
+        assert(tf.rounds.length >= 2, `Twenty-four rounds missing for ${tier}`);
+      }
+    }
+    const seniorWs = mpMod.generateWordSearch('senior');
+    assert(seniorWs.board.length === 7, `Expected 7x7 board for senior word_search, got ${seniorWs.board.length}`);
+    for (const rId of ['english', 'math', 'general', 'life', 'science', 'logic', 'art']) {
+      const stages10 = liveApp.stageCampaign.getRegionCampaign(rId).stages;
+      assert(stages10.some((s) => s.mode === 'match'), `Main campaign 1-10 in ${rId} should feature Astrolabe Match`);
+      assert(stages10.some((s) => s.mode === 'spell'), `Main campaign 1-10 in ${rId} should feature Alchemy Spell`);
+    }
+    // 校验进入战役关卡后未作答直接点返回可无损退还 1 点体力
+    liveApp.storage.saveProfile({ ...liveApp.storage.loadProfile(), energy: 6 });
+    liveApp.startCampaignStage({ regionId: 'general', stageIndex: 1 });
+    stepFrames(2);
+    assert(liveApp.storage.loadProfile().energy === 5, 'Entering stage should deduct 1 stamina');
+    tapZone(liveApp, 'battle-back');
+    stepFrames(2);
+    assert(liveApp.storage.loadProfile().energy === 6, 'Exiting untouched battle stage should refund 1 stamina');
+    const genSample = liveApp.gameEngine.getQuizRound({ subject: 'general', ageTier: 'middle', count: 25, questionStyle: 'choice' });
+    assert(
+      !genSample.some((q) => /蚕的蜕变|太阳系八大行星|鲸鱼/.test(q.prompt)),
+      'General (Chinese Literature/History) realm should not leak natural science questions'
+    );
 
     console.log('[OK] WeChat Mini Game 60fps simulation passed (Creator + Pathfinding Walk + Cast Projectile + Match Arc + Drag Alchemy + Boy/Girl Rig Switch)!');
   } finally {

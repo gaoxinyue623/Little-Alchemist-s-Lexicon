@@ -1,6 +1,6 @@
 {
   "name": "little-alchemists-lexicon",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "小法师炼词记 - 60fps 微信小游戏 + H5 双端同源手绘绘本动态游戏",
   "scripts": {
@@ -10,6 +10,7 @@
     "build": "node scripts/build-all.js",
     "build:wxgame": "node scripts/build-all.js --wxgame",
     "build:h5": "node scripts/build-all.js --h5",
+    "upload:wxgame": "npm run build:wxgame && /Applications/wechatwebdevtools.app/Contents/MacOS/cli upload --project ./dist-wxgame -v 2.1.0 -d 'v2.1.0 体验升级：防误触与数独唯一解、UI越界与胶囊避让、题库扩容与主线配对炼金激活'",
     "test": "node scripts/verify-minigame.js"
   }
 }

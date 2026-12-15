@@ -63,6 +63,79 @@
     return sol;
   }
 
+  function countSudokuSolutions(grid, size, boxR, boxC, limit = 2) {
+    const boxesPerRow = size / boxC;
+    const rowMask = new Array(size).fill(0);
+    const colMask = new Array(size).fill(0);
+    const boxMask = new Array(size).fill(0);
+    const empties = [];
+    const fullMask = ((1 << size) - 1) << 1;
+
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        const v = grid[r][c];
+        if (v > 0) {
+          const bit = 1 << v;
+          const b = Math.floor(r / boxR) * boxesPerRow + Math.floor(c / boxC);
+          if ((rowMask[r] & bit) || (colMask[c] & bit) || (boxMask[b] & bit)) return 0;
+          rowMask[r] |= bit;
+          colMask[c] |= bit;
+          boxMask[b] |= bit;
+        } else {
+          empties.push([r, c]);
+        }
+      }
+    }
+
+    let solutions = 0;
+    function dfs(idx) {
+      if (solutions >= limit) return;
+      if (idx >= empties.length) {
+        solutions += 1;
+        return;
+      }
+      let bestPos = idx;
+      let bestCand = 0;
+      let bestCount = size + 1;
+      for (let i = idx; i < empties.length; i++) {
+        const [r, c] = empties[i];
+        const b = Math.floor(r / boxR) * boxesPerRow + Math.floor(c / boxC);
+        const cand = fullMask & ~(rowMask[r] | colMask[c] | boxMask[b]);
+        let cnt = 0;
+        for (let m = cand; m > 0; m &= m - 1) cnt++;
+        if (cnt === 0) return;
+        if (cnt < bestCount) {
+          bestCount = cnt;
+          bestCand = cand;
+          bestPos = i;
+          if (cnt === 1) break;
+        }
+      }
+      const tmp = empties[idx];
+      empties[idx] = empties[bestPos];
+      empties[bestPos] = tmp;
+
+      const [r, c] = empties[idx];
+      const b = Math.floor(r / boxR) * boxesPerRow + Math.floor(c / boxC);
+      for (let m = bestCand; m > 0 && solutions < limit; m &= m - 1) {
+        const bit = m & -m;
+        rowMask[r] |= bit;
+        colMask[c] |= bit;
+        boxMask[b] |= bit;
+        dfs(idx + 1);
+        rowMask[r] ^= bit;
+        colMask[c] ^= bit;
+        boxMask[b] ^= bit;
+      }
+
+      empties[bestPos] = empties[idx];
+      empties[idx] = tmp;
+    }
+
+    dfs(0);
+    return solutions;
+  }
+
   function generateSudoku(ageTier) {
     const tier = ageTier || 'junior';
     const cfg =
@@ -76,8 +149,31 @@
 
     const solution = buildValidSudokuSolution(cfg.size, cfg.boxR, cfg.boxC);
     const totalCells = cfg.size * cfg.size;
-    const indices = shuffle(Array.from({ length: totalCells }, (_, i) => i));
-    const blankSet = new Set(indices.slice(0, cfg.blanks));
+    let bestBlankSet = new Set();
+
+    // 逐格回溯验证唯一解（countSudokuSolutions === 1），彻底杜绝多解棋盘误判合法推理扣血
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const workGrid = solution.map((row) => row.slice());
+      const curSet = new Set();
+      const indices = shuffle(Array.from({ length: totalCells }, (_, i) => i));
+      for (const idx of indices) {
+        if (curSet.size >= cfg.blanks) break;
+        const r = Math.floor(idx / cfg.size);
+        const c = idx % cfg.size;
+        const saved = workGrid[r][c];
+        workGrid[r][c] = 0;
+        if (countSudokuSolutions(workGrid, cfg.size, cfg.boxR, cfg.boxC, 2) === 1) {
+          curSet.add(idx);
+        } else {
+          workGrid[r][c] = saved;
+        }
+      }
+      if (curSet.size > bestBlankSet.size) {
+        bestBlankSet = curSet;
+      }
+      if (bestBlankSet.size >= cfg.blanks) break;
+    }
+    const blankSet = bestBlankSet;
 
     const grid = [];
     const fixed = [];
@@ -427,6 +523,58 @@
    *   - upper  (五六年级): 4 张牌用 + / - / × / ÷ 经典 24 点
    *   - senior (初中)    : 4 张牌双括号多步逆向 24 点（连闯 3 局）
    */
+  function solveTwentyFourDeck(cards, ops, target, tier) {
+    function dfs(arr, steps, trace) {
+      if (arr.length === 1) {
+        return arr[0] === target ? { steps, trace } : null;
+      }
+      for (let i = 0; i < arr.length; i++) {
+        for (let j = 0; j < arr.length; j++) {
+          if (i === j) continue;
+          const a = arr[i];
+          const b = arr[j];
+          for (const op of ops) {
+            if ((op === '+' || op === '×') && i > j) continue;
+            let val = null;
+            let desc = '';
+            if (op === '+') {
+              val = a + b;
+              desc = `${a} + ${b} = ${val}`;
+            } else if (op === '-') {
+              if (a < b && tier !== 'senior') continue;
+              val = a - b;
+              desc = `${a} - ${b} = ${val}`;
+            } else if (op === '×') {
+              val = a * b;
+              desc = `${a} × ${b} = ${val}`;
+            } else if (op === '÷') {
+              if (b <= 0 || a % b !== 0) continue;
+              val = a / b;
+              desc = `${a} ÷ ${b} = ${val}`;
+            }
+            if (val === null) continue;
+            const nextArr = [];
+            for (let k = 0; k < arr.length; k++) {
+              if (k === i) nextArr.push(val);
+              else if (k !== j) nextArr.push(arr[k]);
+            }
+            const res = dfs(nextArr, steps.concat([[i, op, j]]), trace.concat([desc]));
+            if (res) return res;
+          }
+        }
+      }
+      return null;
+    }
+    const found = dfs(cards, [], []);
+    if (!found) return null;
+    return {
+      cards: cards.slice(),
+      target,
+      hint: `分步巧算：${found.trace.join('，')}`,
+      steps: found.steps
+    };
+  }
+
   function generateTwentyFour(ageTier) {
     const tier = ageTier || 'junior';
     const BANK = {
@@ -487,18 +635,49 @@
       }
     };
     const cfg = BANK[tier] || BANK.junior;
-    const picked = shuffle(cfg.decks).slice(0, cfg.roundCount).map((d) => ({
-      cards: d.cards.slice(),
-      target: d.target,
-      hint: d.hint,
-      steps: d.steps
-    }));
+    const randInt = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+    const dynamicDecks = [];
+    const seenKeys = new Set();
+    for (let attempt = 0; attempt < 90 && dynamicDecks.length < cfg.roundCount; attempt++) {
+      let cards;
+      let target = 24;
+      if (tier === 'junior') {
+        target = attempt % 2 === 0 ? 10 : 12;
+        cards = [randInt(2, 9), randInt(2, 9), randInt(1, 7)];
+      } else if (tier === 'middle') {
+        cards = [randInt(2, 9), randInt(2, 8), randInt(2, 9)];
+      } else if (tier === 'upper') {
+        cards = [randInt(1, 9), randInt(2, 8), randInt(2, 9), randInt(1, 8)];
+      } else {
+        cards = [randInt(2, 13), randInt(2, 11), randInt(2, 9), randInt(2, 9)];
+      }
+      const sig = `${target}|${cards.slice().sort((x, y) => x - y).join(',')}`;
+      if (seenKeys.has(sig)) continue;
+      if (tier === 'junior') {
+        const allAdd = cards[0] + cards[1] + cards[2] === target;
+        if (dynamicDecks.length >= 1 && !allAdd && Math.random() < 0.35) continue;
+      }
+      const solved = solveTwentyFourDeck(cards, cfg.ops, target, tier);
+      if (solved) {
+        seenKeys.add(sig);
+        dynamicDecks.push(solved);
+      }
+    }
+    for (const d of shuffle(cfg.decks)) {
+      if (dynamicDecks.length >= cfg.roundCount) break;
+      dynamicDecks.push({
+        cards: d.cards.slice(),
+        target: d.target,
+        hint: d.hint,
+        steps: d.steps
+      });
+    }
     return {
       kind: 'twenty_four',
       allowedOps: cfg.ops,
       timeLimit: cfg.timeLimit,
       label: cfg.label,
-      rounds: picked
+      rounds: dynamicDecks
     };
   }
 
@@ -725,7 +904,13 @@
     return null;
   }
 
+  const gridPuzzles =
+    (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES && globalThis.FLA_MODULES.gridPuzzles) ||
+    require('./gridPuzzles');
+
   const exported = {
+    countSudokuSolutions,
+    countAlphaSudokuSolutions: gridPuzzles.countAlphaSudokuSolutions,
     generateSudoku,
     findSudokuConflicts,
     generateSchulte,
@@ -735,7 +920,15 @@
     generateTwentyFour,
     generateMemoryFlip,
     generateStarMaze,
-    findMazeNextStep
+    findMazeNextStep,
+    generateAlphaSudoku: gridPuzzles.generateAlphaSudoku,
+    generateWordCross: gridPuzzles.generateWordCross,
+    generateWordSearch: gridPuzzles.generateWordSearch,
+    generatePoemGrid: gridPuzzles.generatePoemGrid,
+    generatePoemCross: gridPuzzles.generatePoemCross,
+    generateIdiomCross: gridPuzzles.generateIdiomCross,
+    generateCalcCross: gridPuzzles.generateCalcCross,
+    getSubjectGridModes: gridPuzzles.getSubjectGridModes
   };
 
   if (typeof module !== 'undefined' && module.exports) {

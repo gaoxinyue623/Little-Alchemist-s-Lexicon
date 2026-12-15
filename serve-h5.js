@@ -26,12 +26,53 @@ const EDGE_TTS_CANDIDATES = [
 function resolveEdgeTtsBin() {
   for (const bin of EDGE_TTS_CANDIDATES) {
     if (bin === 'edge-tts') continue;
-    if (fs.existsSync(bin)) return bin;
+    if (fs.existsSync(bin)) return { bin, available: true };
   }
-  return 'edge-tts';
+  try {
+    execFileSync('which', ['edge-tts'], { stdio: 'ignore' });
+    return { bin: 'edge-tts', available: true };
+  } catch (e) {
+    return { bin: 'edge-tts', available: false };
+  }
 }
 
-const EDGE_TTS_BIN = resolveEdgeTtsBin();
+const EDGE_TTS_INFO = resolveEdgeTtsBin();
+const EDGE_TTS_BIN = EDGE_TTS_INFO.bin;
+const HAS_EDGE_TTS = EDGE_TTS_INFO.available;
+const HAS_MAC_SAY =
+  process.platform === 'darwin' &&
+  fs.existsSync('/usr/bin/say') &&
+  fs.existsSync('/usr/bin/afconvert');
+let edgeTtsRuntimeBroken = false;
+
+function synthesizeMacOfflineWav(text, lang = 'zh') {
+  fs.mkdirSync(TTS_CACHE_DIR, { recursive: true });
+  const isEn = lang === 'en';
+  const macVoice = isEn ? 'Samantha' : 'Tingting';
+  const rateWpm = isEn ? '165' : '185';
+  const hash = crypto.createHash('sha1').update(`macsay|${macVoice}|${rateWpm}|${text}`).digest('hex');
+  const aiffPath = path.join(TTS_CACHE_DIR, `${hash}.aiff`);
+  const wavPath = path.join(TTS_CACHE_DIR, `${hash}.wav`);
+  if (fs.existsSync(wavPath) && fs.statSync(wavPath).size > 200) {
+    return Promise.resolve({ filePath: wavPath, mime: 'audio/wav' });
+  }
+  return new Promise((resolve, reject) => {
+    execFile('/usr/bin/say', ['-v', macVoice, '-r', rateWpm, '-o', aiffPath, text], { timeout: 7000 }, (err) => {
+      if (err || !fs.existsSync(aiffPath)) {
+        reject(err || new Error('macOS say failed'));
+        return;
+      }
+      execFile('/usr/bin/afconvert', ['-f', 'WAVE', '-d', 'LEI16@22050', aiffPath, wavPath], { timeout: 5000 }, (err2) => {
+        try { fs.unlinkSync(aiffPath); } catch (e) {}
+        if (err2 || !fs.existsSync(wavPath) || fs.statSync(wavPath).size < 200) {
+          reject(err2 || new Error('afconvert failed'));
+          return;
+        }
+        resolve({ filePath: wavPath, mime: 'audio/wav' });
+      });
+    });
+  });
+}
 
 function synthesizeNeuralGirlMp3(text, lang = 'zh') {
   fs.mkdirSync(TTS_CACHE_DIR, { recursive: true });
@@ -98,7 +139,14 @@ function startDevServer(port = Number(process.env.PORT) || 5173) {
     const parsedUrl = new URL(req.url || '/', 'http://localhost');
     const urlPath = decodeURIComponent(parsedUrl.pathname);
 
-    // 实时高拟真小女孩神经网络语音流接口（中文：晓伊童声 / 英文：安娜童声，带本地磁盘秒级缓存）
+    if (urlPath === '/api/tts/status') {
+      const canTts = (HAS_EDGE_TTS && !edgeTtsRuntimeBroken) || HAS_MAC_SAY;
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end(JSON.stringify({ available: canTts }));
+      return;
+    }
+
+    // 实时高拟真小女孩神经网络语音流接口（在线晓伊/安娜神经童声；离线沙箱平滑回退本机系统语音或 Web Speech，永不抛 503）
     if (urlPath === '/api/tts') {
       const lang = parsedUrl.searchParams.get('lang') === 'en' ? 'en' : 'zh';
       const rawText = String(parsedUrl.searchParams.get('text') || '').trim().slice(0, 220);
@@ -107,19 +155,37 @@ function startDevServer(port = Number(process.env.PORT) || 5173) {
         res.end('Missing text');
         return;
       }
+      const sendAudioFile = (fp, mime) => {
+        const stat = fs.statSync(fp);
+        res.writeHead(200, {
+          'Content-Type': mime,
+          'Content-Length': stat.size,
+          'Cache-Control': 'public, max-age=86400'
+        });
+        fs.createReadStream(fp).pipe(res);
+      };
+      const fallbackToLocalOrNoContent = () => {
+        if (HAS_MAC_SAY) {
+          synthesizeMacOfflineWav(rawText, lang)
+            .then((out) => sendAudioFile(out.filePath, out.mime))
+            .catch(() => {
+              res.writeHead(204);
+              res.end();
+            });
+        } else {
+          res.writeHead(204);
+          res.end();
+        }
+      };
+      if (!HAS_EDGE_TTS || edgeTtsRuntimeBroken) {
+        fallbackToLocalOrNoContent();
+        return;
+      }
       synthesizeNeuralGirlMp3(rawText, lang)
-        .then((mp3Path) => {
-          const stat = fs.statSync(mp3Path);
-          res.writeHead(200, {
-            'Content-Type': 'audio/mpeg',
-            'Content-Length': stat.size,
-            'Cache-Control': 'public, max-age=86400'
-          });
-          fs.createReadStream(mp3Path).pipe(res);
-        })
+        .then((mp3Path) => sendAudioFile(mp3Path, 'audio/mpeg'))
         .catch(() => {
-          res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
-          res.end('Neural TTS unavailable');
+          edgeTtsRuntimeBroken = true;
+          fallbackToLocalOrNoContent();
         });
       return;
     }

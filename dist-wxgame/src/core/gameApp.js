@@ -27,6 +27,10 @@ const CORE_TEXTURES = [
 'assets/ui/biome-math.png',
 'assets/ui/biome-general.png',
 'assets/ui/biome-english.png',
+'assets/ui/biome-life.png',
+'assets/ui/biome-science.png',
+'assets/ui/biome-logic.png',
+'assets/ui/biome-art.png',
 'assets/ui/star-wood-on.png',
 'assets/ui/star-wood-off.png',
 'assets/ui/mana-crystal.png',
@@ -108,28 +112,41 @@ motes
 });
 }
 _bindEvents() {
+this._ptrDownPos = null;
 this.runtime.onPointerDown = (x, y) => {
 const hit = this.hitZones.hitTest(x, y);
 this.hitZones.activeId = hit ? hit.id : null;
+this._ptrDownPos = { x, y, dragged: false };
 this.spawnTouchRipple(x, y, Boolean(hit));
 if (!this.modals.activeModal && this.currentScene.onPointerDown) {
 this.currentScene.onPointerDown(x, y);
 }
 };
 this.runtime.onPointerMove = (x, y) => {
+if (this._ptrDownPos && !this._ptrDownPos.dragged) {
+if (Math.hypot(x - this._ptrDownPos.x, y - this._ptrDownPos.y) > 10) {
+this._ptrDownPos.dragged = true;
+this.hitZones.activeId = null;
+}
+}
 if (!this.modals.activeModal && this.currentScene.onPointerMove) {
 this.currentScene.onPointerMove(x, y);
 }
 };
 this.runtime.onPointerUp = (x, y) => {
 const pressedId = this.hitZones.activeId;
+const wasDragged = Boolean(this._ptrDownPos && this._ptrDownPos.dragged);
 this.hitZones.activeId = null;
+this._ptrDownPos = null;
 if (!this.modals.activeModal && this.currentScene && this.currentScene.dragBottle) {
 if (this.currentScene.onPointerUp) this.currentScene.onPointerUp(x, y);
 return;
 }
-const hit = this.hitZones.hitTest(x, y);
-if (hit && (!pressedId || hit.id === pressedId || this.modals.activeModal)) {
+const hit = !wasDragged ? this.hitZones.hitTest(x, y) : null;
+if (hit && pressedId && hit.id === pressedId) {
+if (!this.modals.activeModal && this.currentScene && this.currentScene.dragging && this.currentScene.onPointerUp) {
+this.currentScene.onPointerUp(x, y);
+}
 if (hit.onTap) hit.onTap();
 return;
 }
@@ -186,7 +203,9 @@ switchScene(key, params = {}) {
 const next = this.scenes[key] || this.worldScene;
 this.currentSceneKey = key;
 this.currentScene = next;
-this.fadeAlpha = 0.72;
+this.fadeAlpha = 0.62;
+const activeSubj = params.regionId || params.subject || this.storage.loadProfile().selectedSubject || 'all';
+if (ui && ui.setActiveSubject) ui.setActiveSubject(activeSubj);
 next.enter(params);
 }
 openRegionMap(regionId, opts = {}) {
@@ -205,6 +224,10 @@ if (!anti.ok) {
 this.openRestModal(anti.reason);
 return false;
 }
+this.lastCampaignTicket = {
+at: Date.now(),
+refunded: false
+};
 const profile = this.storage.loadProfile();
 const rid = regionId || profile.selectedSubject || 'all';
 const campaign = this.stageCampaign.getRegionCampaign(rid);
@@ -282,6 +305,20 @@ questionStyle: 'choice'
 });
 return true;
 }
+tryRefundUntouchedStage(hasProgress = false) {
+if (
+!hasProgress &&
+this.lastCampaignTicket &&
+!this.lastCampaignTicket.refunded &&
+typeof this.storage.refundEnergy === 'function'
+) {
+this.lastCampaignTicket.refunded = true;
+this.storage.refundEnergy(1);
+this.showToast('未作答退出关卡，已返还 1 点冒险体力', 2.0);
+return true;
+}
+return false;
+}
 start() {
 CORE_TEXTURES.forEach((p) => bridge.loadImage(p));
 this.worldScene.enter();
@@ -308,7 +345,12 @@ m.dx += m.vx * dt;
 m.dy += m.vy * dt;
 }
 }
-if (this.currentSceneKey !== 'world' && !this.modals.activeModal) {
+const inActiveTrial =
+this.currentSceneKey === 'quiz' ||
+this.currentSceneKey === 'match' ||
+this.currentSceneKey === 'spell' ||
+this.currentSceneKey === 'mind';
+if (inActiveTrial && !this.modals.activeModal) {
 this.playTimeAccum += dt;
 if (this.playTimeAccum >= 5) {
 this.storage.addPlaySeconds(5);
@@ -317,9 +359,16 @@ const anti = this.storage.getAntiAddictionStatus();
 if (!this.warned25Min && anti.remainSeconds <= 300 && anti.remainSeconds > 0) {
 this.warned25Min = true;
 this.showToast('已修行 25 分钟，5 分钟后将进入护眼休息哦~', 3.2);
-} else if (anti.timeExceeded) {
-this.openRestModal('time');
+} else if (anti.timeExceeded && !this.pendingRestNoticeShown) {
+this.pendingRestNoticeShown = true;
+this.showToast('护眼时长已满，完成本关结算后休息一下眼睛吧~', 3.2);
 }
+}
+} else if (this.currentSceneKey === 'region' && !this.modals.activeModal && this.pendingRestNoticeShown) {
+const anti = this.storage.getAntiAddictionStatus();
+if (anti.timeExceeded) {
+this.pendingRestNoticeShown = false;
+this.openRestModal('time');
 }
 }
 if (this.fadeAlpha > 0) {
@@ -336,32 +385,33 @@ this.currentScene.render(ctx, this.hitZones);
 this.modals.render(ctx, this.hitZones);
 if (this.fadeAlpha > 0.01) {
 ctx.save();
-ctx.fillStyle = `rgba(248, 239, 218, ${this.fadeAlpha})`;
+ctx.fillStyle = `rgba(18, 20, 38, ${this.fadeAlpha * 0.68})`;
 ctx.fillRect(0, 0, W, H);
 ctx.restore();
 }
 if (this.touchRipples.length > 0) {
+const th = ui.getSubjectTheme ? ui.getSubjectTheme() : null;
 for (const rp of this.touchRipples) {
 const p = rp.life / rp.maxLife;
 const ease = 1 - Math.pow(1 - p, 3);
-const alpha = (1 - p) * 0.72;
+const alpha = (1 - p) * 0.76;
 ctx.save();
 ctx.globalAlpha = alpha;
-ctx.strokeStyle = '#FFE48F';
-ctx.lineWidth = Math.max(0.8, 2.4 * (1 - p));
+ctx.strokeStyle = (th && th.accentBright) || '#FFE9A6';
+ctx.lineWidth = Math.max(0.7, 1.8 * (1 - p));
 ctx.beginPath();
 ctx.arc(rp.x, rp.y, 4 + (rp.maxR - 4) * ease, 0, Math.PI * 2);
 ctx.stroke();
-ctx.fillStyle = '#FFF6C8';
+ctx.fillStyle = '#FFF8D8';
 for (const m of rp.motes) {
 const sr = m.r * (1 - p * 0.65);
 const mx = rp.x + m.dx;
 const my = rp.y + m.dy;
 ctx.beginPath();
 ctx.moveTo(mx, my - sr);
-ctx.lineTo(mx + sr * 0.4, my);
+ctx.lineTo(mx + sr * 0.36, my);
 ctx.lineTo(mx, my + sr);
-ctx.lineTo(mx - sr * 0.4, my);
+ctx.lineTo(mx - sr * 0.36, my);
 ctx.closePath();
 ctx.fill();
 }
@@ -373,23 +423,15 @@ const alpha = Math.min(1, this.toastTimer * 3.5);
 const lift = (1 - alpha) * 8;
 ctx.save();
 ctx.globalAlpha = alpha;
-ctx.font = '900 12.5px "Songti SC", "PingFang SC", serif';
-const tw = Math.min(W - 36, ctx.measureText(this.toastText).width + 38);
+ctx.font = '600 12.5px "PingFang SC", "Hiragino Sans GB", sans-serif';
+const tw = Math.min(W - 36, ctx.measureText(this.toastText).width + 42);
 const tx = (W - tw) * 0.5;
 const ty = H - 142 + lift;
-roundRectPath(ctx, tx, ty, tw, 36, 18);
-ctx.fillStyle = 'rgba(52, 32, 18, 0.94)';
-ctx.shadowColor = 'rgba(24, 14, 6, 0.35)';
-ctx.shadowBlur = 10;
-ctx.fill();
-ctx.shadowColor = 'transparent';
-ctx.lineWidth = 2;
-ctx.strokeStyle = '#ECC674';
-ctx.stroke();
-ctx.fillStyle = '#FFF8E8';
+ui.drawWoodPlaque(ctx, tx, ty, tw, 36, 18, { dark: true, noPattern: true });
+ctx.fillStyle = '#FFF9EE';
 ctx.textAlign = 'center';
 ctx.textBaseline = 'middle';
-ctx.fillText(this.toastText, W * 0.5, ty + 18.5);
+ctx.fillText(this.toastText, W * 0.5, ty + 18);
 ctx.restore();
 }
 }

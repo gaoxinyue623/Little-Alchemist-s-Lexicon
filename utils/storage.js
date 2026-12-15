@@ -127,7 +127,7 @@ const SUBJECT_META = {
     biomeName: '暖阳生活百科镇',
     biomeDesc: '烟火小镇集市与健康工坊，藏满安全急救、节气与生活妙招',
     shortName: '生活',
-    iconKey: 'mode-cauldron',
+    iconKey: 'biome-life',
     tagClass: 'tag-life'
   },
   science: {
@@ -136,7 +136,7 @@ const SUBJECT_META = {
     biomeName: '星海奇观博物湾',
     biomeDesc: '观星灯塔与深海奇观之湾，探索宇宙天文、世界地理与奇妙自然',
     shortName: '博物',
-    iconKey: 'star-gem',
+    iconKey: 'biome-science',
     tagClass: 'tag-science'
   },
   logic: {
@@ -145,7 +145,7 @@ const SUBJECT_META = {
     biomeName: '云端发条机关城',
     biomeDesc: '精密黄铜齿轮与符文密码运转之城，淬炼逻辑推理、密码破译与算法思维',
     shortName: '机关',
-    iconKey: 'mode-runes',
+    iconKey: 'biome-logic',
     tagClass: 'tag-logic'
   },
   art: {
@@ -154,7 +154,7 @@ const SUBJECT_META = {
     biomeName: '虹桥琉璃音画廊',
     biomeDesc: '流淌五线星音与水彩画卷的艺术圣殿，漫游音乐乐理、美学名作与非遗人文',
     shortName: '音画',
-    iconKey: 'prism-core',
+    iconKey: 'biome-art',
     tagClass: 'tag-art'
   }
 };
@@ -1031,10 +1031,18 @@ function consumeEnergy(amount = 1) {
   return { ok: true, reason: '', status: getAntiAddictionStatus() };
 }
 
+function refundEnergy(amount = 1) {
+  const profile = loadProfile();
+  profile.energy = Math.min(DAILY_ENERGY_MAX, (profile.energy || 0) + amount);
+  saveProfile(profile);
+  return profile;
+}
+
 function addPlaySeconds(sec) {
   if (!sec || sec <= 0) return;
   const profile = loadProfile();
-  profile.dailyPlaySeconds = Math.min(DAILY_PLAY_LIMIT_SEC + 60, (profile.dailyPlaySeconds || 0) + sec);
+  const limitCap = Math.max(DAILY_PLAY_LIMIT_SEC, (profile.dailyLimitMinutes || 30) * 60) + 60;
+  profile.dailyPlaySeconds = Math.min(limitCap, (profile.dailyPlaySeconds || 0) + sec);
   saveProfile(profile);
 }
 
@@ -1143,7 +1151,7 @@ function recordAnswer({ question, isCorrect, isReviewMode = false }) {
         subject: question.subject,
         ageTier: question.ageTier || profile.ageTier,
         qType: question.qType || 'choice',
-        prompt: question.prompt || question.title || '',
+        prompt: question.prompt || question.stem || question.title || '',
         subPrompt: question.subPrompt || question.hint || '',
         options: Array.isArray(question.options) && question.options.length >= 2
           ? question.options
@@ -1154,7 +1162,7 @@ function recordAnswer({ question, isCorrect, isReviewMode = false }) {
         buckets: Array.isArray(question.buckets) ? question.buckets.slice() : undefined,
         bucketMap: question.bucketMap ? { ...question.bucketMap } : undefined,
         answerText: question.answerText || (Array.isArray(question.tokens) ? question.tokens.join(question.displayJoiner || '') : ''),
-        explain: question.explain || '',
+        explain: question.explain || question.explanation || '',
         wrongCount: 1,
         updatedAt: Date.now()
       });
@@ -1220,8 +1228,9 @@ function evaluateAchievements(profile, sessionContext) {
     unlock('all_rounder');
   }
   if (profile.mistakesCleared >= 1) unlock('mistake_slayer');
-  if (profile.stars >= 20) unlock('star_20');
-  if (profile.stars >= 60) unlock('star_60');
+  const lifetimeStars = Math.max(profile.stars || 0, profile.totalStarsEarned || 0);
+  if (lifetimeStars >= 20) unlock('star_20');
+  if (lifetimeStars >= 60) unlock('star_60');
   const anyEndless = Object.keys(profile.stageProgress || {}).some(
     (rk) => Number(profile.stageProgress[rk] && profile.stageProgress[rk].unlockedStage) > 10
   );
@@ -1317,6 +1326,7 @@ function settleGameSession({
 
   profile.coins += earnedCoins;
   profile.stars += clampedStars;
+  profile.totalStarsEarned = Math.max(profile.stars, (profile.totalStarsEarned || 0) + clampedStars);
   profile.xp += earnedXp;
   profile.gamesPlayed += 1;
   profile.todayGames += 1;
@@ -1450,6 +1460,7 @@ const storageExport = {
   advanceOnboarding,
   equipTrail,
   consumeEnergy,
+  refundEnergy,
   addPlaySeconds,
   buyShopItem,
   useInventoryItem,

@@ -1,6 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-    <rect x="6" y="6" width="52" height="52" rx="11" fill="#7D7268" stroke="#382417" stroke-width="3"/>
-    <rect x="11" y="11" width="42" height="42" rx="8" fill="none" stroke="#F8D26A" stroke-width="2.4"/>
-    <path d="M43 18 L25 38" stroke="#F8D26A" stroke-width="4.5" stroke-linecap="round"/>
-    <path d="M25 38 C19 39 17 44 18 48 C22 48 27 45 27 40 Z" fill="#F8D26A"/>
+    <defs>
+  <linearGradient id="goldRim" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#FFF6D6"/>
+    <stop offset="45%" stop-color="#E8C27A"/>
+    <stop offset="100%" stop-color="#A87B34"/>
+  </linearGradient>
+  <linearGradient id="goldFill" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#FFF3C4"/>
+    <stop offset="50%" stop-color="#F0C165"/>
+    <stop offset="100%" stop-color="#BE852E"/>
+  </linearGradient>
+  <radialGradient id="softGlow" cx="50%" cy="45%" r="55%">
+    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55"/>
+    <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+  </radialGradient>
+</defs>
+    <rect x="6" y="6" width="52" height="52" rx="14" fill="#23243B" fill-opacity="0.88" stroke="url(#goldRim)" stroke-width="1.6"/>
+    <rect x="10.5" y="10.5" width="43" height="43" rx="10.5" fill="none" stroke="#FFF2CC" stroke-opacity="0.3" stroke-width="0.9"/>
+    <path d="M43 18 C34 22 27 30 23 41 L20 46 L26 43 C36 38 43 29 45 20 Z" fill="url(#goldFill)"/>
   </svg>

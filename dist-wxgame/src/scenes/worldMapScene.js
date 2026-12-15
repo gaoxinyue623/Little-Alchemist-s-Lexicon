@@ -4,16 +4,17 @@ const bridge = mods.bridge || require('../platform/bridge');
 const ui = mods.storybookUi || require('../ui/storybookUi');
 const { MagePuppetRig } = mods.actors || require('../actors/magePuppet');
 const { WorldExploreLayer } = mods.worldExploreLayer || require('./worldExploreLayer');
+const livingMapFx = mods.livingMapFx || require('./livingMapFx');
 const MAP_NATIVE_ASPECT = 768 / 1376;
 const BIOME_NODES = [
-{ id: 'logic', rx: 0.21, ry: 0.22, standNode: 'n_logic', label: '奇巧机关城', icon: 'assets/ui/mode-runes.png' },
-{ id: 'math', rx: 0.50, ry: 0.18, standNode: 'n_math', label: '数理浮岛', icon: 'assets/ui/biome-math.png' },
-{ id: 'science', rx: 0.79, ry: 0.29, standNode: 'n_science', label: '星海博物湾', icon: 'assets/ui/star-gem.png' },
-{ id: 'general', rx: 0.20, ry: 0.45, standNode: 'n_general', label: '云梦竹林', icon: 'assets/ui/biome-general.png' },
-{ id: 'all', rx: 0.51, ry: 0.48, standNode: 'n_center', label: '万象星坛', icon: 'assets/ui/biome-all.png' },
-{ id: 'art', rx: 0.80, ry: 0.52, standNode: 'n_art', label: '幻彩音画廊', icon: 'assets/ui/prism-core.png' },
-{ id: 'life', rx: 0.24, ry: 0.72, standNode: 'n_life', label: '生活百科镇', icon: 'assets/ui/mode-cauldron.png' },
-{ id: 'english', rx: 0.74, ry: 0.75, standNode: 'n_english', label: '语灵溪谷', icon: 'assets/ui/biome-english.png' }
+{ id: 'logic', rx: 0.22, ry: 0.24, standNode: 'n_logic', label: '奇巧机关城', subjectTag: '逻辑', icon: 'assets/ui/biome-logic.png' },
+{ id: 'math', rx: 0.53, ry: 0.17, standNode: 'n_math', label: '数理浮岛', subjectTag: '数理', icon: 'assets/ui/biome-math.png' },
+{ id: 'science', rx: 0.80, ry: 0.30, standNode: 'n_science', label: '星海博物湾', subjectTag: '科学', icon: 'assets/ui/biome-science.png' },
+{ id: 'general', rx: 0.19, ry: 0.48, standNode: 'n_general', label: '云梦竹林', subjectTag: '语文', icon: 'assets/ui/biome-general.png' },
+{ id: 'all', rx: 0.50, ry: 0.48, standNode: 'n_center', label: '万象星坛', subjectTag: '全科', icon: 'assets/ui/biome-all.png' },
+{ id: 'art', rx: 0.81, ry: 0.54, standNode: 'n_art', label: '幻彩音画廊', subjectTag: '音画', icon: 'assets/ui/biome-art.png' },
+{ id: 'life', rx: 0.27, ry: 0.72, standNode: 'n_life', label: '生活百科镇', subjectTag: '生活', icon: 'assets/ui/biome-life.png' },
+{ id: 'english', rx: 0.76, ry: 0.74, standNode: 'n_english', label: '语灵溪谷', subjectTag: '英语', icon: 'assets/ui/biome-english.png' }
 ];
 const WAYPOINTS = {
 n_logic: { rx: 0.27, ry: 0.26, edges: ['n_math', 'n_general', 'n_upper_stair'] },
@@ -77,9 +78,11 @@ this.currentWaypointId = 'n_center';
 this.pathQueue = [];
 this.flightAnim = null; 
 this.clouds = [
-{ rx: 0.16, ry: 0.08, w: 155, h: 52, spd: 8.5, alpha: 0.42 },
-{ rx: 0.84, ry: 0.13, w: 165, h: 54, spd: -7.0, alpha: 0.38 },
-{ rx: 0.10, ry: 0.89, w: 148, h: 48, spd: 6.2, alpha: 0.28 }
+{ rx: 0.16, ry: 0.08, w: 165, h: 54, spd: 11.5, alpha: 0.44 },
+{ rx: 0.84, ry: 0.14, w: 175, h: 56, spd: -9.5, alpha: 0.40 },
+{ rx: 0.46, ry: 0.36, w: 145, h: 42, spd: 7.8, alpha: 0.18 },
+{ rx: 0.62, ry: 0.63, w: 150, h: 44, spd: -8.2, alpha: 0.18 },
+{ rx: 0.14, ry: 0.88, w: 158, h: 50, spd: 9.0, alpha: 0.32 }
 ];
 this.leaves = Array.from({ length: 9 }, (_, i) => ({
 phase: i * 1.3,
@@ -102,6 +105,7 @@ this.commissionCardOpen = false;
 this.firstGuideStarted = false;
 this.firstGuideTimer = 0;
 this.explore = new WorldExploreLayer(this);
+this.ambientTaps = new livingMapFx.AmbientTapLayer();
 }
 _getDockHeight() {
 return 78 + this.app.runtime.safeBottom * 0.45;
@@ -174,11 +178,11 @@ this.app.openCreatorModal();
 _focusCameraOnWorldPoint(wx, wy, mapRect, wf, zoom) {
 const { camera } = this.app;
 camera.targetZoom = zoom;
-const cx = mapRect.w * 0.5;
-const cy = mapRect.h * 0.5;
-camera.targetX = (cx - wx) * 0.45;
-camera.targetY = (cy - wy) * 0.45;
-camera.clampToBounds(mapRect.w, mapRect.h, wf.w, wf.h);
+const cx = mapRect.w * 0.5 - 12;
+const cy = mapRect.h * 0.5 + 24;
+camera.targetX = (cx - wx) * 0.42;
+camera.targetY = (cy - wy) * 0.42 + (zoom <= 1.05 ? 18 : 0);
+camera.clampToBounds(mapRect.w, mapRect.h, wf.w, wf.h, 64, 48, 12, 12);
 }
 walkToSubject(subjectId) {
 const { storage, audio } = this.app;
@@ -187,13 +191,24 @@ storage.setSelectedSubject(subjectId);
 if (audio) audio.playTap();
 bridge.vibrate(true);
 const targetBiome = BIOME_NODES.find((b) => b.id === subjectId) || BIOME_NODES[3];
-if ((storage.loadProfile().onboardingStep || 0) < 1) {
+const wasOnboarding = (storage.loadProfile().onboardingStep || 0) < 1;
+if (wasOnboarding) {
 storage.advanceOnboarding(1);
 this.firstGuideTimer = 0;
 }
-const wasDetour = this.explore.controlsMage;
 this.explore.cancelDetour();
-if (prevSubj === subjectId && !this.flightAnim && this.pathQueue.length === 0 && !wasDetour) {
+if (prevSubj === subjectId || (wasOnboarding && subjectId === 'english')) {
+this.flightAnim = null;
+this.pathQueue.length = 0;
+const mapRect0 = this._getMapRect();
+const wf0 = this._getWorldFrame(mapRect0);
+const goalWp0 = WAYPOINTS[targetBiome.standNode] || WAYPOINTS.n_center;
+const snapPos = this._normToWorld(goalWp0.rx, goalWp0.ry, wf0);
+this.currentWaypointId = targetBiome.standNode;
+this.mage.x = snapPos.x;
+this.mage.y = snapPos.y;
+this.mage.setFlying(false);
+this.mage.setWalking(false);
 this.mage.playCast();
 this.app.openRegionMap(subjectId);
 return;
@@ -237,6 +252,7 @@ this.zoomedIn ? 1.26 : 1.06
 );
 }
 onPointerDown(x, y) {
+if (this.explore.fogEvent || this.commissionCardOpen) return;
 const mapRect = this._getMapRect();
 if (y < mapRect.h) {
 this.dragging = true;
@@ -259,7 +275,7 @@ const mapRect = this._getMapRect();
 const wf = this._getWorldFrame(mapRect);
 this.app.camera.targetX = this.camStartX + dx;
 this.app.camera.targetY = this.camStartY + dy;
-this.app.camera.clampToBounds(mapRect.w, mapRect.h, wf.w, wf.h);
+this.app.camera.clampToBounds(mapRect.w, mapRect.h, wf.w, wf.h, 64, 48, 12, 12);
 }
 }
 onPointerUp(x, y) {
@@ -279,6 +295,9 @@ return true;
 }
 }
 if (this.explore.handleTap(worldPt, wf)) return true;
+const curSubj = this.app.storage.loadProfile().selectedSubject || 'all';
+this.ambientTaps.spawn(worldPt.x, worldPt.y, curSubj);
+return true;
 }
 return false;
 }
@@ -287,7 +306,7 @@ const mapRect = this._getMapRect();
 const wf = this._getWorldFrame(mapRect);
 const nextZ = this.app.camera.targetZoom - deltaY * 0.0012;
 this.app.camera.targetZoom = Math.max(1.0, Math.min(1.4, nextZ));
-this.app.camera.clampToBounds(mapRect.w, mapRect.h, wf.w, wf.h);
+this.app.camera.clampToBounds(mapRect.w, mapRect.h, wf.w, wf.h, 64, 48, 12, 12);
 }
 update(dt) {
 this.time += dt;
@@ -345,6 +364,7 @@ this.mage.setWalking(false);
 }
 this.mage.update(dt, this.app.vfx);
 this.explore.update(dt);
+this.ambientTaps.update(dt);
 const gProf = this.app.storage.loadProfile();
 if (gProf.characterCreated && (gProf.onboardingStep || 0) < 1 && !this.app.modals.activeModal) {
 if (!this.firstGuideStarted && !this.flightAnim) {
@@ -377,14 +397,17 @@ const sx = a.x + (b.x - a.x) * k;
 const sy = a.y + (b.y - a.y) * k;
 ctx.save();
 ctx.translate(sx, sy);
-ctx.fillStyle = 'rgba(58, 36, 18, 0.45)';
+ctx.fillStyle = 'rgba(28, 22, 38, 0.24)';
 ctx.beginPath();
-ctx.ellipse(0, 1.8, 4.8, 2.5, 0, 0, Math.PI * 2);
+ctx.ellipse(0, 1.6, 4.6, 2.2, 0, 0, Math.PI * 2);
 ctx.fill();
-ctx.fillStyle = 'rgba(246, 224, 178, 0.72)';
+ctx.fillStyle = 'rgba(255, 248, 226, 0.80)';
+ctx.strokeStyle = 'rgba(228, 188, 112, 0.72)';
+ctx.lineWidth = 0.8;
 ctx.beginPath();
-ctx.ellipse(0, 0, 4.5, 2.2, 0, 0, Math.PI * 2);
+ctx.ellipse(0, 0, 4.2, 2.0, 0, 0, Math.PI * 2);
 ctx.fill();
+ctx.stroke();
 ctx.restore();
 }
 }
@@ -554,6 +577,7 @@ ctx.arc(artPos.x, artPos.y + 14, 26 - ri * 3.5, Math.PI * 1.08, Math.PI * 1.92);
 ctx.stroke();
 });
 ctx.restore();
+livingMapFx.renderWorldLandmarks(ctx, wf, t, activeSubject, WAYPOINTS, PATH_SEGMENTS);
 if (this.flightAnim) {
 const fa = this.flightAnim;
 const sp = this._normToWorld(fa.startRx, fa.startRy, wf);
@@ -589,16 +613,17 @@ ctx.restore();
 }
 }
 _renderBiomeTotem(ctx, b, wf, active) {
+const th = ui.getSubjectTheme(b.id);
 const groundPt = this._normToWorld(b.rx, b.ry, wf);
-const bob = Math.sin(this.time * 2.7 + b.rx * 9) * 4.2;
-const hoverHeight = 18 - bob; 
+const bob = Math.sin(this.time * 2.7 + b.rx * 9) * 3.8;
+const hoverHeight = 18 - bob;
 const shadowScale = 1 - (hoverHeight - 14) * 0.025;
 ctx.save();
 ctx.translate(groundPt.x, groundPt.y + 18);
 ctx.scale(shadowScale, shadowScale * 0.42);
 const sg = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
-sg.addColorStop(0, 'rgba(38, 22, 10, 0.46)');
-sg.addColorStop(1, 'rgba(38, 22, 10, 0)');
+sg.addColorStop(0, active ? th.glow : 'rgba(18, 18, 36, 0.36)');
+sg.addColorStop(1, 'rgba(18, 18, 36, 0)');
 ctx.fillStyle = sg;
 ctx.beginPath();
 ctx.arc(0, 0, 24, 0, Math.PI * 2);
@@ -609,84 +634,81 @@ ctx.translate(groundPt.x, groundPt.y - 8 + bob);
 if (active) {
 ctx.scale(1.1, 1.1);
 }
-ctx.fillStyle = active ? '#9E6818' : '#4E331D';
+const halo = ctx.createRadialGradient(0, 0, 12, 0, 0, active ? 30 : 25);
+halo.addColorStop(0, th.glow);
+halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+ctx.fillStyle = halo;
 ctx.beginPath();
-ctx.arc(0, 3, 20, 0, Math.PI * 2);
+ctx.arc(0, 0, active ? 30 : 25, 0, Math.PI * 2);
 ctx.fill();
-if (active) {
-ctx.shadowColor = 'rgba(255, 214, 88, 0.96)';
-ctx.shadowBlur = 15;
-}
-const medGrad = ctx.createLinearGradient(0, -20, 0, 20);
-if (active) {
-medGrad.addColorStop(0, '#FFFDF0');
-medGrad.addColorStop(1, '#F8D878');
-} else {
-medGrad.addColorStop(0, '#FFFDF7');
-medGrad.addColorStop(1, '#EAD7B3');
-}
+const medGrad = ctx.createLinearGradient(0, -21, 0, 21);
+medGrad.addColorStop(0, th.glassDarkTop);
+medGrad.addColorStop(1, th.glassDarkBot);
 ctx.fillStyle = medGrad;
-ctx.strokeStyle = '#3B2516';
-ctx.lineWidth = 2.5;
+ctx.strokeStyle = active ? '#FFF6D2' : th.rimMid;
+ctx.lineWidth = active ? 1.8 : 1.3;
 ctx.beginPath();
-ctx.arc(0, 0, 19.5, 0, Math.PI * 2);
+ctx.arc(0, 0, 20.5, 0, Math.PI * 2);
 ctx.fill();
 ctx.stroke();
-ctx.shadowBlur = 0;
-ui.drawIcon(ctx, b.icon, -13, -13, 26, 26);
+ui.drawIcon(ctx, b.icon, -16, -16, 32, 32);
 for (let k = 0; k < 3; k++) {
-const sp = (this.time * 0.55 + k / 3 + b.rx) % 1;
+const sp = (this.time * 0.52 + k / 3 + b.rx) % 1;
 const sx = Math.sin(k * 2.1 + this.time * 1.3 + b.ry * 7) * 15;
-const sy = -22 - sp * 28;
-const sr = 2.2 + (1 - sp) * 2.2;
+const sy = -22 - sp * 24;
+const sr = 1.8 + (1 - sp) * 1.8;
 ctx.save();
-ctx.globalAlpha = Math.sin(sp * Math.PI) * (active ? 1 : 0.75);
-ctx.fillStyle = active ? '#FFF1A0' : '#FFF8DA';
-ctx.beginPath();
-ctx.moveTo(sx, sy - sr);
-ctx.lineTo(sx + sr * 0.3, sy - sr * 0.3);
-ctx.lineTo(sx + sr, sy);
-ctx.lineTo(sx + sr * 0.3, sy + sr * 0.3);
-ctx.lineTo(sx, sy + sr);
-ctx.lineTo(sx - sr * 0.3, sy + sr * 0.3);
-ctx.lineTo(sx - sr, sy);
-ctx.lineTo(sx - sr * 0.3, sy - sr * 0.3);
-ctx.closePath();
+ctx.globalAlpha = Math.sin(sp * Math.PI) * (active ? 0.96 : 0.68);
+ctx.fillStyle = th.accentBright;
+ui.drawFourPointStar(ctx, sx, sy, sr, sr * 0.35);
 ctx.fill();
 ctx.restore();
 }
-ui.roundRectPath(ctx, -33, 17.5, 66, 18, 6);
-ctx.fillStyle = '#2B1A0E';
-ctx.fill();
-ui.roundRectPath(ctx, -33, 15, 66, 18, 6);
-const signGrad = ctx.createLinearGradient(0, 15, 0, 33);
+const plateW = 74;
+const plateH = 19;
+ui.roundRectPath(ctx, -plateW * 0.5, 16, plateW, plateH, 9.5);
+const signGrad = ctx.createLinearGradient(0, 16, 0, 35);
 if (active) {
-signGrad.addColorStop(0, '#FFE38E');
-signGrad.addColorStop(1, '#DDA032');
+signGrad.addColorStop(0, th.btnTop);
+signGrad.addColorStop(1, th.btnMid);
 } else {
-signGrad.addColorStop(0, '#8A5C36');
-signGrad.addColorStop(1, '#633F22');
+signGrad.addColorStop(0, th.glassDarkTop);
+signGrad.addColorStop(1, th.glassDarkBot);
 }
 ctx.fillStyle = signGrad;
+ctx.shadowColor = 'rgba(10, 12, 28, 0.32)';
+ctx.shadowBlur = 8;
+ctx.shadowOffsetY = 2;
 ctx.fill();
-ctx.lineWidth = 1.9;
-ctx.strokeStyle = '#382314';
+ctx.shadowColor = 'transparent';
+ctx.lineWidth = 1.1;
+ctx.strokeStyle = active ? '#FFF8DE' : th.rimMid;
 ctx.stroke();
-ctx.font = '900 10.5px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = active ? '#321D0D' : '#FFF7E5';
+ctx.fillStyle = active ? th.btnText : th.accent;
+ctx.beginPath();
+ctx.arc(-plateW * 0.5 + 7.5, 25.5, 2.6, 0, Math.PI * 2);
+ctx.fill();
+ctx.font = '700 10px "PingFang SC", "Hiragino Sans GB", sans-serif';
+ctx.fillStyle = active ? th.btnText : '#FFF9F0';
 ctx.textAlign = 'center';
 ctx.textBaseline = 'middle';
-ctx.fillText(b.label, 0, 24.5);
+ctx.fillText(b.label, 3.5, 25.5);
 const profile = this.app.storage.loadProfile();
 const summary = this.app.storage.getRegionProgressSummary(profile, b.id);
-const progText = summary.clearedCount > 0 ? `第${summary.unlockedStage}关 · ${summary.earnedStars}星` : '无尽云途';
-const progW = Math.max(56, progText.length * 8.2 + 8);
-ui.roundRectPath(ctx, -progW * 0.5, 35.5, progW, 13.5, 6.5);
-ctx.fillStyle = active ? 'rgba(58, 36, 18, 0.92)' : 'rgba(42, 28, 16, 0.78)';
+const progText =
+summary.clearedCount > 0
+? `${b.subjectTag} · 第${summary.unlockedStage}关`
+: `${b.subjectTag} · 启程`;
+const progW = Math.max(58, progText.length * 8.4 + 10);
+ui.roundRectPath(ctx, -progW * 0.5, 37, progW, 14, 7);
+ctx.fillStyle = 'rgba(18, 20, 38, 0.80)';
 ctx.fill();
-ctx.font = '800 8.8px "PingFang SC", sans-serif';
-ctx.fillStyle = '#FFE484';
-ctx.fillText(progText, 0, 42.5);
+ctx.lineWidth = 0.85;
+ctx.strokeStyle = 'rgba(236, 198, 120, 0.52)';
+ctx.stroke();
+ctx.font = '600 8.8px "PingFang SC", sans-serif';
+ctx.fillStyle = th.accentBright;
+ctx.fillText(progText, 0, 44);
 ctx.restore();
 }
 render(ctx, hitZones) {
@@ -706,6 +728,16 @@ ctx.beginPath();
 ctx.rect(mapRect.x, mapRect.y, mapRect.w, mapRect.h);
 ctx.clip();
 camera.applyTransform(ctx, mapRect.w * 0.5, mapRect.h * 0.5);
+if (!this.dragging) {
+const breathX = Math.sin(this.time * 0.62) * 3.0;
+const breathY = Math.cos(this.time * 0.46) * 2.4;
+const breathS = 1 + Math.sin(this.time * 0.52) * 0.0055;
+const cxMid = mapRect.w * 0.5;
+const cyMid = mapRect.h * 0.5;
+ctx.translate(cxMid + breathX, cyMid + breathY);
+ctx.scale(breathS, breathS);
+ctx.translate(-cxMid, -cyMid);
+}
 const bgTex = bridge.getTexture('assets/art/world-map.jpg');
 if (bgTex && bgTex.loaded) {
 ctx.drawImage(bgTex.img, wf.ox, wf.oy, wf.w, wf.h);
@@ -715,6 +747,7 @@ ctx.fillRect(wf.ox, wf.oy, wf.w, wf.h);
 }
 this._renderLivingDioramaDetails(ctx, wf, profile.selectedSubject);
 this.explore.renderGround(ctx, wf);
+this.ambientTaps.render(ctx);
 const renderables = BIOME_NODES.map((b) => {
 const gp = this._normToWorld(b.rx, b.ry, wf);
 return {
@@ -737,15 +770,17 @@ ctx.save();
 ctx.beginPath();
 ctx.rect(mapRect.x, mapRect.y, mapRect.w, mapRect.h);
 ctx.clip();
-const sunGrad = ctx.createLinearGradient(0, 0, W * 0.72, mapRect.h * 0.55);
-sunGrad.addColorStop(0, 'rgba(255, 244, 196, 0.22)');
-sunGrad.addColorStop(0.5, 'rgba(255, 238, 178, 0.07)');
+const raySwing = Math.sin(this.time * 0.52) * W * 0.06;
+const rayPulse = 0.18 + Math.sin(this.time * 1.15) * 0.05;
+const sunGrad = ctx.createLinearGradient(0, 0, W * 0.72 + raySwing, mapRect.h * 0.58);
+sunGrad.addColorStop(0, `rgba(255, 246, 204, ${rayPulse})`);
+sunGrad.addColorStop(0.5, `rgba(255, 238, 178, ${rayPulse * 0.34})`);
 sunGrad.addColorStop(1, 'rgba(255, 238, 178, 0)');
 ctx.fillStyle = sunGrad;
 ctx.beginPath();
 ctx.moveTo(0, 0);
-ctx.lineTo(W * 0.65, 0);
-ctx.lineTo(W * 0.95, mapRect.h * 0.62);
+ctx.lineTo(W * 0.62 + raySwing, 0);
+ctx.lineTo(W * 0.96 + raySwing, mapRect.h * 0.64);
 ctx.lineTo(0, mapRect.h * 0.36);
 ctx.closePath();
 ctx.fill();
@@ -765,24 +800,29 @@ ctx.fill();
 ctx.restore();
 }
 ctx.restore();
+const activeSubjId = profile.selectedSubject || 'all';
+ui.setActiveSubject(activeSubjId);
+const activeTheme = ui.getSubjectTheme(activeSubjId);
 const topY = runtime.safeTop;
-ui.drawWoodPlaque(ctx, 52, topY + 5, 138, 42, 11, { dark: true });
-ctx.font = '900 10.5px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = '#FFF6E2';
+ui.drawWoodPlaque(ctx, 52, topY + 5, 152, 42, 13, { dark: true, subject: activeSubjId, noPattern: true });
+const titleStr = `${profile.nickname} · ${rank.title}`;
+ctx.font = titleStr.length > 11
+? '700 9.6px "PingFang SC", "Hiragino Sans GB", sans-serif'
+: '700 10.5px "PingFang SC", "Hiragino Sans GB", sans-serif';
+ctx.fillStyle = '#FFF9F0';
 ctx.textAlign = 'left';
 ctx.textBaseline = 'top';
-const titleStr = `${profile.nickname} · ${rank.title}`;
-ctx.fillText(titleStr.slice(0, 11), 65, topY + 9);
+ctx.fillText(titleStr, 65, topY + 8.5, 132);
 const drawBar = (by, ratio, c0, c1) => {
-ui.roundRectPath(ctx, 65, by, 115, 7.5, 4);
-ctx.fillStyle = '#432A18';
+ui.roundRectPath(ctx, 65, by, 129, 7, 3.5);
+ctx.fillStyle = 'rgba(10, 12, 26, 0.55)';
 ctx.fill();
-ctx.lineWidth = 1.2;
-ctx.strokeStyle = '#29180C';
+ctx.lineWidth = 0.8;
+ctx.strokeStyle = 'rgba(255, 240, 198, 0.28)';
 ctx.stroke();
 if (ratio > 0.02) {
-const bw = Math.max(6, 113 * Math.min(1, ratio));
-ui.roundRectPath(ctx, 66, by + 1, bw, 5.5, 3);
+const bw = Math.max(6, 127 * Math.min(1, ratio));
+ui.roundRectPath(ctx, 66, by + 0.8, bw, 5.4, 2.7);
 const bg = ctx.createLinearGradient(66, by, 66 + bw, by);
 bg.addColorStop(0, c0);
 bg.addColorStop(1, c1);
@@ -790,20 +830,20 @@ ctx.fillStyle = bg;
 ctx.fill();
 }
 };
-drawBar(topY + 24, dailyPct, '#DC5B43', '#F49264');
-drawBar(topY + 34.5, (rank.progressPercent || 0) / 100, '#41AAC1', '#7EE3EC');
-ui.drawWoodPlaque(ctx, 10, topY + 1, 50, 50, 12);
-ui.drawIcon(ctx, `assets/sprites/${gMeta.portraitFile}`, 13.5, topY + 4.5, 43, 43, 9);
+drawBar(topY + 24, dailyPct, '#F46B84', '#FFB478');
+drawBar(topY + 34.5, (rank.progressPercent || 0) / 100, '#38C8F2', '#9CF8FF');
+ui.drawWoodPlaque(ctx, 10, topY + 1, 50, 50, 14, { subject: activeSubjId, noPattern: true });
+ui.drawIcon(ctx, `assets/sprites/${gMeta.portraitFile}`, 13.5, topY + 4.5, 43, 43, 11);
 ctx.save();
-ctx.fillStyle = '#57B8AE';
-ctx.strokeStyle = '#382314';
-ctx.lineWidth = 2;
+ctx.fillStyle = activeTheme.accent;
+ctx.strokeStyle = '#FFF7DD';
+ctx.lineWidth = 1.2;
 ctx.beginPath();
 ctx.arc(14, topY + 47, 10, 0, Math.PI * 2);
 ctx.fill();
 ctx.stroke();
-ctx.fillStyle = '#FFFFFF';
-ctx.font = '900 10px "Songti SC", "PingFang SC", serif';
+ctx.fillStyle = activeTheme.btnText;
+ctx.font = '700 10px "PingFang SC", sans-serif';
 ctx.textAlign = 'center';
 ctx.textBaseline = 'middle';
 ctx.fillText(String(rank.level), 14, topY + 47.5);
@@ -812,31 +852,47 @@ hitZones.add('open-creator', 10, topY, 180, 52, () => {
 if (this.app.audio) this.app.audio.playTap();
 this.app.openCreatorModal();
 });
-const stripY = topY + 57;
-const tierCount = storage.AGE_TIERS.length;
-const slotStep = 51;
-const stripW = 4 + tierCount * slotStep;
-ui.roundRectPath(ctx, 10, stripY, stripW, 24, 12);
-ctx.fillStyle = 'rgba(110, 74, 43, 0.9)';
+const stripY = topY + 54;
+const shortLabels = { junior: '一二', middle: '三四', upper: '五六', senior: '初中' };
+const slotStep = 36;
+const stripW = 4 + storage.AGE_TIERS.length * slotStep;
+ui.drawWoodPlaque(ctx, 10, stripY, stripW, 24, 12, { dark: true, subject: activeSubjId, noPattern: true });
+storage.AGE_TIERS.forEach((tier, idx) => {
+const px = 12 + idx * slotStep;
+const active = profile.ageTier === tier.id;
+if (active) {
+ui.roundRectPath(ctx, px, stripY + 2, 34, 20, 10);
+const pillG = ctx.createLinearGradient(px, stripY + 2, px, stripY + 22);
+pillG.addColorStop(0, activeTheme.btnTop);
+pillG.addColorStop(1, activeTheme.btnMid);
+ctx.fillStyle = pillG;
 ctx.fill();
-ctx.lineWidth = 2;
-ctx.strokeStyle = '#3B2516';
-ctx.stroke();
+}
+ctx.font = '700 10px "PingFang SC", sans-serif';
+ctx.fillStyle = active ? activeTheme.btnText : 'rgba(255, 248, 232, 0.85)';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+ctx.fillText(shortLabels[tier.id] || tier.label.slice(0, 2), px + 17, stripY + 12.5);
+hitZones.add(`age-${tier.id}`, px, stripY, 35, 24, () => {
+storage.setAgeTier(tier.id);
+if (this.app.audio) this.app.audio.playTap();
+bridge.vibrate(true);
+});
+});
 const commStatus = storage.getDailyCommissionStatus();
-const commY = stripY + 30;
-ui.roundRectPath(ctx, 10, commY, 106, 24, 12);
-ctx.fillStyle = commStatus.doneCount >= commStatus.total ? 'rgba(66, 118, 76, 0.9)' : 'rgba(84, 58, 36, 0.86)';
-ctx.fill();
-ctx.lineWidth = 1.6;
-ctx.strokeStyle = '#E8C97E';
-ctx.stroke();
-ui.drawIcon(ctx, 'assets/ui/star-gem.png', 16, commY + 4, 16, 16);
-ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = '#FFF8E8';
+const commX = 14 + stripW;
+ui.drawWoodPlaque(ctx, commX, stripY, 102, 24, 12, {
+dark: true,
+subject: commStatus.doneCount >= commStatus.total ? 'general' : activeSubjId,
+noPattern: true
+});
+ui.drawIcon(ctx, 'assets/ui/star-gem.png', commX + 6, stripY + 4, 15, 15);
+ctx.font = '600 10px "PingFang SC", sans-serif';
+ctx.fillStyle = '#FFF9EE';
 ctx.textAlign = 'left';
 ctx.textBaseline = 'middle';
-ctx.fillText(`星辉委托 ${commStatus.doneCount}/${commStatus.total}`, 36, commY + 12.5);
-hitZones.add('toggle-daily-commissions', 10, commY, 106, 24, () => {
+ctx.fillText(`委托 ${commStatus.doneCount}/${commStatus.total}`, commX + 24, stripY + 12.5);
+hitZones.add('toggle-daily-commissions', commX, stripY, 102, 26, () => {
 this.commissionCardOpen = !this.commissionCardOpen;
 if (this.app.audio) this.app.audio.playTap();
 });
@@ -882,51 +938,25 @@ this.firstGuideTimer = 0;
 if (this.app.audio) this.app.audio.playTap();
 });
 }
-storage.AGE_TIERS.forEach((tier, idx) => {
-const px = 12 + idx * slotStep;
-const active = profile.ageTier === tier.id;
-if (active) {
-ui.roundRectPath(ctx, px, stripY + 2, 50, 20, 10);
-ctx.fillStyle = '#FAEAC9';
-ctx.fill();
-}
-ctx.font = '800 10px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = active ? '#382314' : '#F3E0BE';
-ctx.textAlign = 'center';
-ctx.textBaseline = 'middle';
-ctx.fillText(tier.label, px + 25, stripY + 12.5);
-hitZones.add(`age-${tier.id}`, px, stripY, 50, 24, () => {
-storage.setAgeTier(tier.id);
-if (this.app.audio) this.app.audio.playTap();
-bridge.vibrate(true);
-});
-});
 const resW = 104;
 const resX = W - 10 - 38 - 6 - resW;
-ui.roundRectPath(ctx, resX, topY + 6, resW, 30, 15);
-ctx.fillStyle = 'rgba(132, 91, 54, 0.92)';
-ctx.fill();
-ctx.lineWidth = 2.2;
-ctx.strokeStyle = '#3B2516';
-ctx.stroke();
+ui.drawWoodPlaque(ctx, resX, topY + 6, resW, 30, 15, { dark: true, subject: activeSubjId, noPattern: true });
 ui.drawIcon(ctx, 'assets/ui/star-wood-on.png', resX + 8, topY + 13, 16, 16);
-ctx.font = '900 12px "Songti SC", "PingFang SC", serif';
+ctx.font = '700 11.5px "PingFang SC", sans-serif';
 ctx.fillStyle = '#FFF9EC';
 ctx.textAlign = 'left';
 ctx.textBaseline = 'middle';
-ctx.fillText(String(profile.stars), resX + 27, topY + 21.5);
+ctx.fillText(String(profile.stars), resX + 27, topY + 21);
 ui.drawIcon(ctx, 'assets/ui/mana-crystal.png', resX + 54, topY + 13, 16, 16);
-ctx.fillText(String(profile.coins), resX + 73, topY + 21.5);
+ctx.fillText(String(profile.coins), resX + 73, topY + 21);
 const sndX = W - 10 - 19;
 const sndY = topY + 21;
-ctx.save();
-ctx.fillStyle = '#C4986B';
-ctx.strokeStyle = '#3B2516';
-ctx.lineWidth = 2.5;
-ctx.beginPath();
-ctx.arc(sndX, sndY, 19, 0, Math.PI * 2);
-ctx.fill();
-ctx.stroke();
+ui.drawWoodPlaque(ctx, sndX - 19, sndY - 19, 38, 38, 19, {
+dark: true,
+subject: activeSubjId,
+noPattern: true,
+pressed: hitZones.isPressed('toggle-sound')
+});
 ui.drawIcon(
 ctx,
 profile.soundEnabled ? 'assets/ui/sound-on.png' : 'assets/ui/sound-off.png',
@@ -935,7 +965,6 @@ sndY - 10,
 20,
 20
 );
-ctx.restore();
 hitZones.add('toggle-sound', sndX - 20, sndY - 20, 40, 40, () => {
 const on = this.app.audio ? this.app.audio.toggleSound() : false;
 this.app.showToast(on ? '秘境音律已开启' : '秘境音律已静音');
@@ -981,7 +1010,7 @@ camera.targetY = 0;
 } else {
 this._focusCameraOnWorldPoint(this.mage.x, this.mage.y, mapRect, wf, 1.28);
 }
-camera.clampToBounds(mapRect.w, mapRect.h, wf.w, wf.h);
+camera.clampToBounds(mapRect.w, mapRect.h, wf.w, wf.h, 64, 48, 12, 12);
 if (this.app.audio) this.app.audio.playTap();
 }
 }
@@ -1017,53 +1046,56 @@ sb.fn();
 }
 const dockY = mapRect.h;
 const dockH = H - dockY;
-const regionSummary = storage.getRegionProgressSummary(profile, profile.selectedSubject);
+const regionSummary = storage.getRegionProgressSummary(profile, activeSubjId);
 const anti = storage.getAntiAddictionStatus();
 ctx.save();
 const dockGrad = ctx.createLinearGradient(0, dockY, 0, H);
-dockGrad.addColorStop(0, '#BC8D5F');
-dockGrad.addColorStop(1, '#8F623B');
+dockGrad.addColorStop(0, activeTheme.glassDarkTop);
+dockGrad.addColorStop(1, activeTheme.glassDarkBot);
 ctx.fillStyle = dockGrad;
 ctx.fillRect(0, dockY, W, dockH);
-ctx.strokeStyle = '#3B2516';
-ctx.lineWidth = 3;
+ui.drawSubjectPattern(ctx, 0, dockY, W, dockH, activeSubjId, 0.12);
+ctx.strokeStyle = ui.createGoldRimGradient(ctx, 0, dockY, W, 2, activeTheme);
+ctx.lineWidth = 1.15;
 ctx.beginPath();
-ctx.moveTo(0, dockY + 1.5);
-ctx.lineTo(W, dockY + 1.5);
+ctx.moveTo(0, dockY + 0.8);
+ctx.lineTo(W, dockY + 0.8);
 ctx.stroke();
-ctx.strokeStyle = 'rgba(255, 239, 202, 0.45)';
-ctx.lineWidth = 1.5;
-ctx.beginPath();
-ctx.moveTo(0, dockY + 4);
-ctx.lineTo(W, dockY + 4);
-ctx.stroke();
-ui.drawWoodPlaque(ctx, 12, dockY + 12, 46, 46, 12, { dark: true });
-ui.drawIcon(ctx, `assets/ui/${subjMeta.iconKey}.png`, 20, dockY + 20, 30, 30);
-ctx.font = '900 14.5px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = '#FFF8E8';
+ui.drawWoodPlaque(ctx, 12, dockY + 13, 46, 46, 14, { dark: true, subject: activeSubjId, noPattern: true });
+ui.drawIcon(ctx, `assets/ui/${subjMeta.iconKey}.png`, 18, dockY + 19, 34, 34);
+const dockMaxTextW = Math.max(120, W - 114 - 12 - 66 - 10);
+ctx.font = '700 13.5px "PingFang SC", "Hiragino Sans GB", sans-serif';
+ctx.fillStyle = '#FFF9F0';
 ctx.textAlign = 'left';
 ctx.textBaseline = 'top';
-ctx.fillText(subjMeta.name, 68, dockY + 15);
-ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = '#FFE499';
+ctx.fillText(`${subjMeta.name} · ${activeTheme.shortName}`, 66, dockY + 14, dockMaxTextW);
+const stageTag =
+regionSummary.unlockedStage > 10
+? `无尽第${regionSummary.unlockedStage}关`
+: `第${regionSummary.unlockedStage}/10关`;
+ctx.font = '600 10px "PingFang SC", sans-serif';
+ctx.fillStyle = activeTheme.accentBright;
 ctx.fillText(
-`无尽第 ${regionSummary.unlockedStage} 关(已破${regionSummary.clearedCount}关) · 体力 ${anti.energy}/${anti.maxEnergy} · 剩${anti.remainMinutes}分`,
-68,
-dockY + 34
+`${stageTag}(破${regionSummary.clearedCount}) · 体力${anti.energy}/${anti.maxEnergy} · 剩${anti.remainMinutes}分`,
+66,
+dockY + 34,
+dockMaxTextW
 );
-const highlight = this.explore.getHighlight(profile.selectedSubject || 'all', profile.gender);
-ui.drawWrappedText(ctx, `今日高光：${highlight}`, 68, dockY + 48, Math.max(120, W - 114 - 12 - 68 - 8), 12, {
-font: '700 9.5px "Songti SC", "PingFang SC", serif',
-color: '#FFEFC4',
+const highlight = this.explore.getHighlight(activeSubjId, profile.gender);
+ui.drawWrappedText(ctx, `今日高光：${highlight}`, 66, dockY + 49, Math.max(120, W - 116 - 12 - 66 - 8), 12, {
+font: '500 9.5px "PingFang SC", sans-serif',
+color: 'rgba(255, 244, 218, 0.82)',
 maxLines: 2
 });
 ctx.restore();
 const enterBtnW = 114;
 const enterBtnH = 46;
 const enterBtnX = W - enterBtnW - 12;
-const enterBtnY = dockY + 14;
+const enterBtnY = dockY + 15;
 ui.drawGoldButton(ctx, enterBtnX, enterBtnY, enterBtnW, enterBtnH, '进入秘境地图', {
-fontSize: 13.5,
+fontSize: 13,
+themed: true,
+subject: activeSubjId,
 pressed: hitZones.isPressed('enter-region-map')
 });
 hitZones.add('enter-region-map', enterBtnX, enterBtnY, enterBtnW, enterBtnH, () => {
@@ -1080,10 +1112,13 @@ if (this.commissionCardOpen && !this.explore.fogEvent && !this.app.modals.active
 const cw = Math.min(W - 28, 312);
 const ch = 204;
 const cx = 14;
-const cy = stripY + 58;
+const cy = stripY + 30;
 hitZones.add('commission-card-dismiss', 0, 0, W, H, () => {
 this.commissionCardOpen = false;
 });
+ui.roundRectPath(ctx, cx - 2, cy - 2, cw + 4, ch + 4, 18);
+ctx.fillStyle = 'rgba(20, 16, 12, 0.86)';
+ctx.fill();
 ui.drawParchmentPanel(ctx, cx, cy, cw, ch, 16);
 ctx.font = '900 13.5px "Songti SC", "PingFang SC", serif';
 ctx.fillStyle = '#321F13';

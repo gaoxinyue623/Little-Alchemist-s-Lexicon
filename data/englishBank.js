@@ -358,7 +358,7 @@ const SPELL = [
     subject:'english',
     ageTier:'upper',
     title:'拼出单词：科学',
-    hint:'7 个字母，science museum（科学博物馆）',
+    hint:'7 个字母，______ museum（科学博物馆）',
     tokens: ['s','c','i','e','n','c','e'],
     distractors: ['s','a','t'],
     explain:'s-c-i-e-n-c-e → science（科学），注意开头是 sci-。'},

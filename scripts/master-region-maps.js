@@ -1,10 +1,8 @@
 /**
- * 四大秘境专属主题地图高清精修与微信小游戏体积优化管线 (scripts/master-region-maps.js)
- * 为四个秘境生成各自独立的高清 2.5D 主题地图：
- * - assets/art/map-english.jpg : 语灵溪谷（2.5D 等距手绘溪畔灯笼木屋与晶石山径原画）
- * - assets/art/map-math.jpg    : 数理浮岛（2.5D 等距手绘云海六重浮空几何石岛原画）
- * - assets/art/map-general.jpg : 云梦竹林（青绿山水翡翠竹海高反差锐化精修）
- * - assets/art/map-all.jpg     : 万象星坛（独立等距三界圣殿精修为星辉暮金观星圣地）
+ * 全景大世界 + 八大科目专属闯关地图 + 八大科目专属战斗舞台高清精修与体积优化管线 (scripts/master-region-maps.js)
+ * - 统一输出 17 张完全独立、零复用的唯美厚涂幻想原画至 assets/art/
+ * - 严格锁定 world-map.jpg 为 768x1376 像素纵横比，确保全设备 1:1 零畸变摄像机视口
+ * - 自动控制 JPEG 质量令 assets/art 总体积保持在 ~1.75MB 左右，确保微信小游戏整包 < 4096 KB
  */
 const { execFileSync } = require('child_process');
 const fs = require('fs');
@@ -12,51 +10,166 @@ const path = require('path');
 const { decodePng, encodePng } = require('./pngCodec');
 
 const ROOT = path.resolve(__dirname, '..');
-const BRAIN = '/Users/gaoxinyue/.gemini/antigravity/brain/e5614394-6928-4956-86db-b403d4b80e99';
+const ART_DIR = path.join(ROOT, 'assets/art');
+const BRAIN = '/Users/gaoxinyue/.gemini/antigravity/brain/ea58406e-21a2-4c40-b4c2-338a2b44d7e2';
 
 const JOBS = [
+  // 1. 全景八大地标大世界沙盘 (严格锁定 768x1376)
   {
-    name: 'english',
-    out: path.join(ROOT, 'assets/art/map-english.jpg'),
-    src: path.join(BRAIN, 'whispering_creek_valley_map_v2_1796710641121.jpg'),
-    maxDim: 1120,
-    sharpen: 0.38,
-    sat: 1.14,
-    grade: (r, g, b, nx, ny) => [r * 1.03, g * 1.01, b * 0.96]
+    name: 'world-map',
+    out: path.join(ART_DIR, 'world-map.jpg'),
+    src: path.join(BRAIN, 'world_map_painterly_1797304191119.jpg'),
+    exactW: 768,
+    exactH: 1376,
+    jpegQuality: 67,
+    sat: 1.08,
+    bloom: 0.14
+  },
+  // 2. 八大科目各自完全独立的竖版闯关地图
+  {
+    name: 'map-english',
+    out: path.join(ART_DIR, 'map-english.jpg'),
+    src: path.join(BRAIN, 'map_english_1797304120399.jpg'),
+    maxDim: 928,
+    jpegQuality: 61,
+    sat: 1.08,
+    bloom: 0.16
   },
   {
-    name: 'math',
-    out: path.join(ROOT, 'assets/art/map-math.jpg'),
-    src: path.join(BRAIN, 'floating_geometry_islands_map_1796710698381.jpg'),
-    maxDim: 1120,
-    sharpen: 0.40,
-    sat: 1.15,
-    grade: (r, g, b, nx, ny) => [r * 0.99, g * 1.02, b * 1.05]
+    name: 'map-math',
+    out: path.join(ART_DIR, 'map-math.jpg'),
+    src: path.join(BRAIN, 'map_math_painterly_1797304204003.jpg'),
+    maxDim: 928,
+    jpegQuality: 61,
+    sat: 1.07,
+    bloom: 0.12
   },
   {
-    name: 'general',
-    out: path.join(ROOT, 'assets/art/map-general.jpg'),
-    src: path.join(BRAIN, 'bamboo_forest_stage_1796693348358.jpg'),
-    maxDim: 1080,
-    sharpen: 0.45,
-    sat: 1.22,
-    grade: (r, g, b, nx, ny) => [r * 0.97 + (1 - ny) * 0.03, g * 1.05, b * 0.96]
+    name: 'map-general',
+    out: path.join(ART_DIR, 'map-general.jpg'),
+    src: path.join(BRAIN, 'map_general_1797304082701.jpg'),
+    maxDim: 928,
+    jpegQuality: 61,
+    sat: 1.08,
+    bloom: 0.13
   },
   {
-    name: 'all',
-    out: path.join(ROOT, 'assets/art/map-all.jpg'),
-    src: path.join(BRAIN, 'floating_geometry_islands_map_1796710698381.jpg'),
-    maxDim: 1120,
-    sharpen: 0.42,
-    sat: 1.20,
-    grade: (r, g, b, nx, ny) => {
-      // 暮金星辉浮空圣殿调色：上方清透星夜靛蓝，中下保留暖金圣殿高光
-      const nightMix = 0.28 + (1 - ny) * 0.24;
-      const nr = r * (1 - nightMix * 0.48) + 0.07 * nightMix;
-      const ng = g * (1 - nightMix * 0.40) + 0.09 * nightMix;
-      const nb = b * (1 - nightMix * 0.10) + 0.26 * nightMix;
-      return [nr, ng, nb];
-    }
+    name: 'map-life',
+    out: path.join(ART_DIR, 'map-life.jpg'),
+    src: path.join(BRAIN, 'map_life_1797304126641.jpg'),
+    maxDim: 928,
+    jpegQuality: 61,
+    sat: 1.08,
+    bloom: 0.13
+  },
+  {
+    name: 'map-science',
+    out: path.join(ART_DIR, 'map-science.jpg'),
+    src: path.join(BRAIN, 'map_science_1797304198789.jpg'),
+    maxDim: 928,
+    jpegQuality: 61,
+    sat: 1.09,
+    bloom: 0.14
+  },
+  {
+    name: 'map-logic',
+    out: path.join(ART_DIR, 'map-logic.jpg'),
+    src: path.join(BRAIN, 'map_logic_1797304166828.jpg'),
+    maxDim: 928,
+    jpegQuality: 61,
+    sat: 1.08,
+    bloom: 0.13
+  },
+  {
+    name: 'map-art',
+    out: path.join(ART_DIR, 'map-art.jpg'),
+    src: path.join(BRAIN, 'map_art_1797304183616.jpg'),
+    maxDim: 928,
+    jpegQuality: 61,
+    sat: 1.09,
+    bloom: 0.15
+  },
+  {
+    name: 'map-all',
+    out: path.join(ART_DIR, 'map-all.jpg'),
+    src: path.join(BRAIN, 'map_all_1797304204008.jpg'),
+    maxDim: 928,
+    jpegQuality: 61,
+    sat: 1.10,
+    bloom: 0.15
+  },
+  // 3. 八大科目各自完全独立的横版战斗/试炼舞台
+  {
+    name: 'stage-english',
+    out: path.join(ART_DIR, 'stage-english.jpg'),
+    src: path.join(BRAIN, 'stage_english_1797304305391.jpg'),
+    maxDim: 736,
+    jpegQuality: 61,
+    sat: 1.08,
+    bloom: 0.14
+  },
+  {
+    name: 'stage-math',
+    out: path.join(ART_DIR, 'stage-math.jpg'),
+    src: path.join(BRAIN, 'stage_math_1797304315471.jpg'),
+    maxDim: 736,
+    jpegQuality: 61,
+    sat: 1.07,
+    bloom: 0.13
+  },
+  {
+    name: 'stage-general',
+    out: path.join(ART_DIR, 'stage-general.jpg'),
+    src: path.join(BRAIN, 'stage_general_1797304336546.jpg'),
+    maxDim: 736,
+    jpegQuality: 61,
+    sat: 1.08,
+    bloom: 0.13
+  },
+  {
+    name: 'stage-life',
+    out: path.join(ART_DIR, 'stage-life.jpg'),
+    src: path.join(BRAIN, 'stage_life_1797304817680.jpg'),
+    maxDim: 736,
+    jpegQuality: 61,
+    sat: 1.08,
+    bloom: 0.13
+  },
+  {
+    name: 'stage-science',
+    out: path.join(ART_DIR, 'stage-science.jpg'),
+    src: path.join(BRAIN, 'stage_science_1797304313128.jpg'),
+    maxDim: 736,
+    jpegQuality: 61,
+    sat: 1.09,
+    bloom: 0.14
+  },
+  {
+    name: 'stage-logic',
+    out: path.join(ART_DIR, 'stage-logic.jpg'),
+    src: path.join(BRAIN, 'stage_logic_1797304838392.jpg'),
+    maxDim: 736,
+    jpegQuality: 61,
+    sat: 1.08,
+    bloom: 0.13
+  },
+  {
+    name: 'stage-art',
+    out: path.join(ART_DIR, 'stage-art.jpg'),
+    src: path.join(BRAIN, 'stage_art_1797304853297.jpg'),
+    maxDim: 736,
+    jpegQuality: 61,
+    sat: 1.09,
+    bloom: 0.15
+  },
+  {
+    name: 'stage-all',
+    out: path.join(ART_DIR, 'stage-all.jpg'),
+    src: path.join(BRAIN, 'stage_all_1797304879497.jpg'),
+    maxDim: 736,
+    jpegQuality: 61,
+    sat: 1.10,
+    bloom: 0.15
   }
 ];
 
@@ -64,11 +177,13 @@ function clampByte(v) {
   return v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
 }
 
-function filmic(v) {
-  const d = Math.max(0, Math.min(1, (v - 0.03) / 0.95));
-  const s = d * d * (3 - 2 * d);
-  return d * 0.55 + s * 0.45;
+// 清理已废弃的旧版共用战斗背景，避免占用微信小游戏 4MB 包体空间
+for (const legacy of ['bamboo-stage.jpg', 'sky-stage.jpg', 'workshop-stage.jpg']) {
+  const lp = path.join(ART_DIR, legacy);
+  if (fs.existsSync(lp)) fs.rmSync(lp, { force: true });
 }
+
+let totalKB = 0;
 
 for (const job of JOBS) {
   if (!fs.existsSync(job.src)) {
@@ -77,15 +192,22 @@ for (const job of JOBS) {
   const tmpIn = `/tmp/_rmap_${job.name}_in.png`;
   const tmpOut = `/tmp/_rmap_${job.name}_out.png`;
 
-  execFileSync('sips', ['-Z', String(job.maxDim), '-s', 'format', 'png', job.src, '--out', tmpIn], {
-    stdio: 'ignore'
-  });
+  if (job.exactW && job.exactH) {
+    execFileSync('sips', ['-z', String(job.exactH), String(job.exactW), '-s', 'format', 'png', job.src, '--out', tmpIn], {
+      stdio: 'ignore'
+    });
+  } else {
+    execFileSync('sips', ['-Z', String(job.maxDim), '-s', 'format', 'png', job.src, '--out', tmpIn], {
+      stdio: 'ignore'
+    });
+  }
 
   const img = decodePng(tmpIn);
   const { width, height, data } = img;
   const copy = new Uint8Array(data);
   const blur = new Float32Array(width * height * 3);
 
+  // 3x3 柔和邻域平滑采样，用于构建唯美厚涂柔光泛光 (Soft Volumetric Bloom) 并软化硬折边
   for (let y = 0; y < height; y++) {
     const ym = Math.max(0, y - 1);
     const yp = Math.min(height - 1, y + 1);
@@ -118,39 +240,59 @@ for (const job of JOBS) {
       const i = (y * width + x) * 4;
       const bi = (y * width + x) * 3;
 
-      let r = copy[i] + (copy[i] - blur[bi]) * job.sharpen;
-      let g = copy[i + 1] + (copy[i + 1] - blur[bi + 1]) * job.sharpen;
-      let b = copy[i + 2] + (copy[i + 2] - blur[bi + 2]) * job.sharpen;
+      // 柔化极暗黑线像素并叠加梦幻高光泛光，强化《光·遇》/迪士尼厚涂空气感
+      let r = copy[i] / 255;
+      let g = copy[i + 1] / 255;
+      let b = copy[i + 2] / 255;
+      const br = blur[bi] / 255;
+      const bg = blur[bi + 1] / 255;
+      const bb = blur[bi + 2] / 255;
 
-      let nr = filmic(Math.max(0, Math.min(1, r / 255)));
-      let ng = filmic(Math.max(0, Math.min(1, g / 255)));
-      let nb = filmic(Math.max(0, Math.min(1, b / 255)));
+      const lum = r * 0.299 + g * 0.587 + b * 0.114;
+      const blum = br * 0.299 + bg * 0.587 + bb * 0.114;
 
-      const lum = nr * 0.299 + ng * 0.587 + nb * 0.114;
-      nr = lum + (nr - lum) * job.sat;
-      ng = lum + (ng - lum) * job.sat;
-      nb = lum + (nb - lum) * job.sat;
+      // 若局部出现偏深暗边，向周围暖色柔和过渡，彻底消除生硬黑边感
+      if (blum - lum > 0.08) {
+        const lift = Math.min(0.52, (blum - lum) * 1.35);
+        r = r * (1 - lift) + br * lift;
+        g = g * (1 - lift) + bg * lift;
+        b = b * (1 - lift) + bb * lift;
+      }
 
-      [nr, ng, nb] = job.grade(nr, ng, nb, nx, ny);
+      // 高光区域柔光弥散 (Soft Screen Bloom)
+      if (blum > 0.52) {
+        const glowW = (blum - 0.52) * job.bloom;
+        r = 1 - (1 - r) * (1 - br * glowW);
+        g = 1 - (1 - g) * (1 - bg * glowW);
+        b = 1 - (1 - b) * (1 - bb * glowW);
+      }
 
-      // 柔和四周暗角聚拢中心路线视觉焦点
+      const nLum = r * 0.299 + g * 0.587 + b * 0.114;
+      r = nLum + (r - nLum) * job.sat;
+      g = nLum + (g - nLum) * job.sat;
+      b = nLum + (b - nLum) * job.sat;
+
+      // 极轻微电影感边缘呼吸聚光
       const dx = nx - 0.5;
       const dy = ny - 0.5;
-      const vig = 1 - Math.min(0.16, (dx * dx + dy * dy) * 0.38);
+      const vig = 1 - Math.min(0.08, (dx * dx + dy * dy) * 0.18);
 
-      data[i] = clampByte(nr * vig * 255);
-      data[i + 1] = clampByte(ng * vig * 255);
-      data[i + 2] = clampByte(nb * vig * 255);
+      data[i] = clampByte(r * vig * 255);
+      data[i + 1] = clampByte(g * vig * 255);
+      data[i + 2] = clampByte(b * vig * 255);
     }
   }
 
   fs.writeFileSync(tmpOut, encodePng({ width, height, data }));
-  execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '80', tmpOut, '--out', job.out], {
+  execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', String(job.jpegQuality), tmpOut, '--out', job.out], {
     stdio: 'ignore'
   });
 
   fs.rmSync(tmpIn, { force: true });
   fs.rmSync(tmpOut, { force: true });
   const kb = Math.round(fs.statSync(job.out).size / 1024);
+  totalKB += kb;
   console.log(`[OK] Mastered ${job.name} -> ${path.relative(ROOT, job.out)} (${width}x${height}, ${kb} KB)`);
 }
+
+console.log(`[DONE] Total 17 mastered environment artworks size: ${totalKB} KB`);

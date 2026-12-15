@@ -66,13 +66,13 @@ const ENGLISH_CLOZE = [
 { id: 'en_s_cl5', subject: 'english', ageTier: 'senior', qType: 'cloze', prompt: '补全句子：The secret map was [ ___ ] inside an ancient hollow tree.', subPrompt: '语境填空 · 被动语态', options: ['hidden', 'hide', 'hiding', 'hid'], answerText: 'hidden', explain: '地图是“被藏起来”，被动语态 be + 过去分词，hide 的过去分词为 hidden。' }
 ];
 const ENGLISH_EXTRA_SPELL = [
-{ id: 'enx_j_s1', subject: 'english', ageTier: 'junior', title: '【连词成句】拼出“我喜欢苹果”', hint: '主语 I + 动词 like + 复数 apples', tokens: ['I', 'like', 'apples'], distractors: ['am', 'blue'], displayJoiner: ' ', explain: 'I like apples. 意为“我喜欢苹果”。' },
+{ id: 'enx_j_s1', subject: 'english', ageTier: 'junior', title: '【连词成句】拼出“我喜欢苹果”', hint: '主语 + 喜欢动词 + 水果复数名词', tokens: ['I', 'like', 'apples'], distractors: ['am', 'blue'], displayJoiner: ' ', explain: 'I like apples. 意为“我喜欢苹果”。' },
 { id: 'enx_j_s2', subject: 'english', ageTier: 'junior', title: '【单词炼金】拼出“星星”的英文单词', hint: '以 s 开头，夜晚在天空闪烁', tokens: ['s', 't', 'a', 'r'], distractors: ['e', 'n'], displayJoiner: '', explain: 'star 意为“星星”。' },
 { id: 'enx_m_s1', subject: 'english', ageTier: 'middle', title: '【连词成句】拼出“现在几点了？”', hint: 'What 开头，询问时间的经典句型', tokens: ['What', 'time', 'is', 'it?'], distractors: ['are', 'where'], displayJoiner: ' ', explain: 'What time is it? 用于询问当前时间。' },
 { id: 'enx_m_s2', subject: 'english', ageTier: 'middle', title: '【连词成句】拼出“祝你今天愉快！”', hint: '祈使句 Have 开头', tokens: ['Have', 'a', 'nice', 'day!'], distractors: ['an', 'night'], displayJoiner: ' ', explain: 'Have a nice day! 是非常友好的日常告别祝福语。' },
 { id: 'enx_u_s1', subject: 'english', ageTier: 'upper', title: '【连词成句】拼出“昨天我去了公园”', hint: '一般过去时 went，时间 yesterday 放句末', tokens: ['I', 'went', 'to', 'the', 'park', 'yesterday.'], distractors: ['go', 'tomorrow.'], displayJoiner: ' ', explain: 'I went to the park yesterday.（一般过去时陈述句）。' },
 { id: 'enx_s_s1', subject: 'english', ageTier: 'upper', title: '【连词成句】拼出谚语“知识就是力量”', hint: 'Knowledge 作主语', tokens: ['Knowledge', 'is', 'power.'], distractors: ['are', 'magic'], displayJoiner: ' ', explain: 'Knowledge is power. ——培根名言“知识就是力量”。' },
-{ id: 'enx_s_s2', subject: 'english', ageTier: 'senior', title: '【连词成句】拼出“有志者事竟成”前半句', hint: 'Where there is a will...', tokens: ['Where', 'there', 'is', 'a', 'will'], distractors: ['are', 'was'], displayJoiner: ' ', explain: 'Where there is a will, there is a way.（有志者事竟成）。' },
+{ id: 'enx_s_s2', subject: 'english', ageTier: 'senior', title: '【连词成句】拼出“有志者事竟成”前半句', hint: '以 Where 引导地点从句，“有志向的地方”', tokens: ['Where', 'there', 'is', 'a', 'will'], distractors: ['are', 'was'], displayJoiner: ' ', explain: 'Where there is a will, there is a way.（有志者事竟成）。' },
 { id: 'enx_s_s3', subject: 'english', ageTier: 'senior', title: '【连词成句】拼出“他已经住在这里十年了”', hint: '现在完成时 has lived + for ten years', tokens: ['He', 'has', 'lived', 'here', 'for', 'ten', 'years.'], distractors: ['since', 'live'], displayJoiner: ' ', explain: '现在完成时搭配 for + 时间段：He has lived here for ten years.' }
 ];
 const MATH_EXTRA_CHOICE = [

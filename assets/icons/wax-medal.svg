@@ -1,7 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-    <path d="M23 42 L17 58 L27 53 L31 60 L35 44" fill="#D9533F" stroke="#3A2618" stroke-width="2.4" stroke-linejoin="round"/>
-    <path d="M41 42 L47 58 L37 53 L33 60 L29 44" fill="#E86A55" stroke="#3A2618" stroke-width="2.4" stroke-linejoin="round"/>
-    <circle cx="32" cy="27" r="18" fill="#F0B949" stroke="#3A2618" stroke-width="3"/>
-    <circle cx="32" cy="27" r="12" fill="#FCE29C" stroke="#B87E1E" stroke-width="2"/>
-    <polygon points="32,18 35,24 41,25 36,29 38,35 32,32 26,35 28,29 23,25 29,24" fill="#C97E18"/>
+    <defs>
+  <linearGradient id="goldRim" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#FFF6D6"/>
+    <stop offset="45%" stop-color="#E8C27A"/>
+    <stop offset="100%" stop-color="#A87B34"/>
+  </linearGradient>
+  <linearGradient id="goldFill" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#FFF3C4"/>
+    <stop offset="50%" stop-color="#F0C165"/>
+    <stop offset="100%" stop-color="#BE852E"/>
+  </linearGradient>
+  <radialGradient id="softGlow" cx="50%" cy="45%" r="55%">
+    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55"/>
+    <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+  </radialGradient>
+</defs>
+    <path d="M23 41 L17 58 L27 53 L31 59 L35 43" fill="#E04F5F"/>
+    <path d="M41 41 L47 58 L37 53 L33 59 L29 43" fill="#F46B7A"/>
+    <circle cx="32" cy="27" r="18" fill="url(#goldFill)" stroke="#FFF7DD" stroke-width="1.4"/>
+    <circle cx="32" cy="27" r="13" fill="none" stroke="#FFF9E6" stroke-opacity="0.65" stroke-width="1"/>
+    <polygon points="32,17 35,24 42,25 37,29 38.5,36 32,32.5 25.5,36 27,29 22,25 29,24" fill="#FFFDF2"/>
   </svg>

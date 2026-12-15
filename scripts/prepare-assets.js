@@ -89,6 +89,100 @@ function cloneImg(src) {
   return { width: src.width, height: src.height, data: new Uint8Array(src.data) };
 }
 
+function clampByte(v) {
+  return v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
+}
+
+/**
+ * 唯美厚涂无黑边角色重着色渲染管线（非破坏性内存滤镜，100% 保留原有骨骼关节与眨眼坐标）：
+ * 1. 自动识别深灰褐勾线像素（除瞳孔眼部核心外），将其柔和融化为相邻色块的深色体积暗部
+ * 2. 注入左上角香槟暖阳体积边缘高光 (Volumetric Rim Light) 与魔杖晶核柔光漫射
+ */
+function stylizeHeroPainterly(rawSrc, opts = {}) {
+  const out = cloneImg(rawSrc);
+  const { width, height, data } = out;
+  const orig = rawSrc.data;
+  const eyeCenters = opts.eyes || [];
+
+  const isNearEye = (x, y) => {
+    for (const e of eyeCenters) {
+      const dx = x - e.x;
+      const dy = y - e.y;
+      if (dx * dx + dy * dy <= 135) return true;
+    }
+    return false;
+  };
+
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const i = (y * width + x) * 4;
+      const a = orig[i + 3];
+      if (a < 12) continue;
+
+      let r = orig[i];
+      let g = orig[i + 1];
+      let b = orig[i + 2];
+      const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+
+      // 采样周围 5x5 内较亮的有色色块均值，将生硬黑褐线条柔和转化为同色系厚涂体积阴影
+      if (!isNearEye(x, y) && lum < 0.44) {
+        let sr = 0, sg = 0, sb = 0, sw = 0;
+        for (let dy = -2; dy <= 2; dy++) {
+          const ny = Math.max(0, Math.min(height - 1, y + dy));
+          for (let dx = -2; dx <= 2; dx++) {
+            const nx = Math.max(0, Math.min(width - 1, x + dx));
+            const ni = (ny * width + nx) * 4;
+            const na = orig[ni + 3];
+            if (na < 40) continue;
+            const nl = (orig[ni] * 0.299 + orig[ni + 1] * 0.587 + orig[ni + 2] * 0.114) / 255;
+            const w = na * (0.35 + nl * 1.6);
+            sr += orig[ni] * w;
+            sg += orig[ni + 1] * w;
+            sb += orig[ni + 2] * w;
+            sw += w;
+          }
+        }
+        if (sw > 0) {
+          const mr = sr / sw;
+          const mg = sg / sw;
+          const mb = sb / sw;
+          const blend = Math.min(0.68, (0.46 - lum) * 1.45);
+          r = r * (1 - blend) + mr * 0.84 * blend;
+          g = g * (1 - blend) + mg * 0.82 * blend;
+          b = b * (1 - blend) + mb * 0.88 * blend;
+        }
+      }
+
+      // 左上角暖金轮廓体积边缘光 (Sky / 迪士尼角色通透背光感)
+      const upLeftA = orig[((y - 1) * width + (x - 1)) * 4 + 3];
+      if (a > 120 && upLeftA < 90) {
+        r = r + (255 - r) * 0.26;
+        g = g + (246 - g) * 0.23;
+        b = b + (214 - b) * 0.18;
+      }
+
+      // 魔杖顶端魔法光源柔和次表面散射提亮
+      if (opts.muzzle) {
+        const md = Math.hypot(x - opts.muzzle.x, y - opts.muzzle.y);
+        if (md < 42) {
+          const mw = Math.pow(1 - md / 42, 2) * 0.28;
+          r = r + (255 - r) * mw;
+          g = g + (236 - g) * mw;
+          b = b + (196 - b) * mw;
+        }
+      }
+
+      // 适度提升厚涂色彩通透饱和度
+      const nLum = r * 0.299 + g * 0.587 + b * 0.114;
+      const sat = 1.14;
+      data[i] = clampByte(nLum + (r - nLum) * sat);
+      data[i + 1] = clampByte(nLum + (g - nLum) * sat);
+      data[i + 2] = clampByte(nLum + (b - nLum) * sat);
+    }
+  }
+  return out;
+}
+
 function eraseMask(target, maskFn) {
   const { width, height, data } = target;
   for (let y = 0; y < height; y++) {
@@ -141,7 +235,11 @@ function savePart(fileName, partObj, pivotWorldX, pivotWorldY) {
 
 // ================== 1. 切分图2小女孩 (girl-idle.png, 183x290) ==================
 function buildGirlRig() {
-  const src = decodePng(path.join(ROOT, 'assets/sprites/girl-idle.png'));
+  const rawSrc = decodePng(path.join(ROOT, 'assets/sprites/girl-idle.png'));
+  const src = stylizeHeroPainterly(rawSrc, {
+    muzzle: { x: 18, y: 128 },
+    eyes: [{ x: 83, y: 90 }, { x: 117, y: 89 }]
+  });
   const bodyWork = cloneImg(src);
 
   // (a) 帽尖星坠吊饰
@@ -215,7 +313,11 @@ function buildGirlRig() {
 
 // ================== 2. 切分图1小男孩 (boy-idle.png, 182x290) ==================
 function buildBoyRig() {
-  const src = decodePng(path.join(ROOT, 'assets/sprites/boy-idle.png'));
+  const rawSrc = decodePng(path.join(ROOT, 'assets/sprites/boy-idle.png'));
+  const src = stylizeHeroPainterly(rawSrc, {
+    muzzle: { x: 28, y: 92 },
+    eyes: [{ x: 75, y: 76 }, { x: 108, y: 83 }]
+  });
   const bodyWork = cloneImg(src);
 
   // (a) 帽尖符石吊饰
@@ -279,6 +381,10 @@ const SVG_LIST = [
   ['assets/icons/biome-math.svg', 'biome-math.png', 96],
   ['assets/icons/biome-general.svg', 'biome-general.png', 96],
   ['assets/icons/biome-english.svg', 'biome-english.png', 96],
+  ['assets/icons/biome-life.svg', 'biome-life.png', 96],
+  ['assets/icons/biome-science.svg', 'biome-science.png', 96],
+  ['assets/icons/biome-logic.svg', 'biome-logic.png', 96],
+  ['assets/icons/biome-art.svg', 'biome-art.png', 96],
   ['assets/icons/potion-red.svg', 'potion-red.png', 96],
   ['assets/icons/potion-blue.svg', 'potion-blue.png', 96],
   ['assets/icons/potion-amber.svg', 'potion-amber.png', 96],

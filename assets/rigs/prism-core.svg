@@ -1,10 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 150">
-    <polygon points="75,28 112,50 105,98 75,120 45,98 38,50" fill="#ECFAFF" stroke="#382417" stroke-width="3" stroke-linejoin="round"/>
-    <polygon points="75,28 112,50 75,68" fill="#FFD4E7" fill-opacity="0.88"/>
-    <polygon points="38,50 75,28 75,68" fill="#BFEFFF" fill-opacity="0.9"/>
-    <polygon points="38,50 75,68 45,98" fill="#D5C8FF" fill-opacity="0.88"/>
-    <polygon points="112,50 105,98 75,68" fill="#FFF1B2" fill-opacity="0.9"/>
-    <polygon points="75,68 105,98 75,120 45,98" fill="#B2F4DF" fill-opacity="0.9"/>
-    <polyline points="75,28 75,68 105,98 M75,68 45,98 M38,50 75,68 112,50" fill="none" stroke="#382417" stroke-width="2" stroke-opacity="0.55"/>
-    <circle cx="64" cy="48" r="3.5" fill="#FFFFFF"/>
+    <defs>
+      <radialGradient id="pcGlow" cx="50%" cy="45%" r="52%">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="45%" stop-color="#B8F6FF"/>
+        <stop offset="100%" stop-color="#7B8CFF" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="pcRim" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="50%" stop-color="#FFE6A8"/>
+        <stop offset="100%" stop-color="#9BE8FF"/>
+      </linearGradient>
+    </defs>
+    <circle cx="75" cy="75" r="64" fill="url(#pcGlow)" fill-opacity="0.55"/>
+    <polygon points="75,22 114,48 106,100 75,126 44,100 36,48" fill="#E8FCFF" stroke="url(#pcRim)" stroke-width="2" stroke-linejoin="round"/>
+    <polygon points="75,22 114,48 75,70" fill="#FFD6EC" fill-opacity="0.86"/>
+    <polygon points="36,48 75,22 75,70" fill="#B8F2FF" fill-opacity="0.92"/>
+    <polygon points="36,48 75,70 44,100" fill="#D4C6FF" fill-opacity="0.88"/>
+    <polygon points="114,48 106,100 75,70" fill="#FFF2B8" fill-opacity="0.88"/>
+    <polygon points="75,70 106,100 75,126 44,100" fill="#A8F6E0" fill-opacity="0.9"/>
+    <polyline points="75,22 75,70 106,100 M75,70 44,100 M36,48 75,70 114,48" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-opacity="0.82"/>
+    <circle cx="64" cy="46" r="4" fill="#FFFFFF"/>
   </svg>

@@ -258,13 +258,17 @@
           color: '#FFF6E3',
           maxLines: 2
         });
-        ctx.font = '900 12px "Songti SC", "PingFang SC", serif';
-        ctx.fillStyle = '#A8F5B8';
-        ctx.fillText(fmt(tx.nearMissAnswer, { answer: nm.answer }), px + 28, y0 + 56);
+        ui.drawWrappedText(ctx, fmt(tx.nearMissAnswer, { answer: nm.answer }), px + 28, y0 + 55, contentW - 24, 15, {
+          font: '900 11.5px "Songti SC", "PingFang SC", serif',
+          color: '#A8F5B8',
+          maxLines: 1
+        });
         if (nm.detail) {
-          ctx.font = '700 10px "PingFang SC", sans-serif';
-          ctx.fillStyle = 'rgba(255, 246, 227, 0.78)';
-          ctx.fillText(nm.detail, px + 28, y0 + 75);
+          ui.drawWrappedText(ctx, nm.detail, px + 28, y0 + 74, contentW - 24, 13, {
+            font: '700 10px "PingFang SC", sans-serif',
+            color: 'rgba(255, 246, 227, 0.78)',
+            maxLines: 1
+          });
         }
         ctx.restore();
       }

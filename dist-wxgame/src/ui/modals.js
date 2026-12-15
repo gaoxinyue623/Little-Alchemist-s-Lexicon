@@ -126,6 +126,13 @@ stars >= 1 && !data.expedition && data.regionId && data.stageIndex
 nextPreview:
 stars >= 1 && !data.expedition && data.regionId && data.stageIndex
 ? (() => {
+const nextSt =
+this.app.stageCampaign && this.app.stageCampaign.getStageConfig
+? this.app.stageCampaign.getStageConfig(data.regionId, data.stageIndex + 1)
+: null;
+if (nextSt) {
+return `下一关：${nextSt.code} ${nextSt.name}（${nextSt.styleLabel}）`;
+}
 const nl = stageStoryCfg.getStageNarrative(data.regionId, data.stageIndex + 1);
 return nl ? `下一关：${nl.name}，${nl.monsterLine}` : '';
 })()
@@ -310,13 +317,21 @@ const ph = 472;
 const px = 16;
 const py = Math.max(24, (H - ph) * 0.5);
 ui.drawParchmentPanel(ctx, px, py, pw, ph, 20);
-ctx.font = '900 18px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = '#321F13';
+const alreadyCreated = Boolean(storage.loadProfile().characterCreated);
+if (alreadyCreated) {
+ui.drawGoldButton(ctx, px + pw - 68, py + 12, 54, 28, '关闭', { secondary: true, fontSize: 11.5, r: 10 });
+hitZones.add('creator-close', px + pw - 72, py + 8, 62, 36, () => {
+if (audio) audio.playTap();
+this.close();
+});
+}
+ctx.font = '700 17px "PingFang SC", "Hiragino Sans GB", sans-serif';
+ctx.fillStyle = '#221E38';
 ctx.textAlign = 'center';
 ctx.textBaseline = 'top';
-ctx.fillText('魔导学堂 · 入学缔约古卷', W * 0.5, py + 18);
-ctx.font = '700 12px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = '#6E543C';
+ctx.fillText(alreadyCreated ? '小法师档案 · 形象与年级' : '魔导学堂 · 入学缔约星卷', W * 0.5 - (alreadyCreated ? 18 : 0), py + 18);
+ctx.font = '500 11.8px "PingFang SC", sans-serif';
+ctx.fillStyle = '#5E567A';
 ctx.fillText('选择你的小法师形象与所在年级（默认小女孩）', W * 0.5, py + 43);
 const cardW = (pw - 36) * 0.5;
 const cardH = 192;
@@ -326,29 +341,29 @@ const cx = px + 14 + idx * (cardW + 8);
 const active = this.draftGender === g.id;
 ctx.save();
 if (active) {
-ctx.shadowColor = 'rgba(246, 198, 72, 0.85)';
-ctx.shadowBlur = 14;
+ctx.shadowColor = 'rgba(236, 186, 84, 0.46)';
+ctx.shadowBlur = 16;
 }
-ui.roundRectPath(ctx, cx, cardY, cardW, cardH, 14);
-ctx.fillStyle = active ? '#FFF7DC' : '#F4E6CA';
+ui.roundRectPath(ctx, cx, cardY, cardW, cardH, 16);
+ctx.fillStyle = active ? 'rgba(255, 250, 236, 0.98)' : 'rgba(242, 238, 250, 0.85)';
 ctx.fill();
 ctx.shadowBlur = 0;
-ctx.lineWidth = active ? 2.8 : 2;
-ctx.strokeStyle = active ? '#382417' : '#9B7852';
+ctx.lineWidth = active ? 1.8 : 1.0;
+ctx.strokeStyle = active ? '#DCA442' : 'rgba(182, 168, 204, 0.65)';
 ctx.stroke();
 ctx.restore();
 const rig = g.id === 'boy' ? this.previewBoy : this.previewGirl;
 rig.x = cx + cardW * 0.5 + 4;
 rig.y = cardY + 124;
 rig.render(ctx);
-ctx.font = '900 13px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = '#321F13';
+ctx.font = '700 12.8px "PingFang SC", sans-serif';
+ctx.fillStyle = '#221E38';
 ctx.textAlign = 'center';
 ctx.textBaseline = 'top';
 ctx.fillText(`${g.shortLabel} · ${g.label}`, cx + cardW * 0.5, cardY + 134);
 ui.drawWrappedText(ctx, g.desc, cx + cardW * 0.5, cardY + 154, cardW - 14, 14, {
-font: '700 10.5px "Songti SC", "PingFang SC", serif',
-color: '#6B523B',
+font: '500 10.2px "PingFang SC", sans-serif',
+color: '#5B5378',
 align: 'center',
 maxLines: 2
 });
@@ -364,22 +379,22 @@ if (audio) audio.playTap();
 });
 });
 const nameY = cardY + cardH + 14;
-ui.roundRectPath(ctx, px + 14, nameY, pw - 28, 42, 11);
-ctx.fillStyle = '#FFFDF7';
+ui.roundRectPath(ctx, px + 14, nameY, pw - 28, 42, 12);
+ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
 ctx.fill();
-ctx.lineWidth = 2.2;
-ctx.strokeStyle = '#4A3120';
+ctx.lineWidth = 1.15;
+ctx.strokeStyle = 'rgba(208, 168, 96, 0.72)';
 ctx.stroke();
-ctx.font = '900 12.5px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = '#5A3D26';
+ctx.font = '600 12px "PingFang SC", sans-serif';
+ctx.fillStyle = '#5E567A';
 ctx.textAlign = 'left';
 ctx.textBaseline = 'middle';
 ctx.fillText('学徒名讳', px + 26, nameY + 21);
-ctx.font = '900 15px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = '#2E1B0E';
+ctx.font = '700 14.5px "PingFang SC", sans-serif';
+ctx.fillStyle = '#201C36';
 ctx.fillText(this.draftNickname || '星露', px + 94, nameY + 21);
-ctx.font = '700 11px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = '#8C6C4E';
+ctx.font = '500 11px "PingFang SC", sans-serif';
+ctx.fillStyle = '#8A7E9E';
 ctx.textAlign = 'right';
 ctx.fillText('点击修改', px + pw - 26, nameY + 21);
 hitZones.add('edit-nickname', px + 14, nameY, pw - 28, 42, () => {
@@ -390,23 +405,24 @@ this.draftNickname = val;
 });
 const ageY = nameY + 54;
 const tierCount = storage.AGE_TIERS.length;
-const tierGap = 5;
+const tierGap = 6;
 const pillW = (pw - 28 - tierGap * (tierCount - 1)) / tierCount;
 storage.AGE_TIERS.forEach((t, i) => {
 const ax = px + 14 + i * (pillW + tierGap);
 const on = this.draftAgeTier === t.id;
-ui.roundRectPath(ctx, ax, ageY, pillW, 42, 10);
-ctx.fillStyle = on ? '#7A512D' : '#EAD8B7';
+ui.roundRectPath(ctx, ax, ageY, pillW, 42, 11);
+ctx.fillStyle = on ? 'rgba(38, 32, 74, 0.94)' : 'rgba(242, 238, 250, 0.90)';
 ctx.fill();
-ctx.lineWidth = 2;
-ctx.strokeStyle = on ? '#382417' : '#8E6A45';
+ctx.lineWidth = on ? 1.5 : 1.0;
+ctx.strokeStyle = on ? '#E6BC64' : 'rgba(182, 170, 204, 0.62)';
 ctx.stroke();
-ctx.font = '900 11.5px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = on ? '#FFF6E3' : '#4E3723';
+ctx.font = '700 11px "PingFang SC", sans-serif';
+ctx.fillStyle = on ? '#FFF6DC' : '#322C4E';
 ctx.textAlign = 'center';
 ctx.textBaseline = 'top';
 ctx.fillText(t.label, ax + pillW * 0.5, ageY + 7);
-ctx.font = '700 9.5px "Songti SC", "PingFang SC", serif';
+ctx.font = '500 9.2px "PingFang SC", sans-serif';
+ctx.fillStyle = on ? '#F4CF7E' : '#6A6288';
 ctx.fillText(t.badge, ax + pillW * 0.5, ageY + 24);
 hitZones.add(`draft-age-${t.id}`, ax, ageY, pillW, 42, () => {
 this.draftAgeTier = t.id;
@@ -414,11 +430,13 @@ if (audio) audio.playTap();
 });
 });
 const btnY = ageY + 56;
-ui.drawGoldButton(ctx, px + 14, btnY, pw - 28, 46, '缔结契约 · 踏入奇幻大陆', {
+const confirmLabel = alreadyCreated ? '保存小法师档案' : '缔结契约 · 踏入奇幻大陆';
+ui.drawGoldButton(ctx, px + 14, btnY, pw - 28, 46, confirmLabel, {
 fontSize: 15,
 pressed: hitZones.isPressed('confirm-creator')
 });
 hitZones.add('confirm-creator', px + 14, btnY, pw - 28, 46, () => {
+const wasCreated = Boolean(storage.loadProfile().characterCreated);
 storage.completeCharacterCreation({
 gender: this.draftGender,
 nickname: this.draftNickname,
@@ -431,7 +449,7 @@ audio.playCreate();
 audio.playBgm('world');
 }
 this.close();
-this.app.showToast(`欢迎踏入大陆，${this.draftNickname}！`);
+this.app.showToast(wasCreated ? `已更新档案：${this.draftNickname}` : `欢迎踏入大陆，${this.draftNickname}！`);
 });
 }
 _renderNotebook(ctx, hitZones, W, H) {
@@ -499,7 +517,7 @@ ctx.fillStyle = '#321F13';
 ctx.textAlign = 'left';
 ctx.textBaseline = 'top';
 ctx.fillText(`${item.name} (${ownTxt})`, px + 28 + icoSize, cy + 9);
-ui.drawWrappedText(ctx, item.desc, px + 28 + icoSize, cy + 28, pw - 118 - icoSize, 13.5, {
+ui.drawWrappedText(ctx, item.desc, px + 28 + icoSize, cy + 28, Math.max(96, pw - 134 - icoSize), 13.5, {
 font: '700 10.5px "Songti SC", "PingFang SC", serif',
 color: '#6A4A2E',
 maxLines: 2

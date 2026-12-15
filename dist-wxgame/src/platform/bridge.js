@@ -203,6 +203,14 @@ sys.pixelRatio || 2
 if (sys.safeArea && typeof sys.safeArea.top === 'number') {
 safeTop = Math.max(10, Math.round((sys.safeArea.top * logicalHeight) / screenH));
 }
+if (typeof wx.getMenuButtonBoundingClientRect === 'function') {
+try {
+const mb = wx.getMenuButtonBoundingClientRect();
+if (mb && typeof mb.bottom === 'number' && mb.bottom > 0) {
+safeTop = Math.max(safeTop, Math.round(((mb.bottom + 6) * logicalHeight) / screenH));
+}
+} catch (e) {}
+}
 if (sys.safeArea && typeof sys.safeArea.bottom === 'number') {
 const bottomInset = Math.max(0, screenH - sys.safeArea.bottom);
 safeBottom = Math.max(8, Math.round((bottomInset * logicalHeight) / screenH));

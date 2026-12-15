@@ -1,5 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-    <circle cx="32" cy="32" r="28" fill="#9E7148" stroke="#382417" stroke-width="3.4"/>
-    <circle cx="32" cy="32" r="22" fill="#D5B084" stroke="#382417" stroke-width="2.4"/>
-    <polyline points="36,20 24,32 36,44" fill="none" stroke="#382417" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <defs>
+      
+  <linearGradient id="goldRim" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#FFF6D6"/>
+    <stop offset="45%" stop-color="#E8C27A"/>
+    <stop offset="100%" stop-color="#A87B34"/>
+  </linearGradient>
+  <linearGradient id="goldFill" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#FFF3C4"/>
+    <stop offset="50%" stop-color="#F0C165"/>
+    <stop offset="100%" stop-color="#BE852E"/>
+  </linearGradient>
+  <radialGradient id="softGlow" cx="50%" cy="45%" r="55%">
+    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55"/>
+    <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+  </radialGradient>
+
+      <radialGradient id="bkBg" cx="40%" cy="30%" r="70%">
+        <stop offset="0%" stop-color="#3A3652" stop-opacity="0.92"/>
+        <stop offset="100%" stop-color="#1A1829" stop-opacity="0.96"/>
+      </radialGradient>
+    </defs>
+    <circle cx="32" cy="32" r="27" fill="url(#bkBg)" stroke="url(#goldRim)" stroke-width="1.8"/>
+    <circle cx="32" cy="32" r="23.5" fill="none" stroke="#FFF4D2" stroke-opacity="0.22" stroke-width="0.9"/>
+    <polyline points="36,19 23,32 36,45" fill="none" stroke="url(#goldFill)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>

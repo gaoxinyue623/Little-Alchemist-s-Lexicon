@@ -469,6 +469,25 @@
       return false;
     }
 
+    if (liveTtsState === 'unknown' && typeof fetch === 'function') {
+      fetch('/api/tts/status')
+        .then((r) => (r && r.ok ? r.json() : { available: false }))
+        .then((info) => {
+          if (!info || !info.available) {
+            liveTtsState = 'unavailable';
+            if (onFallback) onFallback();
+          } else {
+            liveTtsState = 'available';
+            tryPlayServerNeuralTts(text, lang, onFallback);
+          }
+        })
+        .catch(() => {
+          liveTtsState = 'unavailable';
+          if (onFallback) onFallback();
+        });
+      return true;
+    }
+
     stopActiveVoice();
     try {
       const endpoint = `/api/tts?lang=${encodeURIComponent(lang)}&text=${encodeURIComponent(text)}`;
@@ -689,6 +708,34 @@
     return false;
   }
 
+  /**
+   * 全学科读题辅助：英语题提取地道英语句朗读；一二年级低龄中文题自动清理符号并用温柔女童声朗读题干
+   */
+  function speakQuestion(question, opts = {}) {
+    if (!isSoundEnabled() || !question) return false;
+    if (question.subject === 'english') {
+      return speakEnglish(question, opts);
+    }
+    let zhText = String(question.prompt || question.stem || '')
+      .replace(/^【[^】]*】/, '')
+      .replace(/\[ ___ \]/g, opts.isAnswered && question.answerText ? String(question.answerText) : '什么')
+      .trim();
+    if (question.qType === 'riddle' && Array.isArray(question.clues)) {
+      const shown = Math.max(1, Math.min(question.clues.length, Number(opts.cluesShown) || 1));
+      zhText = question.clues.slice(0, shown).join('。');
+    }
+    if (!zhText) return false;
+    if (!isWx) {
+      return tryPlayServerNeuralTts(zhText, 'zh', () => {
+        if (!speakBrowserHumanized(zhText, 'zh')) {
+          playTap();
+        }
+      });
+    }
+    playTap();
+    return false;
+  }
+
   const audioExport = {
     isSoundEnabled,
     playBgm,
@@ -708,6 +755,7 @@
     stopActiveVoice,
     extractEnglishSpeechText,
     speakEnglish,
+    speakQuestion,
     speakPraise
   };
 

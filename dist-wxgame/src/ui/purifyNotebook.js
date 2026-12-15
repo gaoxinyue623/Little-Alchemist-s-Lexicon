@@ -156,13 +156,13 @@ font: '900 12.5px "Songti SC", "PingFang SC", serif',
 color: '#321F13',
 maxLines: 2
 });
-ctx.font = '800 11.5px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = '#2F6E41';
-ctx.textAlign = 'left';
-ctx.textBaseline = 'top';
-ctx.fillText(`正解：${item.answerText || ''}`.slice(0, 26), textX, cy + 44);
-ui.drawWrappedText(ctx, `解析：${item.explain || item.explanation || '熟记规律即可破障'}`, textX, cy + 62, pw - 32 - 84 - 12, 14, {
-font: '700 10.5px "Songti SC", "PingFang SC", serif',
+ui.drawWrappedText(ctx, `正解：${item.answerText || ''}`, textX, cy + 43, pw - 32 - 84 - 14, 15, {
+font: '800 11.5px "Songti SC", "PingFang SC", serif',
+color: '#2F6E41',
+maxLines: 1
+});
+ui.drawWrappedText(ctx, `解析：${item.explain || item.explanation || '熟记规律即可破障'}`, textX, cy + 61, pw - 32 - 84 - 14, 14, {
+font: '700 11px "Songti SC", "PingFang SC", serif',
 color: '#6E543C',
 maxLines: 2
 });

@@ -1,5 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-    <polygon points="16,49 32,43 48,49 32,57" fill="#C4A882" stroke="#382417" stroke-width="2.6" stroke-linejoin="round"/>
-    <polygon points="32,9 43,23 41,45 32,50 23,45 21,23" fill="#FFE08C" stroke="#382417" stroke-width="2.8" stroke-linejoin="round"/>
-    <polyline points="32,9 32,50 M21,23 32,28 43,23" fill="none" stroke="#D9922B" stroke-width="2"/>
+    <defs>
+  <linearGradient id="goldRim" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#FFF6D6"/>
+    <stop offset="45%" stop-color="#E8C27A"/>
+    <stop offset="100%" stop-color="#A87B34"/>
+  </linearGradient>
+  <linearGradient id="goldFill" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#FFF3C4"/>
+    <stop offset="50%" stop-color="#F0C165"/>
+    <stop offset="100%" stop-color="#BE852E"/>
+  </linearGradient>
+  <radialGradient id="softGlow" cx="50%" cy="45%" r="55%">
+    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55"/>
+    <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+  </radialGradient>
+</defs>
+    <ellipse cx="32" cy="51" rx="16" ry="5" fill="#2D2846" stroke="url(#goldRim)" stroke-width="1.3"/>
+    <polygon points="32,8 43,22 40,45 32,50 24,45 21,22" fill="url(#goldFill)" stroke="#FFF9E6" stroke-width="1.1"/>
+    <polygon points="32,8 37,22 32,50 27,22" fill="#FFFFFF" fill-opacity="0.42"/>
   </svg>

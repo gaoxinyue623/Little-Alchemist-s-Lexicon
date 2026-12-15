@@ -1,7 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-    <polygon points="12,26 32,16 52,26 32,35" fill="#8CC572" stroke="#3A2618" stroke-width="2.8" stroke-linejoin="round"/>
-    <polygon points="14,27 32,35 50,27 42,49 32,57 22,49" fill="#9E7B56" stroke="#3A2618" stroke-width="2.8" stroke-linejoin="round"/>
-    <polygon points="32,5 40,15 32,25 24,15" fill="#63E2E6" stroke="#3A2618" stroke-width="2.6" stroke-linejoin="round"/>
-    <circle cx="17" cy="14" r="2.5" fill="#F7C948"/>
-    <circle cx="48" cy="16" r="2" fill="#F7C948"/>
+    <defs>
+      
+  <linearGradient id="goldRim" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#FFF6D6"/>
+    <stop offset="45%" stop-color="#E8C27A"/>
+    <stop offset="100%" stop-color="#A87B34"/>
+  </linearGradient>
+  <linearGradient id="goldFill" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#FFF3C4"/>
+    <stop offset="50%" stop-color="#F0C165"/>
+    <stop offset="100%" stop-color="#BE852E"/>
+  </linearGradient>
+  <radialGradient id="softGlow" cx="50%" cy="45%" r="55%">
+    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55"/>
+    <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+  </radialGradient>
+
+      <radialGradient id="maBg" cx="42%" cy="32%" r="70%">
+        <stop offset="0%" stop-color="#3B82C4"/>
+        <stop offset="60%" stop-color="#1D487A"/>
+        <stop offset="100%" stop-color="#10294C"/>
+      </radialGradient>
+      <linearGradient id="maCrystal" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#E6FCFF"/>
+        <stop offset="45%" stop-color="#64D8FF"/>
+        <stop offset="100%" stop-color="#2684D4"/>
+      </linearGradient>
+    </defs>
+    <circle cx="32" cy="32" r="28" fill="url(#maBg)" stroke="url(#goldRim)" stroke-width="1.8"/>
+    <!-- 黄金几何星轨环 -->
+    <ellipse cx="32" cy="32" rx="22" ry="9.5" transform="rotate(-28 32 32)" fill="none" stroke="url(#goldRim)" stroke-width="1.5"/>
+    <ellipse cx="32" cy="32" rx="22" ry="9.5" transform="rotate(28 32 32)" fill="none" stroke="#9EEAFF" stroke-opacity="0.55" stroke-width="1.1"/>
+    <!-- 神圣八面体数理棱晶 -->
+    <polygon points="32,10 46,29 32,53 18,29" fill="url(#maCrystal)" stroke="#F2FEFF" stroke-width="1.1" stroke-linejoin="round"/>
+    <polygon points="32,10 46,29 32,33" fill="#FFFFFF" fill-opacity="0.5"/>
+    <polygon points="32,33 46,29 32,53" fill="#185B9E" fill-opacity="0.38"/>
+    <polyline points="18,29 32,33 46,29" fill="none" stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="1"/>
+    <circle cx="32" cy="10" r="2" fill="#FFFBE6"/>
   </svg>

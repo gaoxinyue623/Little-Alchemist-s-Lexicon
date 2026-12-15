@@ -1,15 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 150">
     <defs>
-      <linearGradient id="brassRing" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#FCE08B"/>
-        <stop offset="50%" stop-color="#CFA046"/>
-        <stop offset="100%" stop-color="#8C6223"/>
+      <linearGradient id="luxRing" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFF7D8"/>
+        <stop offset="48%" stop-color="#E6BA66"/>
+        <stop offset="100%" stop-color="#9A6D28"/>
       </linearGradient>
     </defs>
-    <circle cx="75" cy="75" r="60" fill="none" stroke="url(#brassRing)" stroke-width="11"/>
-    <circle cx="75" cy="75" r="65.5" fill="none" stroke="#382417" stroke-width="2.5"/>
-    <circle cx="75" cy="75" r="54.5" fill="none" stroke="#382417" stroke-width="2.3"/>
-    <circle cx="75" cy="75" r="60" fill="none" stroke="#5C3D16" stroke-width="3" stroke-dasharray="4 14"/>
-    <polygon points="75,6 81,18 69,18" fill="#FFE89C" stroke="#382417" stroke-width="2"/>
-    <polygon points="75,144 81,132 69,132" fill="#FFE89C" stroke="#382417" stroke-width="2"/>
+    <circle cx="75" cy="75" r="60" fill="none" stroke="url(#luxRing)" stroke-width="7.5"/>
+    <circle cx="75" cy="75" r="64" fill="none" stroke="#FFF8E2" stroke-opacity="0.65" stroke-width="1.1"/>
+    <circle cx="75" cy="75" r="56" fill="none" stroke="#FFF8E2" stroke-opacity="0.45" stroke-width="1"/>
+    <circle cx="75" cy="75" r="60" fill="none" stroke="#FFFDF5" stroke-width="2" stroke-dasharray="3 15"/>
+    <polygon points="75,5 80,16 70,16" fill="#FFF5CC"/>
+    <polygon points="75,145 80,134 70,134" fill="#FFF5CC"/>
+    <polygon points="5,75 16,70 16,80" fill="#FFF5CC"/>
+    <polygon points="145,75 134,70 134,80" fill="#FFF5CC"/>
   </svg>

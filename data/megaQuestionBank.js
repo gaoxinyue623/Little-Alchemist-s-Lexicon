@@ -370,12 +370,12 @@
   // 成语四字拼装：[成语, 释义]
   const IDIOM_ATLAS = {
     junior: [
-      ['井底之蛙', '比喻见识狭窄、目光短浅的人'],
-      ['拔苗助长', '违反事物发展规律急于求成，反而把事情弄糟'],
-      ['五颜六色', '形容色彩繁多而鲜艳美丽'],
-      ['春暖花开', '春天气候温暖、百花盛开的美好景象'],
-      ['一心一意', '心思专一，做事非常认真投入'],
-      ['狐假虎威', '比喻依仗别人的势力欺压弱小']
+      ['井底之蛙', '小青蛙坐在井底只看到井口那么大的一小块天'],
+      ['拔苗助长', '心急把禾苗往上拔高，结果禾苗反而枯萎了'],
+      ['五颜六色', '形容许多种鲜艳好看的颜色聚在一起'],
+      ['春暖花开', '春天天变暖和了，美丽的鲜花纷纷盛开'],
+      ['一心一意', '做事情专心认真，不想别的事情'],
+      ['百花齐放', '各种各样的鲜花一起热闹地盛开']
     ],
     middle: [
       ['守株待兔', '比喻不主动努力却妄想坐享侥幸'],
@@ -486,7 +486,7 @@
       });
 
       // 3. 闪电真伪辨识 (judge)
-      const isTrue = idx % 2 === 0;
+      const isTrue = Math.random() < 0.5;
       const shownZh = isTrue ? zh : others[0][1];
       judge.push({
         id: `mg_en_${ageTier}_jd_${idx}`,
@@ -598,7 +598,7 @@
         explain: `完整诗句为“${up}，${down}。”（${author}${title}）`
       });
 
-      const isTrue = idx % 2 === 0;
+      const isTrue = Math.random() < 0.5;
       const shownAuthor = isTrue ? author : (otherPoems.find((o) => o[3] !== author) || otherPoems[0])[3];
       judge.push({
         id: `mg_ge_${ageTier}_pjd_${idx}`,
@@ -640,10 +640,14 @@
       }
     });
 
-    // 百科事实衍生题
-    facts.forEach((f, idx) => {
+    // 百科事实衍生题（仅保留人文历史民俗归入云梦竹林 general，自然科学类移归星海博物湾 science，彻底消除文史秘境刷出生物物理串题）
+    const isScienceCat = (c) => /自然|科学|植物|天文|海洋|声学|生命|物理|化学|地理|地球|力学/.test(c);
+    const realmFacts = facts.filter((f) => !isScienceCat(f[2]));
+    realmFacts.forEach((f, idx) => {
       const [topic, rightDesc, cat, wrongDesc] = f;
-      const others = shuffle(facts.filter((_, j) => j !== idx)).slice(0, 3);
+      const others = shuffle(realmFacts.filter((_, j) => j !== idx)).slice(0, 3);
+      const altW1 = others[0] ? others[0][3] : '缺乏史料依据的后世误传';
+      const altW2 = others[1] ? others[1][3] : '张冠李戴的朝代混淆说法';
 
       choice.push({
         id: `mg_ge_${ageTier}_fc_${idx}`,
@@ -651,23 +655,23 @@
         ageTier,
         qType: 'choice',
         prompt: `【${cat}】关于“${topic}”，下面哪一项描述是正确的？`,
-        subPrompt: '博物知识探索',
-        options: [rightDesc, others[0][1], others[1][1], wrongDesc],
+        subPrompt: '中华文史探索',
+        options: [rightDesc, wrongDesc, altW1, altW2],
         answerText: rightDesc,
-        explain: `${topic}：${rightDesc}。`
+        explain: `文史正解——${topic}：${rightDesc}。`
       });
 
-      const isTrue = idx % 2 === 1;
+      const isTrue = Math.random() < 0.5;
       judge.push({
         id: `mg_ge_${ageTier}_fjd_${idx}`,
         subject: 'general',
         ageTier,
         qType: 'judge',
-        prompt: `【博物辨伪】${topic}：${isTrue ? rightDesc : wrongDesc}。`,
+        prompt: `【文史辨伪】${topic}：${isTrue ? rightDesc : wrongDesc}。`,
         subPrompt: `${cat}真伪判定`,
         options: ['真言印 · 正确', '伪咒破 · 错误'],
         answerText: isTrue ? '真言印 · 正确' : '伪咒破 · 错误',
-        explain: `${topic}的正确科学/历史事实是：${rightDesc}。`
+        explain: `${topic}的正确历史文化事实是：${rightDesc}。`
       });
 
       match.push({
@@ -675,7 +679,7 @@
         subject: 'general',
         ageTier,
         left: topic,
-        right: cat,
+        right: rightDesc.slice(0, 14),
         note: rightDesc
       });
     });
@@ -764,13 +768,14 @@
           unit = ' 枚';
           explain = `${total} - ${spent} = ${ans} 枚。`;
         } else if (kind === 2) {
-          const per = randInt(2, 6);
-          const groups = randInt(3, 7);
-          ans = per * groups;
-          prompt = `【乘法启蒙】每个礼盒装 ${per} 块魔法饼干，${groups} 个礼盒一共装几块？`;
-          subPrompt = '表内乘法';
-          unit = ' 块';
-          explain = `${per} × ${groups} = ${ans} 块。`;
+          const orig = randInt(12, 24);
+          const off = randInt(4, 9);
+          const on = randInt(3, 10);
+          ans = orig - off + on;
+          prompt = `【云端飞舟】飞舟上原有 ${orig} 位小学徒，到站下去了 ${off} 人，又上来了 ${on} 人，现在有几人？`;
+          subPrompt = '加减两步应用';
+          unit = ' 人';
+          explain = `先减后加：${orig} - ${off} + ${on} = ${ans} 人。`;
         } else {
           const front = randInt(3, 8);
           const back = randInt(2, 7);
@@ -1048,8 +1053,53 @@
     return out;
   }
 
-  // 缓存静态展开池（按 ageTier），动态数理题每次调用实时生成保证常玩常新
-  const cache = {};
+  function buildScienceFactPool(ageTier) {
+    const facts = resolveAtlasTier(FACT_ATLAS, ageTier).filter((f) =>
+      /自然|科学|植物|天文|海洋|声学|生命|物理|化学|地理|地球|力学/.test(f[2])
+    );
+    const choice = [];
+    const judge = [];
+    const match = [];
+    facts.forEach((f, idx) => {
+      const [topic, rightDesc, cat, wrongDesc] = f;
+      const others = shuffle(facts.filter((_, j) => j !== idx)).slice(0, 2);
+      const w1 = others[0] ? others[0][3] : '违背科学实验结论的臆测';
+      const w2 = others[1] ? others[1][3] : '混淆不同自然现象的误传';
+      choice.push({
+        id: `mg_sc_${ageTier}_fc_${idx}`,
+        subject: 'science',
+        ageTier,
+        qType: 'choice',
+        prompt: `【${cat}】关于“${topic}”，下面哪一项科学描述是正确的？`,
+        subPrompt: '自然科学探索',
+        options: [rightDesc, wrongDesc, w1, w2],
+        answerText: rightDesc,
+        explain: `科学正解——${topic}：${rightDesc}。`
+      });
+      const isTrue = Math.random() < 0.5;
+      judge.push({
+        id: `mg_sc_${ageTier}_fjd_${idx}`,
+        subject: 'science',
+        ageTier,
+        qType: 'judge',
+        prompt: `【科学辨伪】${topic}：${isTrue ? rightDesc : wrongDesc}。`,
+        subPrompt: `${cat}真伪判定`,
+        options: ['真言印 · 正确', '伪咒破 · 错误'],
+        answerText: isTrue ? '真言印 · 正确' : '伪咒破 · 错误',
+        explain: `${topic}的正确科学事实是：${rightDesc}。`
+      });
+      match.push({
+        id: `mg_sc_${ageTier}_fm_${idx}`,
+        subject: 'science',
+        ageTier,
+        left: topic,
+        right: rightDesc.slice(0, 14),
+        note: rightDesc
+      });
+    });
+    return { choice, judge, cloze: [], match, spell: [] };
+  }
+
   function getSubjectMegaPool(subject, ageTier) {
     if (subject === 'math') {
       return {
@@ -1060,11 +1110,13 @@
         spell: generateDynamicMathSpell(ageTier, 6)
       };
     }
-    const key = `${subject}_${ageTier}`;
-    if (!cache[key]) {
-      cache[key] = subject === 'english' ? buildEnglishPool(ageTier) : buildGeneralPool(ageTier);
+    if (subject === 'science') {
+      return buildScienceFactPool(ageTier);
     }
-    return cache[key];
+    if (subject === 'general') {
+      return buildGeneralPool(ageTier);
+    }
+    return buildEnglishPool(ageTier);
   }
 
   const exported = {
