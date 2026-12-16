@@ -28,7 +28,7 @@
     ctx.fillStyle = opts.color || '#FFF6E3';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, x + w * 0.5 + (opts.offsetX || 0), y + h * 0.5 + 0.5);
+    ctx.fillText(ui.t(label), x + w * 0.5 + (opts.offsetX || 0), y + h * 0.5 + 0.5);
   }
 
   function renderHeader(m, ctx, hitZones, px, py, pw, title) {
@@ -36,7 +36,7 @@
     ctx.fillStyle = '#321F13';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText(title, px + 18, py + 16);
+    ctx.fillText(ui.t(title), px + 18, py + 16);
     ui.drawGoldButton(ctx, px + pw - 74, py + 12, 58, 30, '关闭', { secondary: true, fontSize: 12 });
     hitZones.add('close-nb', px + pw - 74, py + 12, 58, 30, () => {
       tap(m);
@@ -140,7 +140,7 @@
       ctx.fillStyle = '#6E543C';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(TX.empty, W * 0.5, listY + 120);
+      ctx.fillText(ui.t(TX.empty), W * 0.5, listY + 120);
       drawTruthShard(ctx, W * 0.5, listY + 80, 14);
       return;
     }
@@ -167,10 +167,10 @@
       ctx.fillStyle = c.line;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      ctx.fillText(c.name, px + 48, cy + 74);
+      ctx.fillText(ui.t(c.name), px + 48, cy + 74);
       if ((item.wrongCount || 1) > 1) {
         ctx.fillStyle = '#A0522D';
-        ctx.fillText(`迷雾 x${item.wrongCount}`, px + 48, cy + 86);
+        ctx.fillText(`${ui.isEggyStyle && ui.isEggyStyle() ? '错' : '迷雾'} x${item.wrongCount}`, px + 48, cy + 86);
       }
 
       const textX = px + 84;
@@ -180,7 +180,7 @@
         color: '#321F13',
         maxLines: 2
       });
-      ui.drawWrappedText(ctx, `正解：${item.answerText || ''}`, textX, cy + 43, pw - 32 - 84 - 14, 15, {
+      ui.drawWrappedText(ctx, `${ui.isEggyStyle && ui.isEggyStyle() ? '正确答案' : '正解'}：${item.answerText || ''}`, textX, cy + 43, pw - 32 - 84 - 14, 15, {
         font: '800 11.5px "Songti SC", "PingFang SC", serif',
         color: '#2F6E41',
         maxLines: 1

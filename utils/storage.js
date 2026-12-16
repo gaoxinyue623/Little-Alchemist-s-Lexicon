@@ -12,6 +12,9 @@ const PURIFY_CFG = (
 const COMMISSION_CFG =
   (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES && globalThis.FLA_MODULES.dailyCommissionConfig) ||
   require('../data/dailyCommissionConfig');
+const THEME_CFG =
+  (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES && globalThis.FLA_MODULES.themeEditionConfig) ||
+  require('../data/themeEditionConfig');
 let cosmeticsCache = null;
 
 const GENDERS = [
@@ -537,6 +540,7 @@ function createDefaultProfile() {
     version: 2,
     gender: 'girl',
     nickname: '星露',
+    uiStyle: 'storybook',
     characterCreated: false,
     soundEnabled: true,
     ageTier: 'junior',
@@ -625,6 +629,7 @@ function loadProfile() {
     ...defaults,
     ...raw,
     gender: raw.gender === 'boy' ? 'boy' : 'girl',
+    uiStyle: raw.uiStyle === 'eggy' ? 'eggy' : 'storybook',
     nickname: typeof raw.nickname === 'string' && raw.nickname.trim()
       ? raw.nickname.trim().slice(0, 8)
       : (raw.gender === 'boy' ? '星尘' : '星露'),
@@ -810,10 +815,16 @@ function getDailyCommissionStatus(dateKey) {
   const rec = profile.dailyCommissions && profile.dailyCommissions.dateKey === today
     ? profile.dailyCommissions
     : { dateKey: today, progress: {}, completed: {} };
+  const style = profile.uiStyle === 'eggy' ? 'eggy' : 'storybook';
   const list = COMMISSION_CFG.getDailyCommissions(today).map((c) => {
     const cur = Math.min(c.target, Number(rec.progress[c.id]) || 0);
     const done = Boolean(rec.completed[c.id]);
-    return { ...c, current: done ? c.target : cur, done };
+    const styledTitle = THEME_CFG ? THEME_CFG.translateText(c.title, style) : c.title;
+    const styledReward =
+      c.reward && THEME_CFG
+        ? { ...c.reward, label: THEME_CFG.translateText(c.reward.label, style) }
+        : c.reward;
+    return { ...c, title: styledTitle, reward: styledReward, current: done ? c.target : cur, done };
   });
   const doneCount = list.filter((x) => x.done).length;
   return { dateKey: today, list, doneCount, total: list.length };
@@ -1055,18 +1066,94 @@ function resetProfile() {
   return fresh;
 }
 
-function getAgeTierMeta(ageTierId) {
-  return AGE_TIERS.find((item) => item.id === ageTierId) || AGE_TIERS[0];
+function getUiStyle() {
+  const p = loadProfile();
+  return p && p.uiStyle === 'eggy' ? 'eggy' : 'storybook';
 }
 
-function getGenderMeta(genderId) {
-  return GENDERS.find((item) => item.id === genderId) || GENDERS[0];
+function isEggyStyle() {
+  return getUiStyle() === 'eggy';
 }
 
-function completeCharacterCreation({ gender = 'girl', nickname = '', ageTier } = {}) {
+function getEditionMeta(styleOverride) {
+  const st = styleOverride ? (styleOverride === 'eggy' ? 'eggy' : 'storybook') : getUiStyle();
+  return THEME_CFG ? THEME_CFG.getEditionMeta(st) : { id: st, name: st === 'eggy' ? '蛋仔派对版' : '水墨绘本版' };
+}
+
+function setUiStyle(style) {
   const profile = loadProfile();
+  const nextStyle = style === 'eggy' ? 'eggy' : 'storybook';
+  const prevStyle = profile.uiStyle === 'eggy' ? 'eggy' : 'storybook';
+  profile.uiStyle = nextStyle;
+  // 若昵称仍为旧版默认名，切换版图时贴心同步为对应版图默认萌名
+  if (prevStyle !== nextStyle && THEME_CFG) {
+    const prevDef = getGenderMeta(profile.gender, prevStyle).defaultName;
+    const nextDef = getGenderMeta(profile.gender, nextStyle).defaultName;
+    if (profile.nickname === prevDef) {
+      profile.nickname = nextDef;
+    }
+  }
+  saveProfile(profile);
+  return profile;
+}
+
+function toggleUiStyle() {
+  const next = getUiStyle() === 'eggy' ? 'storybook' : 'eggy';
+  return setUiStyle(next);
+}
+
+function translateText(text, styleOverride) {
+  const st = styleOverride || getUiStyle();
+  return THEME_CFG ? THEME_CFG.translateText(text, st) : String(text == null ? '' : text);
+}
+
+function getSubjectMeta(subjectId, styleOverride) {
+  const base = SUBJECT_META[subjectId] || SUBJECT_META.all;
+  const st = styleOverride || getUiStyle();
+  return THEME_CFG ? THEME_CFG.getSubjectCopy(base.id, base, st) : base;
+}
+
+function getStyledAchievements(styleOverride) {
+  const st = styleOverride || getUiStyle();
+  return THEME_CFG ? ACHIEVEMENTS.map((a) => THEME_CFG.getAchievementCopy(a, st)) : ACHIEVEMENTS;
+}
+
+function getStyledShopTabs(styleOverride) {
+  const st = styleOverride || getUiStyle();
+  return THEME_CFG
+    ? SHOP_TABS.map((t) => ({ ...t, label: THEME_CFG.getShopTabLabel(t.id, t.label, st) }))
+    : SHOP_TABS;
+}
+
+function getStyledShopItems(styleOverride) {
+  const st = styleOverride || getUiStyle();
+  return THEME_CFG ? SHOP_ITEMS.map((it) => THEME_CFG.getShopItemCopy(it, st)) : SHOP_ITEMS;
+}
+
+function getStyledBestiary(styleOverride) {
+  const st = styleOverride || getUiStyle();
+  return THEME_CFG ? MONSTER_BESTIARY.map((m) => THEME_CFG.getMonsterCopy(m, st)) : MONSTER_BESTIARY;
+}
+
+function getAgeTierMeta(ageTierId, styleOverride) {
+  const base = AGE_TIERS.find((item) => item.id === ageTierId) || AGE_TIERS[0];
+  const st = styleOverride || getUiStyle();
+  return THEME_CFG ? THEME_CFG.getAgeTierCopy(base.id, base, st) : base;
+}
+
+function getGenderMeta(genderId, styleOverride) {
+  const base = GENDERS.find((item) => item.id === genderId) || GENDERS[0];
+  const st = styleOverride || getUiStyle();
+  return THEME_CFG ? THEME_CFG.getGenderCopy(base.id, base, st) : base;
+}
+
+function completeCharacterCreation({ gender = 'girl', nickname = '', ageTier, uiStyle } = {}) {
+  const profile = loadProfile();
+  if (uiStyle === 'eggy' || uiStyle === 'storybook') {
+    profile.uiStyle = uiStyle;
+  }
   const safeGender = gender === 'boy' ? 'boy' : 'girl';
-  const meta = getGenderMeta(safeGender);
+  const meta = getGenderMeta(safeGender, profile.uiStyle);
   const trimmed = typeof nickname === 'string' ? nickname.trim().slice(0, 8) : '';
   profile.gender = safeGender;
   profile.nickname = trimmed || meta.defaultName;
@@ -1098,7 +1185,8 @@ function toggleSound() {
   return profile.soundEnabled;
 }
 
-function getRankInfo(xp) {
+function getRankInfo(xp, styleOverride) {
+  const st = styleOverride || getUiStyle();
   let current = RANKS[0];
   let next = null;
   for (let i = 0; i < RANKS.length; i++) {
@@ -1107,12 +1195,19 @@ function getRankInfo(xp) {
       next = RANKS[i + 1] || null;
     }
   }
+  const curTitle = THEME_CFG ? THEME_CFG.getRankTitle(current.level, current.title, st) : current.title;
+  const nxtTitle = next
+    ? THEME_CFG
+      ? THEME_CFG.getRankTitle(next.level, next.title, st)
+      : next.title
+    : '已达最高段位';
   const progressPercent = next
     ? Math.min(100, Math.round(((xp - current.minXp) / (next.minXp - current.minXp)) * 100))
     : 100;
   return {
     ...current,
-    nextTitle: next ? next.title : '已达最高段位',
+    title: curTitle,
+    nextTitle: nxtTitle,
     nextMinXp: next ? next.minXp : current.minXp,
     progressPercent
   };
@@ -1262,9 +1357,10 @@ function addPlaySeconds(sec) {
 }
 
 function buyShopItem(itemId) {
-  const item = SHOP_ITEMS.find((x) => x.id === itemId);
-  if (!item) return { ok: false, msg: '未找到该魔法道具' };
+  const rawItem = SHOP_ITEMS.find((x) => x.id === itemId);
+  if (!rawItem) return { ok: false, msg: translateText('未找到该魔法道具') };
   const profile = loadProfile();
+  const item = THEME_CFG ? THEME_CFG.getShopItemCopy(rawItem, profile.uiStyle) : rawItem;
 
   if (item.id === 'max_hp_upgrade' && profile.playerMaxHp >= 5) {
     return { ok: false, msg: '生命上限已升至最高 5 颗心！' };
@@ -1273,7 +1369,7 @@ function buyShopItem(itemId) {
     if (profile.equippedTrail === item.trailKey && item.trailKey !== 'gold') {
       profile.equippedTrail = 'gold';
       saveProfile(profile);
-      return { ok: true, equipped: false, msg: '已切换回默认暖金星尘光尾', profile };
+      return { ok: true, equipped: false, msg: translateText('已切换回默认暖金星尘光尾'), profile };
     }
     return equipTrail(item.trailKey);
   }
@@ -1281,10 +1377,10 @@ function buyShopItem(itemId) {
     return equipShopDress(item.id);
   }
   if (profile.coins < item.costCoins) {
-    return { ok: false, msg: `魔力水晶不足（需要 ${item.costCoins}）` };
+    return { ok: false, msg: translateText(`魔力水晶不足（需要 ${item.costCoins}）`) };
   }
   if (profile.stars < item.costStars) {
-    return { ok: false, msg: `星辉不足（需要 ${item.costStars} 星）` };
+    return { ok: false, msg: translateText(`星辉不足（需要 ${item.costStars} 星）`) };
   }
 
   profile.coins -= item.costCoins;
@@ -1635,15 +1731,28 @@ function getTodayHighlight() {
   const today = getTodayKey();
   const profile = loadProfile();
   if (profile.todayHighlight && profile.todayHighlight.dateKey === today && profile.todayHighlight.text) {
-    return profile.todayHighlight.text;
+    return translateText(profile.todayHighlight.text, profile.uiStyle);
   }
   if (profile.todayCorrect > 0) {
-    return `今天在秘境一共答对了 ${profile.todayCorrect} 道题`;
+    return translateText(`今天在秘境一共答对了 ${profile.todayCorrect} 道题`, profile.uiStyle);
   }
-  return '今天刚推开树屋木门，准备开始第一场冒险';
+  return profile.uiStyle === 'eggy'
+    ? '今天刚跳上蛋仔派对岛，准备开启第一场开心闯关'
+    : '今天刚推开树屋木门，准备开始第一场冒险';
 }
 
 const storageExport = {
+  getUiStyle,
+  isEggyStyle,
+  getEditionMeta,
+  setUiStyle,
+  toggleUiStyle,
+  translateText,
+  getSubjectMeta,
+  getStyledAchievements,
+  getStyledShopTabs,
+  getStyledShopItems,
+  getStyledBestiary,
   getTodayHighlight,
   getDailyCommissionStatus,
   recordCommissionProgress,

@@ -1,21 +1,21 @@
-(function () {
-const mods = (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES) || {};
+(function(){
+const mods =(typeof globalThis !== 'undefined' && globalThis.FLA_MODULES)||{};
 const storage = mods.storage || require('../../utils/storage');
 const gameEngine = mods.gameEngine || require('../../utils/gameEngine');
 const stageCampaign = mods.stageCampaign || require('../../utils/stageCampaign');
 const audio = mods.audioManager || require('../../utils/audioManager');
 const bridge = mods.bridge || require('../platform/bridge');
-const { Camera2D, VfxSystem } = mods.cameraAndVfx || require('./cameraAndVfx');
+const{Camera2D,VfxSystem}= mods.cameraAndVfx || require('./cameraAndVfx');
 const ui = mods.storybookUi || require('../ui/storybookUi');
-const { HitZoneRegistry, roundRectPath } = ui;
-const { WorldMapScene } = mods.worldMapScene || require('../scenes/worldMapScene');
-const { RegionMapScene } = mods.regionMapScene || require('../scenes/regionMapScene');
-const { InkBattleScene } = mods.inkBattleScene || require('../scenes/inkBattleScene');
-const { AstrolabeMatchScene } = mods.astrolabeMatchScene || require('../scenes/astrolabeMatchScene');
-const { AlchemyWorkshopScene } = mods.alchemyWorkshopScene || require('../scenes/alchemyWorkshopScene');
-const { MindTrialScene } = mods.mindTrialScene || require('../scenes/mindTrialScene');
-const { StorybookModals } = mods.modals || require('../ui/modals');
-const CORE_TEXTURES = [
+const{HitZoneRegistry,roundRectPath}= ui;
+const{WorldMapScene}= mods.worldMapScene || require('../scenes/worldMapScene');
+const{RegionMapScene}= mods.regionMapScene || require('../scenes/regionMapScene');
+const{InkBattleScene}= mods.inkBattleScene || require('../scenes/inkBattleScene');
+const{AstrolabeMatchScene}= mods.astrolabeMatchScene || require('../scenes/astrolabeMatchScene');
+const{AlchemyWorkshopScene}= mods.alchemyWorkshopScene || require('../scenes/alchemyWorkshopScene');
+const{MindTrialScene}= mods.mindTrialScene || require('../scenes/mindTrialScene');
+const{StorybookModals}= mods.modals || require('../ui/modals');
+const CORE_TEXTURES =[
 'assets/art/world-map.jpg',
 'assets/sprites/girl-portrait.jpg',
 'assets/sprites/boy-portrait.jpg',
@@ -49,9 +49,9 @@ const CORE_TEXTURES = [
 'assets/ui/potion-blue.png',
 'assets/ui/potion-amber.png'
 ];
-class GameApp {
-constructor(options = {}) {
-if (options.assetPrefix !== undefined) {
+class GameApp{
+constructor(options ={}){
+if(options.assetPrefix !== undefined){
 bridge.setAssetPrefix(options.assetPrefix);
 }
 this.storage = storage;
@@ -68,7 +68,7 @@ this.quizScene = new InkBattleScene(this);
 this.matchScene = new AstrolabeMatchScene(this);
 this.spellScene = new AlchemyWorkshopScene(this);
 this.mindScene = new MindTrialScene(this);
-this.scenes = {
+this.scenes ={
 world: this.worldScene,
 region: this.regionScene,
 quiz: this.quizScene,
@@ -84,22 +84,22 @@ this.toastText = '';
 this.toastTimer = 0;
 this.playTimeAccum = 0;
 this.warned25Min = false;
-this.touchRipples = [];
+this.touchRipples =[];
 this._bindEvents();
 }
-spawnTouchRipple(x, y, strong = false) {
-if (this.touchRipples.length > 10) this.touchRipples.shift();
-const motes = [];
+spawnTouchRipple(x,y,strong = false){
+if(this.touchRipples.length > 10)this.touchRipples.shift();
+const motes =[];
 const n = strong ? 5 : 3;
-for (let i = 0; i < n; i++) {
-const a = (Math.PI * 2 * i) / n + Math.random() * 0.6;
-const spd = (strong ? 34 : 22) + Math.random() * 18;
+for(let i = 0;i < n;i++){
+const a =(Math.PI * 2 * i)/ n + Math.random()* 0.6;
+const spd =(strong ? 34 : 22)+ Math.random()* 18;
 motes.push({
 dx: 0,
 dy: 0,
-vx: Math.cos(a) * spd,
-vy: Math.sin(a) * spd - 10,
-r: (strong ? 2.8 : 2.1) + Math.random() * 1.2
+vx: Math.cos(a)* spd,
+vy: Math.sin(a)* spd - 10,
+r:(strong ? 2.8 : 2.1)+ Math.random()* 1.2
 });
 }
 this.touchRipples.push({
@@ -111,138 +111,163 @@ maxR: strong ? 28 : 20,
 motes
 });
 }
-_bindEvents() {
+_bindEvents(){
 this._ptrDownPos = null;
-this.runtime.onPointerDown = (x, y) => {
-const hit = this.hitZones.hitTest(x, y);
+this.runtime.onPointerDown =(x,y)=>{
+const hit = this.hitZones.hitTest(x,y);
 this.hitZones.activeId = hit ? hit.id : null;
-this._ptrDownPos = { x, y, dragged: false };
-this.spawnTouchRipple(x, y, Boolean(hit));
-if (!this.modals.activeModal && this.currentScene.onPointerDown) {
-this.currentScene.onPointerDown(x, y);
+this._ptrDownPos ={x,y,dragged: false};
+this.spawnTouchRipple(x,y,Boolean(hit));
+if(!this.modals.activeModal && this.currentScene.onPointerDown){
+this.currentScene.onPointerDown(x,y);
 }
 };
-this.runtime.onPointerMove = (x, y) => {
-if (this._ptrDownPos && !this._ptrDownPos.dragged) {
-if (Math.hypot(x - this._ptrDownPos.x, y - this._ptrDownPos.y) > 10) {
+this.runtime.onPointerMove =(x,y)=>{
+if(this._ptrDownPos && !this._ptrDownPos.dragged){
+if(Math.hypot(x - this._ptrDownPos.x,y - this._ptrDownPos.y)> 10){
 this._ptrDownPos.dragged = true;
 this.hitZones.activeId = null;
 }
 }
-if (!this.modals.activeModal && this.currentScene.onPointerMove) {
-this.currentScene.onPointerMove(x, y);
+if(!this.modals.activeModal && this.currentScene.onPointerMove){
+this.currentScene.onPointerMove(x,y);
 }
 };
-this.runtime.onPointerUp = (x, y) => {
+this.runtime.onPointerUp =(x,y)=>{
 const pressedId = this.hitZones.activeId;
 const wasDragged = Boolean(this._ptrDownPos && this._ptrDownPos.dragged);
 this.hitZones.activeId = null;
 this._ptrDownPos = null;
-if (!this.modals.activeModal && this.currentScene && this.currentScene.dragBottle) {
-if (this.currentScene.onPointerUp) this.currentScene.onPointerUp(x, y);
+if(!this.modals.activeModal && this.currentScene && this.currentScene.dragBottle){
+if(this.currentScene.onPointerUp)this.currentScene.onPointerUp(x,y);
 return;
 }
-const hit = !wasDragged ? this.hitZones.hitTest(x, y) : null;
-if (hit && pressedId && hit.id === pressedId) {
-if (!this.modals.activeModal && this.currentScene && this.currentScene.dragging && this.currentScene.onPointerUp) {
-this.currentScene.onPointerUp(x, y);
+const hit = !wasDragged ? this.hitZones.hitTest(x,y): null;
+if(hit && pressedId && hit.id === pressedId){
+if(!this.modals.activeModal && this.currentScene && this.currentScene.dragging && this.currentScene.onPointerUp){
+this.currentScene.onPointerUp(x,y);
 }
-if (hit.onTap) hit.onTap();
+if(hit.onTap)hit.onTap();
 return;
 }
-if (!this.modals.activeModal && this.currentScene.onPointerUp) {
-this.currentScene.onPointerUp(x, y);
+if(!this.modals.activeModal && this.currentScene.onPointerUp){
+this.currentScene.onPointerUp(x,y);
 }
 };
-this.runtime.onWheel = (deltaY) => {
-if (!this.modals.activeModal && this.currentScene.onWheel) {
+this.runtime.onWheel =(deltaY)=>{
+if(!this.modals.activeModal && this.currentScene.onWheel){
 this.currentScene.onWheel(deltaY);
 }
 };
-this.runtime.onVisibility = (visible) => {
-if (!this.audio) return;
-if (visible) this.audio.resumeBgm();
+this.runtime.onVisibility =(visible)=>{
+if(!this.audio)return;
+if(visible)this.audio.resumeBgm();
 else this.audio.pauseBgm();
 };
 }
-showToast(text, seconds = 1.6) {
-this.toastText = String(text || '');
+showToast(text,seconds = 1.6){
+const raw = String(text || '');
+this.toastText = ui && ui.t ? ui.t(raw): raw;
 this.toastTimer = seconds;
 }
-celebrateCommissions(list) {
-if (!Array.isArray(list) || list.length === 0) return;
+toggleEditionStyle(targetStyle){
+const nextProf = targetStyle
+? this.storage.setUiStyle(targetStyle)
+: this.storage.toggleUiStyle();
+const meta = this.storage.getEditionMeta(nextProf.uiStyle);
+if(ui && ui.setUiStyle)ui.setUiStyle(null);
+if(this.audio){
+if(this.audio.playCreate)this.audio.playCreate();
+else this.audio.playTap();
+}
+bridge.vibrate(true);
+if(this.vfx){
+this.vfx.spawnBurst(
+this.runtime.width * 0.5,
+this.runtime.height * 0.36,
+nextProf.uiStyle === 'eggy' ? 'sakura' : 'gold',
+22
+);
+}
+if(this.worldScene && this.worldScene.mage)this.worldScene.mage.playWin();
+if(this.regionScene && this.regionScene.mage)this.regionScene.mage.playWin();
+this.showToast(meta.toastSwitch || `已切换至${meta.name}`,2.4);
+return nextProf.uiStyle;
+}
+celebrateCommissions(list){
+if(!Array.isArray(list)|| list.length === 0)return;
 const first = list[0];
 const msg = `星辉委托完成：${first.title}（${first.rewardText}）`;
-this.showToast(msg, 2.8);
-if (this.audio) {
+this.showToast(msg,2.8);
+if(this.audio){
 this.audio.playMatch();
-if (this.audio.speakPraise) {
-this.audio.speakPraise('太好啦，今天的星辉委托完成咯，你真棒！', 'commission_done');
+if(this.audio.speakPraise){
+this.audio.speakPraise('太好啦，今天的星辉委托完成咯，你真棒！','commission_done');
 }
 }
-if (this.vfx) {
-this.vfx.spawnBurst(this.runtime.width * 0.5, this.runtime.height * 0.34, 'gold', 14);
+if(this.vfx){
+this.vfx.spawnBurst(this.runtime.width * 0.5,this.runtime.height * 0.34,'gold',14);
 }
 }
-openCreatorModal() {
+openCreatorModal(){
 this.modals.openCreator();
 }
-openNotebookModal() {
+openNotebookModal(){
 this.modals.openNotebook();
 }
-openCampModal() {
+openCampModal(){
 this.modals.openCamp();
 }
-openShopModal() {
+openShopModal(){
 this.modals.openShop();
 }
-openRestModal(reason = 'time') {
+openRestModal(reason = 'time'){
 this.modals.openRest(reason);
 }
-switchScene(key, params = {}) {
-const next = this.scenes[key] || this.worldScene;
+switchScene(key,params ={}){
+const next = this.scenes[key]|| this.worldScene;
 this.currentSceneKey = key;
 this.currentScene = next;
 this.fadeAlpha = 0.62;
 const activeSubj = params.regionId || params.subject || this.storage.loadProfile().selectedSubject || 'all';
-if (ui && ui.setActiveSubject) ui.setActiveSubject(activeSubj);
+if(ui && ui.setActiveSubject)ui.setActiveSubject(activeSubj);
 next.enter(params);
 }
-openRegionMap(regionId, opts = {}) {
+openRegionMap(regionId,opts ={}){
 const profile = this.storage.loadProfile();
 const rid = regionId || profile.selectedSubject || 'all';
 this.storage.setSelectedSubject(rid);
-this.switchScene('region', {
+this.switchScene('region',{
 regionId: rid,
 focusStage: opts.focusStage || null,
 walkFromStage: opts.walkFromStage || null
 });
 }
-startCampaignStage({ regionId, stageIndex }) {
+startCampaignStage({regionId,stageIndex}){
 const anti = this.storage.consumeEnergy(1);
-if (!anti.ok) {
+if(!anti.ok){
 this.openRestModal(anti.reason);
 return false;
 }
-this.lastCampaignTicket = {
+this.lastCampaignTicket ={
 at: Date.now(),
 refunded: false
 };
 const profile = this.storage.loadProfile();
 const rid = regionId || profile.selectedSubject || 'all';
 const campaign = this.stageCampaign.getRegionCampaign(rid);
-const st = this.stageCampaign.getStageConfig(rid, stageIndex || 1);
+const st = this.stageCampaign.getStageConfig(rid,stageIndex || 1);
 const visList = this.stageCampaign.getVisibleStages
-? this.stageCampaign.getVisibleStages(rid, Math.max(st.index, 10))
+? this.stageCampaign.getVisibleStages(rid,Math.max(st.index,10))
 : campaign.stages;
-const stageEvMod = (globalThis.FLA_MODULES && globalThis.FLA_MODULES.stageEventConfig) || require('../../data/stageEventConfig');
+const stageEvMod =(globalThis.FLA_MODULES && globalThis.FLA_MODULES.stageEventConfig)|| require('../../data/stageEventConfig');
 const stageEvent = stageEvMod.getStageEvent({
 dateKey: this.storage.getTodayKey(),
 regionId: rid,
 stageIndex: st.index,
-stageModes: visList.map((s) => s.mode)
+stageModes: visList.map((s)=> s.mode)
 });
-this.switchScene(st.mode, {
+this.switchScene(st.mode,{
 subject: rid,
 regionId: rid,
 stageIndex: st.index,
@@ -255,21 +280,21 @@ reviewOnly: false
 });
 return true;
 }
-startTrial(mode, extraParams = {}) {
+startTrial(mode,extraParams ={}){
 const anti = this.storage.getAntiAddictionStatus();
-if (anti.timeExceeded) {
+if(anti.timeExceeded){
 this.openRestModal('time');
 return false;
 }
 const profile = this.storage.loadProfile();
-if (this.audio) this.audio.playTap();
+if(this.audio)this.audio.playTap();
 bridge.vibrate(true);
 let target = mode;
-if (target === 'random') {
-const list = ['quiz', 'match', 'spell'];
-target = list[Math.floor(Math.random() * list.length)];
+if(target === 'random'){
+const list =['quiz','match','spell'];
+target = list[Math.floor(Math.random()* list.length)];
 }
-this.switchScene(target, {
+this.switchScene(target,{
 subject: extraParams.subject || profile.selectedSubject || 'all',
 ageTier: extraParams.ageTier || profile.ageTier || 'junior',
 reviewOnly: Boolean(extraParams.reviewOnly),
@@ -281,22 +306,22 @@ count: extraParams.count || undefined,
 expedition: Boolean(extraParams.expedition)
 });
 }
-startPurifyExpedition(subject = 'all') {
+startPurifyExpedition(subject = 'all'){
 const anti = this.storage.getAntiAddictionStatus();
-if (anti.timeExceeded) {
+if(anti.timeExceeded){
 this.openRestModal('time');
 return false;
 }
 const profile = this.storage.loadProfile();
 const pool = profile.mistakes.filter(
-(m) => Array.isArray(m.options) && m.options.length >= 2 && (subject === 'all' || m.subject === subject)
+(m)=> Array.isArray(m.options)&& m.options.length >= 2 &&(subject === 'all' || m.subject === subject)
 );
-if (pool.length === 0) {
-this.showToast('这个分卷暂时没有可净化的迷雾小精灵', 2.2);
+if(pool.length === 0){
+this.showToast('这个分卷暂时没有可净化的迷雾小精灵',2.2);
 return false;
 }
-const purifyMod = (globalThis.FLA_MODULES && globalThis.FLA_MODULES.purifyConfig) || require('../../data/purifyConfig');
-this.startTrial('quiz', {
+const purifyMod =(globalThis.FLA_MODULES && globalThis.FLA_MODULES.purifyConfig)|| require('../../data/purifyConfig');
+this.startTrial('quiz',{
 subject,
 reviewOnly: true,
 expedition: true,
@@ -305,42 +330,42 @@ questionStyle: 'choice'
 });
 return true;
 }
-tryRefundUntouchedStage(hasProgress = false) {
-if (
+tryRefundUntouchedStage(hasProgress = false){
+if(
 !hasProgress &&
 this.lastCampaignTicket &&
 !this.lastCampaignTicket.refunded &&
 typeof this.storage.refundEnergy === 'function'
-) {
+){
 this.lastCampaignTicket.refunded = true;
 this.storage.refundEnergy(1);
-this.showToast('未作答退出关卡，已返还 1 点冒险体力', 2.0);
+this.showToast('未作答退出关卡，已返还 1 点冒险体力',2.0);
 return true;
 }
 return false;
 }
-start() {
-CORE_TEXTURES.forEach((p) => bridge.loadImage(p));
+start(){
+CORE_TEXTURES.forEach((p)=> bridge.loadImage(p));
 this.worldScene.enter();
-this.stopLoop = this.runtime.startLoop((dt, ctx) => {
-this.tick(dt, ctx);
+this.stopLoop = this.runtime.startLoop((dt,ctx)=>{
+this.tick(dt,ctx);
 });
 return this;
 }
-tick(dt, ctx) {
-if (ui && ui.tickUiClock) ui.tickUiClock(dt);
+tick(dt,ctx){
+if(ui && ui.tickUiClock)ui.tickUiClock(dt);
 this.camera.update(dt);
 this.vfx.update(dt);
 this.currentScene.update(dt);
 this.modals.update(dt);
-for (let i = this.touchRipples.length - 1; i >= 0; i--) {
+for(let i = this.touchRipples.length - 1;i >= 0;i--){
 const rp = this.touchRipples[i];
 rp.life += dt;
-if (rp.life >= rp.maxLife) {
-this.touchRipples.splice(i, 1);
+if(rp.life >= rp.maxLife){
+this.touchRipples.splice(i,1);
 continue;
 }
-for (const m of rp.motes) {
+for(const m of rp.motes){
 m.dx += m.vx * dt;
 m.dy += m.vy * dt;
 }
@@ -350,98 +375,106 @@ this.currentSceneKey === 'quiz' ||
 this.currentSceneKey === 'match' ||
 this.currentSceneKey === 'spell' ||
 this.currentSceneKey === 'mind';
-if (inActiveTrial && !this.modals.activeModal) {
+if(inActiveTrial && !this.modals.activeModal){
 this.playTimeAccum += dt;
-if (this.playTimeAccum >= 5) {
+if(this.playTimeAccum >= 5){
 this.storage.addPlaySeconds(5);
 this.playTimeAccum -= 5;
 const anti = this.storage.getAntiAddictionStatus();
-if (!this.warned25Min && anti.remainSeconds <= 300 && anti.remainSeconds > 0) {
+if(!this.warned25Min && anti.remainSeconds <= 300 && anti.remainSeconds > 0){
 this.warned25Min = true;
-this.showToast('已修行 25 分钟，5 分钟后将进入护眼休息哦~', 3.2);
-} else if (anti.timeExceeded && !this.pendingRestNoticeShown) {
+this.showToast('已修行 25 分钟，5 分钟后将进入护眼休息哦~',3.2);
+}else if(anti.timeExceeded && !this.pendingRestNoticeShown){
 this.pendingRestNoticeShown = true;
-this.showToast('护眼时长已满，完成本关结算后休息一下眼睛吧~', 3.2);
+this.showToast('护眼时长已满，完成本关结算后休息一下眼睛吧~',3.2);
 }
 }
-} else if (this.currentSceneKey === 'region' && !this.modals.activeModal && this.pendingRestNoticeShown) {
+}else if(this.currentSceneKey === 'region' && !this.modals.activeModal && this.pendingRestNoticeShown){
 const anti = this.storage.getAntiAddictionStatus();
-if (anti.timeExceeded) {
+if(anti.timeExceeded){
 this.pendingRestNoticeShown = false;
 this.openRestModal('time');
 }
 }
-if (this.fadeAlpha > 0) {
-this.fadeAlpha = Math.max(0, this.fadeAlpha - dt * 2.4);
+if(this.fadeAlpha > 0){
+this.fadeAlpha = Math.max(0,this.fadeAlpha - dt * 2.4);
 }
-if (this.toastTimer > 0) {
-this.toastTimer = Math.max(0, this.toastTimer - dt);
+if(this.toastTimer > 0){
+this.toastTimer = Math.max(0,this.toastTimer - dt);
 }
 const W = this.runtime.width;
 const H = this.runtime.height;
-ctx.clearRect(0, 0, W, H);
+ctx.clearRect(0,0,W,H);
 this.hitZones.clear();
-this.currentScene.render(ctx, this.hitZones);
-this.modals.render(ctx, this.hitZones);
-if (this.fadeAlpha > 0.01) {
+this.currentScene.render(ctx,this.hitZones);
+this.modals.render(ctx,this.hitZones);
+if(this.fadeAlpha > 0.01){
 ctx.save();
 ctx.fillStyle = `rgba(18, 20, 38, ${this.fadeAlpha * 0.68})`;
-ctx.fillRect(0, 0, W, H);
+ctx.fillRect(0,0,W,H);
 ctx.restore();
 }
-if (this.touchRipples.length > 0) {
-const th = ui.getSubjectTheme ? ui.getSubjectTheme() : null;
-for (const rp of this.touchRipples) {
+if(this.touchRipples.length > 0){
+const th = ui.getSubjectTheme ? ui.getSubjectTheme(): null;
+const eggy = ui.isEggyStyle && ui.isEggyStyle();
+const eggyCols =['#FFE042','#FF78B8','#46D4FF','#5EE89E'];
+for(const rp of this.touchRipples){
 const p = rp.life / rp.maxLife;
-const ease = 1 - Math.pow(1 - p, 3);
-const alpha = (1 - p) * 0.76;
+const ease = 1 - Math.pow(1 - p,3);
+const alpha =(1 - p)*(eggy ? 0.88 : 0.76);
 ctx.save();
 ctx.globalAlpha = alpha;
-ctx.strokeStyle = (th && th.accentBright) || '#FFE9A6';
-ctx.lineWidth = Math.max(0.7, 1.8 * (1 - p));
+ctx.strokeStyle = eggy ? '#FFE042' :((th && th.accentBright)|| '#FFE9A6');
+ctx.lineWidth = Math.max(0.9,(eggy ? 2.6 : 1.8)*(1 - p));
 ctx.beginPath();
-ctx.arc(rp.x, rp.y, 4 + (rp.maxR - 4) * ease, 0, Math.PI * 2);
+ctx.arc(rp.x,rp.y,4 +(rp.maxR - 4)* ease,0,Math.PI * 2);
 ctx.stroke();
 ctx.fillStyle = '#FFF8D8';
-for (const m of rp.motes) {
-const sr = m.r * (1 - p * 0.65);
+rp.motes.forEach((m,mi)=>{
+const sr = m.r *(1 - p * 0.65);
 const mx = rp.x + m.dx;
 const my = rp.y + m.dy;
+if(eggy && ui.drawRoundedFiveStar){
+ctx.fillStyle = eggyCols[mi % eggyCols.length];
+ui.drawRoundedFiveStar(ctx,mx,my,sr * 1.35,sr * 0.68);
+ctx.fill();
+}else{
 ctx.beginPath();
-ctx.moveTo(mx, my - sr);
-ctx.lineTo(mx + sr * 0.36, my);
-ctx.lineTo(mx, my + sr);
-ctx.lineTo(mx - sr * 0.36, my);
+ctx.moveTo(mx,my - sr);
+ctx.lineTo(mx + sr * 0.36,my);
+ctx.lineTo(mx,my + sr);
+ctx.lineTo(mx - sr * 0.36,my);
 ctx.closePath();
 ctx.fill();
 }
+});
 ctx.restore();
 }
 }
-if (this.toastTimer > 0 && this.toastText) {
-const alpha = Math.min(1, this.toastTimer * 3.5);
-const lift = (1 - alpha) * 8;
+if(this.toastTimer > 0 && this.toastText){
+const alpha = Math.min(1,this.toastTimer * 3.5);
+const lift =(1 - alpha)* 8;
 ctx.save();
 ctx.globalAlpha = alpha;
 ctx.font = '600 12.5px "PingFang SC", "Hiragino Sans GB", sans-serif';
-const tw = Math.min(W - 36, ctx.measureText(this.toastText).width + 42);
-const tx = (W - tw) * 0.5;
+const tw = Math.min(W - 36,ctx.measureText(this.toastText).width + 42);
+const tx =(W - tw)* 0.5;
 const ty = H - 142 + lift;
-ui.drawWoodPlaque(ctx, tx, ty, tw, 36, 18, { dark: true, noPattern: true });
+ui.drawWoodPlaque(ctx,tx,ty,tw,36,18,{dark: true,noPattern: true});
 ctx.fillStyle = '#FFF9EE';
 ctx.textAlign = 'center';
 ctx.textBaseline = 'middle';
-ctx.fillText(this.toastText, W * 0.5, ty + 18);
+ctx.fillText(this.toastText,W * 0.5,ty + 18);
 ctx.restore();
 }
 }
 }
-const exported = { GameApp };
-if (typeof globalThis !== 'undefined') {
-globalThis.FLA_MODULES = globalThis.FLA_MODULES || {};
+const exported ={GameApp};
+if(typeof globalThis !== 'undefined'){
+globalThis.FLA_MODULES = globalThis.FLA_MODULES ||{};
 globalThis.FLA_MODULES.gameApp = exported;
 }
-if (typeof module !== 'undefined' && module.exports) {
+if(typeof module !== 'undefined' && module.exports){
 module.exports = exported;
 }
 })();

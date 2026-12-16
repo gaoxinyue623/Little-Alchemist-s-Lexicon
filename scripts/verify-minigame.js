@@ -357,7 +357,8 @@ function testWxMiniGameRuntime() {
     // 校验答题超时：直接扣分扣生命、禁止重答并 2.4 秒后自动跳转下一题
     liveApp.startCampaignStage({ regionId: 'english', stageIndex: 1 });
     stepFrames(2);
-    liveApp.quizScene.blessingReady = false; // 排除当日随机刷出「星辉祝福」免伤对扣血断言的干扰
+    liveApp.quizScene.blessingReady = false; // 排除当日随机刷出「星辉祝福」或「迷雾天气」对即时超时断言的干扰
+    liveApp.quizScene.mistVeilTimer = 0;
     const hpBeforeTimeout = liveApp.quizScene.playerHp;
     liveApp.quizScene.timeLeft = 0.01;
     stepFrames(3);
@@ -1057,6 +1058,45 @@ function testWxMiniGameRuntime() {
     tapZone(liveApp, 'close-shop');
     stepFrames(4);
 
+    // 9. 双版图风格（吉卜力水墨绘本版 <-> 蛋仔派对萌趣版）全UI与儿童话术一键切换全链路校验
+    assert(liveApp.storage.getUiStyle() === 'storybook', 'Default style should start as storybook');
+    tapZone(liveApp, 'toggle-ui-style');
+    stepFrames(3);
+    assert(liveApp.storage.getUiStyle() === 'eggy' && liveApp.storage.isEggyStyle() === true, 'WorldMap one-click toggle to eggy failed');
+    const eggySubjMeta = liveApp.storage.getSubjectMeta('english');
+    assert(eggySubjMeta.name === '欢唱字母岛' && eggySubjMeta.shortName === '快乐学英语', `Eggy subject copy mismatch: ${JSON.stringify(eggySubjMeta)}`);
+    assert(liveApp.storage.translateText('破障四选一') === '选出正确答案', 'Eggy terminology translation failed for 破障四选一');
+    assert(liveApp.storage.translateText('魔导错题手札') === '蛋仔错题屋', 'Eggy terminology translation failed for 魔导错题手札');
+    assert(liveApp.storage.getRankInfo(0).title === '新手小萌蛋', 'Eggy rank title translation failed');
+
+    // 在蛋仔派对版下全场景（大地图 -> 赛道选关 -> 答题PK -> 双双配对 -> 糖果甜品屋 -> 趣味方格 -> 各大弹窗）60fps 渲染零异常校验
+    liveApp.openRegionMap('english');
+    stepFrames(3);
+    liveApp.storage.saveProfile({ ...liveApp.storage.loadProfile(), energy: 8 });
+    liveApp.startCampaignStage({ regionId: 'english', stageIndex: 4 }); // judge 对/错题
+    stepFrames(3);
+    liveApp.switchScene('match', { subject: 'math', ageTier: 'junior' });
+    stepFrames(3);
+    liveApp.switchScene('spell', { subject: 'english', ageTier: 'junior' });
+    stepFrames(3);
+    liveApp.startTrial('mind', { subject: 'logic', ageTier: 'junior', questionStyle: 'pattern_cipher' });
+    stepFrames(3);
+    liveApp.switchScene('world');
+    stepFrames(2);
+    liveApp.openCampModal();
+    stepFrames(2);
+    liveApp.modals.openBestiary();
+    stepFrames(2);
+    liveApp.openNotebookModal();
+    stepFrames(2);
+    liveApp.openCreatorModal();
+    stepFrames(2);
+    tapZone(liveApp, 'draft-style-storybook');
+    tapZone(liveApp, 'confirm-creator');
+    stepFrames(2);
+    assert(liveApp.storage.getUiStyle() === 'storybook', 'Switching back to storybook via Creator modal failed');
+
+    console.log('[OK] Dual-edition one-click switch (Ghibli Storybook <-> Eggy Party) verified across all scenes & modals!');
     console.log('[OK] WeChat Mini Game 60fps simulation passed (Creator + Pathfinding Walk + Cast Projectile + Match Arc + Drag Alchemy + Boy/Girl Rig Switch)!');
   } finally {
     global.wx = savedGlobal.wx;

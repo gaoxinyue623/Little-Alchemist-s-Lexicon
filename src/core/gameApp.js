@@ -189,8 +189,35 @@
     }
 
     showToast(text, seconds = 1.6) {
-      this.toastText = String(text || '');
+      const raw = String(text || '');
+      this.toastText = ui && ui.t ? ui.t(raw) : raw;
       this.toastTimer = seconds;
+    }
+
+    /** 一键切换「水墨绘本版 <-> 蛋仔派对版」（全UI皮肤 + 大地图/赛道/舞台 + 主角形态 + 全套儿童话术实时热切换） */
+    toggleEditionStyle(targetStyle) {
+      const nextProf = targetStyle
+        ? this.storage.setUiStyle(targetStyle)
+        : this.storage.toggleUiStyle();
+      const meta = this.storage.getEditionMeta(nextProf.uiStyle);
+      if (ui && ui.setUiStyle) ui.setUiStyle(null); // 跟随 storage 实时读取
+      if (this.audio) {
+        if (this.audio.playCreate) this.audio.playCreate();
+        else this.audio.playTap();
+      }
+      bridge.vibrate(true);
+      if (this.vfx) {
+        this.vfx.spawnBurst(
+          this.runtime.width * 0.5,
+          this.runtime.height * 0.36,
+          nextProf.uiStyle === 'eggy' ? 'sakura' : 'gold',
+          22
+        );
+      }
+      if (this.worldScene && this.worldScene.mage) this.worldScene.mage.playWin();
+      if (this.regionScene && this.regionScene.mage) this.regionScene.mage.playWin();
+      this.showToast(meta.toastSwitch || `已切换至${meta.name}`, 2.4);
+      return nextProf.uiStyle;
     }
 
     /** 每日星辉委托完成轻量庆祝（只弹暖心提示 + 星辉火花，不弹复杂弹窗；低龄段配语音） */
@@ -443,34 +470,42 @@
         ctx.restore();
       }
 
-      // 全局轻奢鎏金星芒触控涟漪
+      // 全局触控星芒/糖果派对涟漪
       if (this.touchRipples.length > 0) {
         const th = ui.getSubjectTheme ? ui.getSubjectTheme() : null;
+        const eggy = ui.isEggyStyle && ui.isEggyStyle();
+        const eggyCols = ['#FFE042', '#FF78B8', '#46D4FF', '#5EE89E'];
         for (const rp of this.touchRipples) {
           const p = rp.life / rp.maxLife;
           const ease = 1 - Math.pow(1 - p, 3);
-          const alpha = (1 - p) * 0.76;
+          const alpha = (1 - p) * (eggy ? 0.88 : 0.76);
           ctx.save();
           ctx.globalAlpha = alpha;
-          ctx.strokeStyle = (th && th.accentBright) || '#FFE9A6';
-          ctx.lineWidth = Math.max(0.7, 1.8 * (1 - p));
+          ctx.strokeStyle = eggy ? '#FFE042' : ((th && th.accentBright) || '#FFE9A6');
+          ctx.lineWidth = Math.max(0.9, (eggy ? 2.6 : 1.8) * (1 - p));
           ctx.beginPath();
           ctx.arc(rp.x, rp.y, 4 + (rp.maxR - 4) * ease, 0, Math.PI * 2);
           ctx.stroke();
 
           ctx.fillStyle = '#FFF8D8';
-          for (const m of rp.motes) {
+          rp.motes.forEach((m, mi) => {
             const sr = m.r * (1 - p * 0.65);
             const mx = rp.x + m.dx;
             const my = rp.y + m.dy;
-            ctx.beginPath();
-            ctx.moveTo(mx, my - sr);
-            ctx.lineTo(mx + sr * 0.36, my);
-            ctx.lineTo(mx, my + sr);
-            ctx.lineTo(mx - sr * 0.36, my);
-            ctx.closePath();
-            ctx.fill();
-          }
+            if (eggy && ui.drawRoundedFiveStar) {
+              ctx.fillStyle = eggyCols[mi % eggyCols.length];
+              ui.drawRoundedFiveStar(ctx, mx, my, sr * 1.35, sr * 0.68);
+              ctx.fill();
+            } else {
+              ctx.beginPath();
+              ctx.moveTo(mx, my - sr);
+              ctx.lineTo(mx + sr * 0.36, my);
+              ctx.lineTo(mx, my + sr);
+              ctx.lineTo(mx - sr * 0.36, my);
+              ctx.closePath();
+              ctx.fill();
+            }
+          });
           ctx.restore();
         }
       }

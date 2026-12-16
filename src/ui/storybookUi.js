@@ -6,12 +6,37 @@
 (function () {
   const mods = (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES) || {};
   const bridge = mods.bridge || require('../platform/bridge');
+  const themeCfg = mods.themeEditionConfig || require('../../data/themeEditionConfig');
 
   let uiClock = 0;
   let activeSubjectId = 'all';
+  let manualStyleOverride = null;
 
   function tickUiClock(dt = 0.016) {
     uiClock = (uiClock + dt) % 3600;
+  }
+
+  function getUiStyle() {
+    if (manualStyleOverride) return manualStyleOverride;
+    const stMod = (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES && globalThis.FLA_MODULES.storage) || mods.storage;
+    if (stMod && typeof stMod.getUiStyle === 'function') {
+      return stMod.getUiStyle();
+    }
+    return 'storybook';
+  }
+
+  function setUiStyle(style) {
+    manualStyleOverride = style === 'eggy' ? 'eggy' : style === 'storybook' ? 'storybook' : null;
+    return getUiStyle();
+  }
+
+  function isEggyStyle() {
+    return getUiStyle() === 'eggy';
+  }
+
+  function t(text) {
+    if (!themeCfg) return String(text == null ? '' : text);
+    return themeCfg.translateText(text, getUiStyle());
   }
 
   /**
@@ -245,8 +270,201 @@
     }
   };
 
+  const EGGY_SUBJECT_THEMES = {
+    english: {
+      name: '欢唱字母岛',
+      shortName: '快乐学英语',
+      accent: '#FF9A28',
+      accentBright: '#FFF3B8',
+      accentDeep: '#3E58CF',
+      glow: 'rgba(255, 168, 48, 0.62)',
+      glassDarkTop: 'rgba(84, 108, 224, 0.94)',
+      glassDarkBot: 'rgba(56, 76, 186, 0.97)',
+      plaqueLip: '#2E3FA8',
+      glassLightTint: 'rgba(255, 192, 72, 0.30)',
+      rimStart: '#FFFBE0',
+      rimMid: '#FFCA46',
+      rimEnd: '#FF8642',
+      btnTop: '#FFF28C',
+      btnMid: '#FFB628',
+      btnBot: '#F07E10',
+      btnLip: '#BA5404',
+      btnText: '#3E1A04',
+      trailBase: '#FFF2B2',
+      trailAccent: '#4EE2FF',
+      trailRim: '#FF9D2E'
+    },
+    math: {
+      name: '数字积木岛',
+      shortName: '趣味算一算',
+      accent: '#2EC6FF',
+      accentBright: '#E4FAFF',
+      accentDeep: '#1E6AE0',
+      glow: 'rgba(46, 198, 255, 0.62)',
+      glassDarkTop: 'rgba(48, 132, 236, 0.94)',
+      glassDarkBot: 'rgba(30, 94, 196, 0.97)',
+      plaqueLip: '#184CA8',
+      glassLightTint: 'rgba(64, 208, 255, 0.28)',
+      rimStart: '#F5FDFF',
+      rimMid: '#68DCFF',
+      rimEnd: '#FFE25A',
+      btnTop: '#C8F6FF',
+      btnMid: '#3CC8FF',
+      btnBot: '#148EE6',
+      btnLip: '#0B5BA8',
+      btnText: '#07274E',
+      trailBase: '#DFF7FF',
+      trailAccent: '#FFE14D',
+      trailRim: '#35B8F5'
+    },
+    general: {
+      name: '童话故事岛',
+      shortName: '开心学语文',
+      accent: '#3AE298',
+      accentBright: '#E2FFF0',
+      accentDeep: '#1B9474',
+      glow: 'rgba(58, 226, 152, 0.60)',
+      glassDarkTop: 'rgba(38, 158, 126, 0.94)',
+      glassDarkBot: 'rgba(22, 116, 94, 0.97)',
+      plaqueLip: '#126450',
+      glassLightTint: 'rgba(72, 232, 158, 0.28)',
+      rimStart: '#F2FFF8',
+      rimMid: '#72F0B2',
+      rimEnd: '#FFDA58',
+      btnTop: '#CEFFE6',
+      btnMid: '#42DC92',
+      btnBot: '#18A060',
+      btnLip: '#0E6B3E',
+      btnText: '#06321C',
+      trailBase: '#D6FCEB',
+      trailAccent: '#FF94B8',
+      trailRim: '#3BC888'
+    },
+    life: {
+      name: '阳光生活镇',
+      shortName: '安全小常识',
+      accent: '#FF7652',
+      accentBright: '#FFE8DC',
+      accentDeep: '#C84862',
+      glow: 'rgba(255, 118, 82, 0.60)',
+      glassDarkTop: 'rgba(218, 84, 108, 0.94)',
+      glassDarkBot: 'rgba(174, 54, 82, 0.97)',
+      plaqueLip: '#9E2846',
+      glassLightTint: 'rgba(255, 138, 98, 0.28)',
+      rimStart: '#FFF8F0',
+      rimMid: '#FFA67E',
+      rimEnd: '#FFDC5C',
+      btnTop: '#FFDEC8',
+      btnMid: '#FF8256',
+      btnBot: '#E24A24',
+      btnLip: '#A62B0E',
+      btnText: '#3C1004',
+      trailBase: '#FFE5D0',
+      trailAccent: '#6CE89E',
+      trailRim: '#F57A52'
+    },
+    science: {
+      name: '奇妙科学湾',
+      shortName: '自然大发现',
+      accent: '#22E2EC',
+      accentBright: '#DCFFFF',
+      accentDeep: '#1A74B8',
+      glow: 'rgba(34, 226, 236, 0.62)',
+      glassDarkTop: 'rgba(36, 126, 202, 0.94)',
+      glassDarkBot: 'rgba(22, 86, 156, 0.97)',
+      plaqueLip: '#124B92',
+      glassLightTint: 'rgba(46, 228, 238, 0.28)',
+      rimStart: '#F2FFFF',
+      rimMid: '#68F2F8',
+      rimEnd: '#FFE268',
+      btnTop: '#CCFDFF',
+      btnMid: '#2AD6E4',
+      btnBot: '#0F92AC',
+      btnLip: '#086076',
+      btnText: '#052936',
+      trailBase: '#D6FAFF',
+      trailAccent: '#FFE258',
+      trailRim: '#2EC4D6'
+    },
+    logic: {
+      name: '脑力玩具城',
+      shortName: '动脑找规律',
+      accent: '#FFD038',
+      accentBright: '#FFF8CE',
+      accentDeep: '#6A4BD4',
+      glow: 'rgba(255, 208, 56, 0.62)',
+      glassDarkTop: 'rgba(124, 88, 218, 0.94)',
+      glassDarkBot: 'rgba(88, 58, 174, 0.97)',
+      plaqueLip: '#4C2E9E',
+      glassLightTint: 'rgba(255, 214, 74, 0.28)',
+      rimStart: '#FFFCE4',
+      rimMid: '#FFDA4E',
+      rimEnd: '#B494FF',
+      btnTop: '#FFF5A6',
+      btnMid: '#FFCA34',
+      btnBot: '#E48C10',
+      btnLip: '#A45C06',
+      btnText: '#361904',
+      trailBase: '#FFF1B8',
+      trailAccent: '#5CEEFF',
+      trailRim: '#F2B22E'
+    },
+    art: {
+      name: '彩虹音画岛',
+      shortName: '唱歌与画画',
+      accent: '#FF6EBE',
+      accentBright: '#FFE8F6',
+      accentDeep: '#A842B8',
+      glow: 'rgba(255, 110, 190, 0.62)',
+      glassDarkTop: 'rgba(186, 76, 192, 0.94)',
+      glassDarkBot: 'rgba(138, 50, 152, 0.97)',
+      plaqueLip: '#822694',
+      glassLightTint: 'rgba(255, 126, 198, 0.28)',
+      rimStart: '#FFF4FC',
+      rimMid: '#FF9AD2',
+      rimEnd: '#FFE26A',
+      btnTop: '#FFDDF2',
+      btnMid: '#FF74BE',
+      btnBot: '#D8388E',
+      btnLip: '#9A1C60',
+      btnText: '#3A0824',
+      trailBase: '#FFE2F2',
+      trailAccent: '#78F0FF',
+      trailRim: '#F274B6'
+    },
+    all: {
+      name: '派对中心岛',
+      shortName: '全科欢乐闯',
+      accent: '#FFDC38',
+      accentBright: '#FFF9D4',
+      accentDeep: '#5660D8',
+      glow: 'rgba(255, 220, 56, 0.66)',
+      glassDarkTop: 'rgba(92, 104, 224, 0.94)',
+      glassDarkBot: 'rgba(62, 72, 182, 0.97)',
+      plaqueLip: '#3840A8',
+      glassLightTint: 'rgba(255, 220, 68, 0.30)',
+      rimStart: '#FFFDE6',
+      rimMid: '#FFDE4E',
+      rimEnd: '#FF86BC',
+      btnTop: '#FFF698',
+      btnMid: '#FFCE2C',
+      btnBot: '#EE8E10',
+      btnLip: '#B05C04',
+      btnText: '#381904',
+      trailBase: '#FFF3B8',
+      trailAccent: '#6CEEFF',
+      trailRim: '#F5B82E'
+    }
+  };
+
   function getSubjectTheme(subjectId) {
-    return SUBJECT_THEMES[subjectId] || SUBJECT_THEMES[activeSubjectId] || SUBJECT_THEMES.all;
+    const key = SUBJECT_THEMES[subjectId] ? subjectId : SUBJECT_THEMES[activeSubjectId] ? activeSubjectId : 'all';
+    const base = SUBJECT_THEMES[key] || SUBJECT_THEMES.all;
+    if (!isEggyStyle()) return base;
+    return {
+      ...base,
+      ...(EGGY_SUBJECT_THEMES[key] || EGGY_SUBJECT_THEMES.all)
+    };
   }
 
   function setActiveSubject(subjectId) {
@@ -295,10 +513,87 @@
   }
 
   /**
-   * 在面板/顶栏内部绘制极其克制细腻的科目专属鎏金暗纹，一眼区分当前科目氛围
+   * 胖乎乎 3D 软糖圆角五角星（二次贝塞尔圆润星尖，彻底告别生硬刺角多边形感）
+   */
+  function drawRoundedFiveStar(ctx, cx, cy, outerR, innerR) {
+    const ir = innerR || outerR * 0.54;
+    const pts = [];
+    for (let i = 0; i < 10; i++) {
+      const a = (Math.PI * 0.2) * i - Math.PI * 0.5;
+      const rad = i % 2 === 0 ? outerR * 1.08 : ir;
+      pts.push([cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]);
+    }
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const p0 = pts[i];
+      const p1 = pts[(i + 1) % 10];
+      const mx = (p0[0] + p1[0]) * 0.5;
+      const my = (p0[1] + p1[1]) * 0.5;
+      if (i === 0) {
+        const prev = pts[9];
+        ctx.moveTo((prev[0] + p0[0]) * 0.5, (prev[1] + p0[1]) * 0.5);
+      }
+      ctx.quadraticCurveTo(p0[0], p0[1], mx, my);
+    }
+    ctx.closePath();
+  }
+
+  /**
+   * 在面板/顶栏内部绘制科目氛围底纹（蛋仔模式下为 60fps 流动糖果斜纹 + 上下呼吸漂浮的软糖星与泡泡）
    */
   function drawSubjectPattern(ctx, x, y, w, h, subjectId, alpha = 0.12) {
     const th = getSubjectTheme(subjectId);
+    if (isEggyStyle()) {
+      ctx.save();
+      roundRectPath(ctx, x + 1, y + 1, Math.max(2, w - 2), Math.max(2, h - 2), 16);
+      ctx.clip();
+
+      // 1. 柔和流动斜向冰激凌彩带纹
+      ctx.globalAlpha = Math.min(0.16, alpha * 0.9);
+      ctx.fillStyle = '#FFFFFF';
+      const drift = (uiClock * 12) % 44;
+      for (let sx = x - h - 44 + drift; sx < x + w + 44; sx += 44) {
+        ctx.beginPath();
+        ctx.moveTo(sx, y + h);
+        ctx.lineTo(sx + h * 0.65, y);
+        ctx.lineTo(sx + h * 0.65 + 15, y);
+        ctx.lineTo(sx + 15, y + h);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 2. 60fps 轻盈呼吸跳动的胖五角星与透明泡泡
+      ctx.globalAlpha = Math.min(0.36, alpha * 1.85);
+      const colors = ['#FFE44D', '#FF88C4', '#64EAFF', '#72F5AE'];
+      const step = 42;
+      for (let px = x + 22; px < x + w - 10; px += step) {
+        const idx = Math.floor((px - x) / step);
+        const bob = Math.sin(uiClock * 2.4 + idx * 1.3) * 3.2;
+        const py = y + (idx % 2 === 0 ? h * 0.30 : h * 0.70) + bob;
+        const col = colors[idx % colors.length];
+        if (idx % 2 === 0) {
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(Math.sin(uiClock * 1.5 + idx) * 0.22);
+          ctx.fillStyle = col;
+          drawRoundedFiveStar(ctx, 0, 0, 5.8, 3.1);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(px, py, 4.6, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.arc(px - 1.5, py - 1.5, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+      return;
+    }
     ctx.save();
     roundRectPath(ctx, x + 1, y + 1, Math.max(2, w - 2), Math.max(2, h - 2), 12);
     ctx.clip();
@@ -403,15 +698,77 @@
   function drawWoodPlaque(ctx, x, y, w, h, r = 14, opts = {}) {
     const pressed = Boolean(opts.pressed);
     const th = getSubjectTheme(opts.subject);
-    const py = pressed ? y + 1.4 : y;
+    const eggy = isEggyStyle();
+    const rad = eggy ? Math.min(h * 0.5, r * 1.24) : r;
+    const py = pressed ? y + (eggy ? 2.2 : 1.4) : y;
 
     ctx.save();
     if (pressed) {
       const cx = x + w * 0.5;
       const cy = py + h * 0.5;
       ctx.translate(cx, cy);
-      ctx.scale(0.978, 0.978);
+      ctx.scale(eggy ? 0.968 : 0.978, eggy ? 0.968 : 0.978);
       ctx.translate(-cx, -cy);
+    }
+
+    if (eggy) {
+      // 1. 潮玩模切贴纸白边光晕 + 3D 彩色软胶厚底
+      if (!pressed) {
+        roundRectPath(ctx, x - 1, py - 0.5, w + 2, h + 3.8, rad + 1);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
+        ctx.fill();
+        roundRectPath(ctx, x, py + 2.8, w, h, rad);
+        ctx.fillStyle = th.plaqueLip || 'rgba(34, 42, 118, 0.78)';
+        ctx.fill();
+      }
+      // 2. 饱满果冻渐变胶体
+      roundRectPath(ctx, x, py, w, h, rad);
+      const grad = ctx.createLinearGradient(x, py, x, py + h);
+      grad.addColorStop(0, th.glassDarkTop);
+      grad.addColorStop(1, th.glassDarkBot);
+      ctx.fillStyle = grad;
+      ctx.shadowColor = 'rgba(24, 34, 96, 0.22)';
+      ctx.shadowBlur = pressed ? 4 : 11;
+      ctx.shadowOffsetY = pressed ? 1 : 3.5;
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+
+      // 3. 弧形果冻顶面高光 + 双水滴反光点
+      if (h >= 20) {
+        ctx.save();
+        roundRectPath(ctx, x + 3, py + 1.8, Math.max(4, w - 6), Math.max(3, h * 0.38), Math.max(3, rad - 2));
+        const sheen = ctx.createLinearGradient(x, py + 1.5, x, py + h * 0.42);
+        sheen.addColorStop(0, 'rgba(255, 255, 255, 0.38)');
+        sheen.addColorStop(1, 'rgba(255, 255, 255, 0.02)');
+        ctx.fillStyle = sheen;
+        ctx.fill();
+        if (w >= 44) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+          ctx.beginPath();
+          ctx.ellipse(x + Math.min(12, rad * 0.72), py + 5.2, 3.8, 1.7, -0.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      if (w >= 110 && h >= 30 && !opts.noPattern) {
+        drawSubjectPattern(ctx, x, py, w, h, th.id, 0.16);
+      }
+
+      // 4. 蛋仔奶油亮色包边 + 内圈软缝线
+      roundRectPath(ctx, x, py, w, h, rad);
+      ctx.lineWidth = 2.0;
+      ctx.strokeStyle = th.rimMid || '#FFE258';
+      ctx.stroke();
+
+      if (w >= 40 && h >= 24) {
+        roundRectPath(ctx, x + 2.4, py + 2.4, w - 4.8, h - 4.8, Math.max(2, rad - 2.4));
+        ctx.lineWidth = 1.0;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.40)';
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
     }
 
     // 柔和弥散悬浮阴影（彻底取消厚重粗黑木块底棱）
@@ -483,6 +840,99 @@
    */
   function drawParchmentPanel(ctx, x, y, w, h, r = 18, opts = {}) {
     const th = getSubjectTheme(opts.subject);
+    if (isEggyStyle()) {
+      const rad = Math.min(30, r * 1.28);
+      ctx.save();
+      // 1. 模切纯白贴纸厚外廓 + 3D 焦糖奶黄立体底座
+      roundRectPath(ctx, x - 2, y - 1.5, w + 4, h + 7, rad + 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.shadowColor = 'rgba(32, 48, 122, 0.22)';
+      ctx.shadowBlur = 20;
+      ctx.shadowOffsetY = 6;
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+
+      roundRectPath(ctx, x, y + 4.2, w, h, rad);
+      ctx.fillStyle = th.btnLip || '#E09224';
+      ctx.fill();
+
+      // 2. 棉花糖奶油白面板主体
+      roundRectPath(ctx, x, y, w, h, rad);
+      const grad = ctx.createLinearGradient(x, y, x, y + h);
+      grad.addColorStop(0, '#FFFFFF');
+      grad.addColorStop(0.68, '#FFFDF5');
+      grad.addColorStop(1, '#FFF3DF');
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // 3. 顶部冰淇淋蓬蓬遮阳棚柔彩条纹头带
+      ctx.save();
+      roundRectPath(ctx, x, y, w, h, rad);
+      ctx.clip();
+      const headH = Math.min(76, h * 0.45);
+      const aura = ctx.createLinearGradient(x, y, x, y + headH);
+      aura.addColorStop(0, th.glassLightTint || 'rgba(255, 222, 82, 0.30)');
+      aura.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = aura;
+      ctx.fillRect(x, y, w, headH);
+
+      if (h >= 120 && w >= 180) {
+        // 大弹窗顶部甜品屋波浪奶油花边
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
+        const scallopW = 28;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        for (let sx = x; sx < x + w + scallopW; sx += scallopW) {
+          ctx.arc(sx + scallopW * 0.5, y + 4, scallopW * 0.5, Math.PI, 0, true);
+        }
+        ctx.lineTo(x + w, y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      if (w >= 160 && h >= 72 && !opts.noPattern) {
+        drawSubjectPattern(ctx, x, y, w, Math.min(82, h), th.id, 0.17);
+      }
+
+      // 4. Q弹双层糖果描边 + 内圈可爱虚线缝线（仿毛绒潮玩吊牌质感）
+      roundRectPath(ctx, x, y, w, h, rad);
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = th.accent || '#FFCA2E';
+      ctx.stroke();
+
+      if (w >= 84 && h >= 52) {
+        ctx.save();
+        roundRectPath(ctx, x + 5.5, y + 5.5, w - 11, h - 11, Math.max(4, rad - 5));
+        ctx.lineWidth = 1.3;
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = 'rgba(245, 178, 66, 0.55)';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 5. 四角立体高光胖五角糖果星铆钉
+      if (w >= 120 && h >= 64) {
+        const ci = 13;
+        const corners = [
+          [x + ci, y + ci, '#FFC828'],
+          [x + w - ci, y + ci, '#FF76B6'],
+          [x + ci, y + h - ci, '#3ECEFF'],
+          [x + w - ci, y + h - ci, '#48E49A']
+        ];
+        for (const [cx, cy, col] of corners) {
+          ctx.fillStyle = col;
+          drawRoundedFiveStar(ctx, cx, cy, 5.2, 2.8);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+          ctx.beginPath();
+          ctx.arc(cx - 1.3, cy - 1.3, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+      return;
+    }
     ctx.save();
 
     roundRectPath(ctx, x, y, w, h, r);
@@ -561,16 +1011,110 @@
   function drawGoldButton(ctx, x, y, w, h, label, opts = {}) {
     const pressed = Boolean(opts.pressed);
     const th = getSubjectTheme(opts.subject);
-    const py = pressed ? y + 1.6 : y;
-    const rad = opts.r || Math.min(14, h * 0.45);
+    const eggy = isEggyStyle();
+    const displayLabel = opts.rawLabel ? String(label == null ? '' : label) : t(label);
+    const py = pressed ? y + (eggy ? 2.4 : 1.6) : y;
+    const rad = eggy ? Math.min(h * 0.5, (opts.r || 14) * 1.28) : (opts.r || Math.min(14, h * 0.45));
     ctx.save();
 
     if (pressed) {
       const cx = x + w * 0.5;
       const cy = py + h * 0.5;
       ctx.translate(cx, cy);
-      ctx.scale(0.976, 0.976);
+      ctx.scale(eggy ? 0.965 : 0.976, eggy ? 0.965 : 0.976);
       ctx.translate(-cx, -cy);
+    }
+
+    if (eggy) {
+      // 蛋仔派对 3D 盲盒果冻按钮：模切白贴纸外圈 + 3D 挤压底座 + 动态流光扫掠 + 双果冻水滴高光
+      const lipColor = opts.secondary
+        ? '#9AB8E2'
+        : opts.themed
+        ? (th.btnLip || '#B25C04')
+        : '#D47206';
+      if (!pressed) {
+        roundRectPath(ctx, x - 1.2, py - 0.8, w + 2.4, h + 4.8, rad + 1.2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.90)';
+        ctx.fill();
+        roundRectPath(ctx, x, py + 3.4, w, h, rad);
+        ctx.fillStyle = lipColor;
+        ctx.fill();
+      }
+
+      roundRectPath(ctx, x, py, w, h, rad);
+      const grad = ctx.createLinearGradient(x, py, x, py + h);
+      if (opts.secondary) {
+        grad.addColorStop(0, '#FFFFFF');
+        grad.addColorStop(0.62, '#F2F8FF');
+        grad.addColorStop(1, '#DCEBFF');
+      } else if (opts.themed) {
+        grad.addColorStop(0, th.btnTop);
+        grad.addColorStop(0.46, th.btnMid);
+        grad.addColorStop(1, th.btnBot);
+      } else {
+        grad.addColorStop(0, '#FFF78E');
+        grad.addColorStop(0.45, '#FFD228');
+        grad.addColorStop(1, '#F59612');
+      }
+      ctx.fillStyle = grad;
+      ctx.shadowColor = opts.secondary ? 'rgba(28, 44, 108, 0.14)' : 'rgba(245, 152, 18, 0.36)';
+      ctx.shadowBlur = pressed ? 4 : 11;
+      ctx.shadowOffsetY = pressed ? 1 : 3.5;
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+
+      // 主按钮 60fps 斜向糖衣流光扫掠（赋予按钮鲜活动画呼吸感）
+      if (!opts.secondary && !pressed && w >= 66) {
+        ctx.save();
+        roundRectPath(ctx, x + 1, py + 1, w - 2, h - 2, Math.max(2, rad - 1));
+        ctx.clip();
+        const phase = ((uiClock * 0.48) % 2.2) - 0.55;
+        const sx = x + w * phase;
+        const sheen = ctx.createLinearGradient(sx - 22, py, sx + 22, py + h);
+        sheen.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        sheen.addColorStop(0.5, 'rgba(255, 255, 255, 0.44)');
+        sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(x, py, w, h);
+        ctx.restore();
+      }
+
+      // 顶部圆润果冻曲面高光罩
+      roundRectPath(ctx, x + 4, py + 2.0, Math.max(6, w - 8), Math.max(3, h * 0.36), Math.max(2, rad - 3));
+      const cap = ctx.createLinearGradient(x, py + 1.8, x, py + h * 0.40);
+      cap.addColorStop(0, 'rgba(255, 255, 255, 0.82)');
+      cap.addColorStop(1, 'rgba(255, 255, 255, 0.04)');
+      ctx.fillStyle = cap;
+      ctx.fill();
+
+      // 左上角标志性卡通双水滴高光豆（一长一圆）
+      if (w >= 52 && h >= 24) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        const hx = x + Math.min(13, rad * 0.72);
+        ctx.beginPath();
+        ctx.ellipse(hx, py + 6.2, 4.6, 2.1, -0.34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(hx + 6.5, py + 5.2, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      roundRectPath(ctx, x, py, w, h, rad);
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = opts.secondary ? '#5C7CB4' : '#683608';
+      ctx.stroke();
+
+      ctx.font = `800 ${opts.fontSize || 13.5}px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (!opts.secondary) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
+        ctx.fillText(displayLabel, x + w * 0.5, py + h * 0.5 + 1.0);
+      }
+      ctx.fillStyle = opts.secondary ? '#243260' : opts.themed ? th.btnText : '#3C1B04';
+      ctx.fillText(displayLabel, x + w * 0.5, py + h * 0.5);
+      ctx.restore();
+      return;
     }
 
     roundRectPath(ctx, x, py, w, h, rad);
@@ -639,7 +1183,111 @@
       ctx.fillText(label, x + w * 0.5, py + h * 0.5 + 1.0);
     }
     ctx.fillStyle = opts.secondary ? '#2D2844' : opts.themed ? th.btnText : '#2B1704';
-    ctx.fillText(label, x + w * 0.5, py + h * 0.5);
+    ctx.fillText(displayLabel, x + w * 0.5, py + h * 0.5);
+    ctx.restore();
+  }
+
+  /**
+   * 一键切换「蛋仔派对版 <-> 水墨绘本版」高辨识度胶囊开关按钮
+   * - 当前在绘本版时：呈现明快蛋仔黄+粉萌蛋仔小脸徽章，提示一键切到「蛋仔版」
+   * - 当前在蛋仔版时：呈现深邃星空蓝金+四芒星徽章，提示一键切回「绘本版」
+   */
+  function drawStyleToggleButton(ctx, x, y, w, h, opts = {}) {
+    const eggy = isEggyStyle();
+    const pressed = Boolean(opts.pressed);
+    const py = pressed ? y + 1.8 : y;
+    const rad = h * 0.5;
+    ctx.save();
+    if (pressed) {
+      const cx = x + w * 0.5;
+      const cy = py + h * 0.5;
+      ctx.translate(cx, cy);
+      ctx.scale(0.965, 0.965);
+      ctx.translate(-cx, -cy);
+    }
+
+    if (!eggy) {
+      // 绘本版下展示醒目的「蛋仔版」切换胶囊（吸引低龄宝贝/家长一眼发现）
+      if (!pressed) {
+        roundRectPath(ctx, x, py + 2.2, w, h, rad);
+        ctx.fillStyle = '#C9720C';
+        ctx.fill();
+      }
+      roundRectPath(ctx, x, py, w, h, rad);
+      const g = ctx.createLinearGradient(x, py, x + w, py + h);
+      g.addColorStop(0, '#FFF275');
+      g.addColorStop(0.55, '#FFD034');
+      g.addColorStop(1, '#FF94B8');
+      ctx.fillStyle = g;
+      ctx.shadowColor = 'rgba(255, 204, 52, 0.45)';
+      ctx.shadowBlur = 10;
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = '#4A2608';
+      ctx.stroke();
+
+      // 左侧迷你Q萌蛋仔小脸图标
+      const ix = x + 13;
+      const iy = py + h * 0.5 + 0.5;
+      ctx.fillStyle = '#FFE44D';
+      ctx.strokeStyle = '#3B2008';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(ix, iy, 7.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // 头顶小呆毛
+      ctx.beginPath();
+      ctx.arc(ix, iy - 9.2, 2.0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // 豆豆眼与腮红
+      ctx.fillStyle = '#2B1606';
+      ctx.beginPath();
+      ctx.arc(ix - 2.6, iy - 0.5, 1.2, 0, Math.PI * 2);
+      ctx.arc(ix + 2.6, iy - 0.5, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FF6E98';
+      ctx.beginPath();
+      ctx.arc(ix - 4.4, iy + 1.8, 1.4, 0, Math.PI * 2);
+      ctx.arc(ix + 4.4, iy + 1.8, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = `800 ${opts.fontSize || 10.5}px "PingFang SC", sans-serif`;
+      ctx.fillStyle = '#361804';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(opts.label || '蛋仔版', x + 24, py + h * 0.5 + 0.5);
+    } else {
+      // 蛋仔版下展示「绘本版」切换胶囊
+      if (!pressed) {
+        roundRectPath(ctx, x, py + 2.2, w, h, rad);
+        ctx.fillStyle = 'rgba(14, 16, 44, 0.55)';
+        ctx.fill();
+      }
+      roundRectPath(ctx, x, py, w, h, rad);
+      const g = ctx.createLinearGradient(x, py, x + w, py + h);
+      g.addColorStop(0, '#2B255A');
+      g.addColorStop(1, '#183C5E');
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = '#FFE082';
+      ctx.stroke();
+
+      const ix = x + 13;
+      const iy = py + h * 0.5;
+      ctx.fillStyle = '#FFE48E';
+      drawFourPointStar(ctx, ix, iy, 6.8, 2.4);
+      ctx.fill();
+
+      ctx.font = `700 ${opts.fontSize || 10.5}px "PingFang SC", sans-serif`;
+      ctx.fillStyle = '#FFF6DC';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(opts.label || '绘本版', x + 23, py + h * 0.5 + 0.5);
+    }
     ctx.restore();
   }
 
@@ -1421,18 +2069,42 @@
     roundRectPath(ctx, x, y, w, h, roundRadius);
     ctx.clip();
 
-    // 柔和魔法星夜渐变底衬
-    const bg = ctx.createLinearGradient(x, y, x, y + h);
-    bg.addColorStop(0, th.glassDarkTop || '#282048');
-    bg.addColorStop(1, th.accentDeep || '#16122C');
-    ctx.fillStyle = bg;
-    ctx.fillRect(x, y, w, h);
+    // 柔和魔法星夜底衬（蛋仔模式切换为明快晴空旋转彩虹芒线头像框底衬）
+    if (isEggyStyle()) {
+      const bg = ctx.createLinearGradient(x, y, x, y + h);
+      bg.addColorStop(0, '#5AD2FF');
+      bg.addColorStop(0.58, '#B2F0FF');
+      bg.addColorStop(1, '#FFE6F4');
+      ctx.fillStyle = bg;
+      ctx.fillRect(x, y, w, h);
 
-    const halo = ctx.createRadialGradient(x + w * 0.5, y + h * 0.45, 2, x + w * 0.5, y + h * 0.45, w * 0.62);
-    halo.addColorStop(0, th.glow || 'rgba(255, 220, 128, 0.45)');
-    halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = halo;
-    ctx.fillRect(x, y, w, h);
+      ctx.save();
+      ctx.translate(x + w * 0.5, y + h * 0.52);
+      ctx.rotate(uiClock * 0.35);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.26)';
+      for (let i = 0; i < 8; i++) {
+        ctx.rotate(Math.PI * 0.25);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-4, -w);
+        ctx.lineTo(4, -w);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    } else {
+      const bg = ctx.createLinearGradient(x, y, x, y + h);
+      bg.addColorStop(0, th.glassDarkTop || '#282048');
+      bg.addColorStop(1, th.accentDeep || '#16122C');
+      ctx.fillStyle = bg;
+      ctx.fillRect(x, y, w, h);
+
+      const halo = ctx.createRadialGradient(x + w * 0.5, y + h * 0.45, 2, x + w * 0.5, y + h * 0.45, w * 0.62);
+      halo.addColorStop(0, th.glow || 'rgba(255, 220, 128, 0.45)');
+      halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(x, y, w, h);
+    }
 
     // 临时保存骨骼实例世界坐标，缩放到头像框半身特写后立即无损还原
     const prevX = mageRig.x;
@@ -1466,6 +2138,35 @@
    * 绘制角色周身 60fps 六芒圣光护盾结界（使用「圣光护盾符」期间实时守护显示）
    */
   function drawSacredShieldBarrier(ctx, cx, cy, r) {
+    const tClock = uiClock;
+    if (isEggyStyle()) {
+      // 蛋仔模式：Q弹七彩肥皂泡泡保护罩
+      ctx.save();
+      ctx.translate(cx, cy);
+      const pulse = 1 + Math.sin(tClock * 5.2) * 0.05;
+      ctx.scale(pulse, pulse);
+      const g = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r * 1.05);
+      g.addColorStop(0, 'rgba(255, 255, 255, 0.15)');
+      g.addColorStop(0.65, 'rgba(110, 228, 255, 0.20)');
+      g.addColorStop(0.88, 'rgba(255, 146, 206, 0.34)');
+      g.addColorStop(1, 'rgba(255, 230, 102, 0.45)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // 泡泡月牙反光
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 3.0;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.78, Math.PI * 1.12, Math.PI * 1.42);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
     const t = uiClock;
     ctx.save();
     ctx.translate(cx, cy);
@@ -1660,6 +2361,11 @@
 
   const exported = {
     SUBJECT_THEMES,
+    EGGY_SUBJECT_THEMES,
+    getUiStyle,
+    setUiStyle,
+    isEggyStyle,
+    t,
     getSubjectTheme,
     setActiveSubject,
     getActiveSubject,
@@ -1667,6 +2373,7 @@
     roundRectPath,
     createGoldRimGradient,
     drawFourPointStar,
+    drawRoundedFiveStar,
     drawSubjectPattern,
     traceSubjectNodePath,
     drawSubjectPill,
@@ -1674,6 +2381,7 @@
     drawWoodPlaque,
     drawParchmentPanel,
     drawGoldButton,
+    drawStyleToggleButton,
     drawRuneStoneButton,
     drawMagicItemArt,
     drawDynamicMagePortrait,

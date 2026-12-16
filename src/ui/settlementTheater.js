@@ -50,7 +50,7 @@
     ctx.fillStyle = '#321F13';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillText(isFail ? tx.failTitle : data.title || '试炼圆满完成！', W * 0.5, py + 16);
+    ctx.fillText(ui.t(isFail ? tx.failTitle : data.title || '试炼圆满完成！'), W * 0.5, py + 16);
 
     // ====== 小剧场舞台 ======
     const sx = px + 14;
@@ -63,6 +63,10 @@
     if (isFail) {
       bg.addColorStop(0, '#DCE3E8');
       bg.addColorStop(1, '#B9C7CF');
+    } else if (ui.isEggyStyle && ui.isEggyStyle()) {
+      bg.addColorStop(0, '#80DCFF');
+      bg.addColorStop(0.65, '#CCF4FF');
+      bg.addColorStop(1, '#FFF3B0');
     } else {
       bg.addColorStop(0, th.kind === 'three' ? '#FFF1C4' : '#F6E7C2');
       bg.addColorStop(1, '#D9C08E');
@@ -230,7 +234,7 @@
       ctx.fillStyle = '#7A4A12';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'top';
-      ctx.fillText(fmt(tx.bestiaryCard, { boss: data.bossName || m.settleBoss.name }), sx + sw - 8, sy + sh - 18);
+      ctx.fillText(ui.t(fmt(tx.bestiaryCard, { boss: ui.t(data.bossName || m.settleBoss.name) })), sx + sw - 8, sy + sh - 18);
       ctx.restore();
     }
 
@@ -278,7 +282,7 @@
     // 鼓励语（净化小远征连续净化达标时改为猫头鹰鼓励）
     const exp = data.expedition || null;
     const owlLine = exp && exp.owl ? exp.owl.line : '';
-    const lineText = owlLine ? `猫头鹰：${owlLine}` : th.line;
+    const lineText = ui.t(owlLine ? `猫头鹰：${owlLine}` : th.line);
     const lineIn = isFail ? tl.failLineIn : tl.lineFadeIn;
     if (t >= lineIn && lineText) {
       ctx.save();
@@ -315,7 +319,7 @@
     ctx.fillStyle = '#4A3020';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
-    ctx.fillText(`${tx.xpLabel} · ${rk.title}`, barX, y0 + 12);
+    ctx.fillText(`${ui.t(tx.xpLabel)} · ${rk.title}`, barX, y0 + 12);
     ctx.textAlign = 'right';
     ctx.fillStyle = '#8A5A1E';
     ctx.fillText(`+${Math.round(animXp - th.xpPrev)} XP`, barX + barW, y0 + 12);
@@ -332,7 +336,7 @@
       ctx.fillStyle = '#B8741A';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      ctx.fillText(fmt(tx.rankUp, { title: res.rankUp.title }), W * 0.5, y0);
+      ctx.fillText(ui.t(fmt(tx.rankUp, { title: res.rankUp.title })), W * 0.5, y0);
       y0 += 18;
     }
     }
@@ -346,9 +350,9 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       if (exp) {
-        ctx.fillText(`净化 ${exp.purified} 只迷雾小精灵  ·  真言碎片 +${exp.shards}`, W * 0.5, y0);
+        ctx.fillText(ui.t(`净化 ${exp.purified} 只迷雾小精灵  ·  真言碎片 +${exp.shards}`), W * 0.5, y0);
       } else {
-        ctx.fillText(`得分 ${data.score}  ·  答对 ${data.correctCount}  ·  最高连击 ${data.maxCombo}  ·  +${coinsGain} 水晶`, W * 0.5, y0);
+        ctx.fillText(ui.t(`得分 ${data.score}  ·  答对 ${data.correctCount}  ·  最高连击 ${data.maxCombo}  ·  +${coinsGain} 水晶`), W * 0.5, y0);
       }
       let extra = '';
       if (exp) {
@@ -368,13 +372,12 @@
       if (extra) {
         ctx.fillStyle = '#3F8A55';
         ctx.font = '900 11px "Songti SC", "PingFang SC", serif';
-        ctx.fillText(extra, W * 0.5, y0 + 17);
+        ctx.fillText(ui.t(extra), W * 0.5, y0 + 17);
       }
-      // 一星/二星/三星通关均显示「下一关预告」，给孩子继续探索的好奇心
       if (th.nextPreview) {
         ctx.fillStyle = '#7A4A12';
         ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
-        ctx.fillText(th.nextPreview.slice(0, 28), W * 0.5, y0 + (extra ? 33 : 17));
+        ctx.fillText(ui.t(th.nextPreview).slice(0, 28), W * 0.5, y0 + (extra ? 33 : 17));
       }
       ctx.restore();
     }

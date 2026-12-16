@@ -296,45 +296,86 @@
         this._drawSparkle(ctx, p.x, p.y - 4, 3 + tw * 2.5, 0.35 + tw * 0.5);
       }
 
-      // 4. 今日迷雾小径
+      // 4. 今日迷雾小径 / 蛋仔惊喜盲盒
       const fs = plan.fogSpot;
       const fp = this._pt(fs.rx, fs.ry, wf);
       const done = this.app.storage.getDailyExplore().fogDone;
+      const isEggy = ui.isEggyStyle && ui.isEggyStyle();
       ctx.save();
-      ctx.globalAlpha = done ? 0.35 : 0.8;
-      for (let k = 0; k < 3; k++) {
-        const a = t * (0.6 + k * 0.25) + k * 2.1;
-        const mx = fp.x + Math.cos(a) * 9;
-        const my = fp.y + Math.sin(a) * 4;
-        const mg = ctx.createRadialGradient(mx, my, 2, mx, my, 26 - k * 4);
-        mg.addColorStop(0, 'rgba(236, 240, 250, 0.85)');
-        mg.addColorStop(1, 'rgba(236, 240, 250, 0)');
-        ctx.fillStyle = mg;
+      if (isEggy) {
+        const hop = done ? 0 : Math.abs(Math.sin(t * 3.8)) * 4.5;
+        ctx.globalAlpha = done ? 0.55 : 1;
+        ctx.fillStyle = 'rgba(42, 72, 138, 0.22)';
         ctx.beginPath();
-        ctx.ellipse(mx, my, 26 - k * 4, (26 - k * 4) * 0.55, 0, 0, Math.PI * 2);
+        ctx.ellipse(fp.x, fp.y + 8, 15, 6, 0, 0, Math.PI * 2);
         ctx.fill();
-      }
-      if (!done) {
-        ctx.strokeStyle = 'rgba(160, 140, 220, 0.75)';
-        ctx.lineWidth = 1.6;
-        ctx.setLineDash([4, 4]);
-        ctx.lineDashOffset = -t * 18;
-        ctx.beginPath();
-        ctx.ellipse(fp.x, fp.y, 22, 10, 0, 0, Math.PI * 2);
+
+        ctx.save();
+        ctx.translate(fp.x, fp.y - hop);
+        ctx.rotate(done ? 0 : Math.sin(t * 4.5) * 0.08);
+        ui.roundRectPath(ctx, -12, -10, 24, 18, 5);
+        ctx.fillStyle = done ? '#B8C4D8' : '#FFE04A';
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 2;
+        ctx.fill();
         ctx.stroke();
-        ctx.setLineDash([]);
+        // 丝带十字与蝴蝶结
+        ctx.fillStyle = done ? '#8A96AC' : '#FF66A2';
+        ctx.fillRect(-2.5, -10, 5, 18);
+        ui.roundRectPath(ctx, -13.5, -13, 27, 6, 3);
+        ctx.fill();
+        ctx.stroke();
+        if (!done) {
+          ctx.beginPath();
+          ctx.ellipse(-5, -15, 5, 3, -0.35, 0, Math.PI * 2);
+          ctx.ellipse(5, -15, 5, 3, 0.35, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else {
+        ctx.globalAlpha = done ? 0.35 : 0.8;
+        for (let k = 0; k < 3; k++) {
+          const a = t * (0.6 + k * 0.25) + k * 2.1;
+          const mx = fp.x + Math.cos(a) * 9;
+          const my = fp.y + Math.sin(a) * 4;
+          const mg = ctx.createRadialGradient(mx, my, 2, mx, my, 26 - k * 4);
+          mg.addColorStop(0, 'rgba(236, 240, 250, 0.85)');
+          mg.addColorStop(1, 'rgba(236, 240, 250, 0)');
+          ctx.fillStyle = mg;
+          ctx.beginPath();
+          ctx.ellipse(mx, my, 26 - k * 4, (26 - k * 4) * 0.55, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (!done) {
+          ctx.strokeStyle = 'rgba(160, 140, 220, 0.75)';
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([4, 4]);
+          ctx.lineDashOffset = -t * 18;
+          ctx.beginPath();
+          ctx.ellipse(fp.x, fp.y, 22, 10, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
       }
       ctx.globalAlpha = 1;
-      const tag = done ? EXPLORE.texts.fogDoneTag : EXPLORE.texts.fogTag;
-      ctx.font = '900 9.5px "Songti SC", "PingFang SC", serif';
+      const tag = done
+        ? (isEggy ? '已拆盲盒' : EXPLORE.texts.fogDoneTag)
+        : (isEggy ? '惊喜盲盒' : EXPLORE.texts.fogTag);
+      ctx.font = isEggy ? '800 9.5px "PingFang SC", sans-serif' : '900 9.5px "Songti SC", "PingFang SC", serif';
       const tagW = ctx.measureText(tag).width + 14;
-      ui.roundRectPath(ctx, fp.x - tagW * 0.5, fp.y - 30 + Math.sin(t * 2.2) * 2, tagW, 16, 8);
-      ctx.fillStyle = done ? 'rgba(80, 70, 60, 0.7)' : 'rgba(86, 66, 140, 0.9)';
+      ui.roundRectPath(ctx, fp.x - tagW * 0.5, fp.y - 33 + Math.sin(t * 2.2) * 2, tagW, 16, 8);
+      ctx.fillStyle = done ? 'rgba(80, 70, 60, 0.7)' : (isEggy ? '#FF629A' : 'rgba(86, 66, 140, 0.9)');
       ctx.fill();
-      ctx.fillStyle = '#FFF8E8';
+      if (isEggy) {
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#FFFDF5';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(tag, fp.x, fp.y - 22 + Math.sin(t * 2.2) * 2);
+      ctx.fillText(tag, fp.x, fp.y - 25 + Math.sin(t * 2.2) * 2);
       ctx.restore();
     }
 
@@ -443,10 +484,10 @@
       ctx.fillStyle = '#3A2650';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      ctx.fillText(fe.spot.name, W * 0.5, py + 14);
+      ctx.fillText(ui.isEggyStyle && ui.isEggyStyle() ? '派对岛惊喜盲盒问答' : fe.spot.name, W * 0.5, py + 14);
       ctx.font = '700 10.5px "PingFang SC", sans-serif';
       ctx.fillStyle = '#6A5A80';
-      ctx.fillText(tx.fogSubtitle, W * 0.5, py + 38);
+      ctx.fillText(ui.t(tx.fogSubtitle), W * 0.5, py + 38);
 
       ui.drawWrappedText(ctx, q.prompt, px + 20, py + 60, pw - 40, 18, {
         font: '800 13px "Songti SC", "PingFang SC", serif',
@@ -462,7 +503,7 @@
         ctx.font = '800 12.5px "Songti SC", "PingFang SC", serif';
         while (label.length > 2 && ctx.measureText(label).width > ow - 30) label = label.slice(0, -2) + '…';
         if (!fe.result) {
-          ui.drawGoldButton(ctx, ox, oy, ow, optH, label, { secondary: true, fontSize: 12.5 });
+          ui.drawGoldButton(ctx, ox, oy, ow, optH, label, { secondary: true, fontSize: 12.5, rawLabel: true });
           hitZones.add(`fog-opt-${i}`, ox, oy, ow, optH, () => this.answerFog(i));
         } else {
           const isAns = i === q.answerIndex;
@@ -500,7 +541,7 @@
       ctx.fillStyle = r.correct ? '#2F7A45' : '#6A4A2A';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillText(r.line, px + (junior ? 52 : 20), ry + 5);
+      ctx.fillText(ui.t(r.line), px + (junior ? 52 : 20), ry + 5);
       ry += 28;
       if (!junior && q.explain) {
         ui.drawWrappedText(ctx, q.explain, px + 20, ry, pw - 40, 14, {

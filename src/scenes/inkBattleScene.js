@@ -8,6 +8,7 @@
   const mods = (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES) || {};
   const bridge = mods.bridge || require('../platform/bridge');
   const ui = mods.storybookUi || require('../ui/storybookUi');
+  const eggyArt = mods.eggyWorldArt || require('../ui/eggyWorldArt');
   const { MagePuppetRig, BossActor, OwlActor } = mods.actors || require('../actors/magePuppet');
   const fbCfg = mods.battleFeedbackConfig || require('../../data/battleFeedbackConfig');
   const { BATTLE_FEEDBACK, pickLine, formatLine, getTierFeedback } = fbCfg;
@@ -1567,7 +1568,7 @@
           ctx.fillStyle = active ? '#FFF9E6' : done ? '#D8FFE0' : '#CFC2B0';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
-          ctx.fillText(ph.juniorLabel, x + 22, barY + 13.5);
+          ctx.fillText(ui.t(ph.juniorLabel), x + 22, barY + 13.5);
         });
       } else {
         // 9-11 岁 / 12-15 岁：三段进度胶囊 + 策略提示
@@ -1590,14 +1591,14 @@
           ctx.fillStyle = active ? ph.accent : done ? '#A8F5B8' : '#ABA6B4';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
-          ctx.fillText(`${ph.phase}.${ph.name}`, sx + 18, barY + 10.5);
+          ctx.fillText(ui.t(`${ph.phase}.${ph.name}`), sx + 18, barY + 10.5);
         });
 
         ctx.font = '800 9.5px "Songti SC", "PingFang SC", serif';
         ctx.fillStyle = '#FFF6E3';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(tip.slice(0, 26), W * 0.5, barY + 27);
+        ctx.fillText(ui.t(tip).slice(0, 26), W * 0.5, barY + 27);
       }
 
       // 阶段切换瞬间中央横幅
@@ -1618,7 +1619,7 @@
         ctx.fillStyle = meta.accent;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(this.phaseBannerText, W * 0.5, by + 16.5);
+        ctx.fillText(ui.t(this.phaseBannerText), W * 0.5, by + 16.5);
       }
       ctx.restore();
     }
@@ -1640,13 +1641,19 @@
 
       ctx.translate(camera.shakeOffsetX, camera.shakeOffsetY);
 
-      if (!ui.drawCoverImage(ctx, this.stageBgArt, -8, -8, W + 16, stageH + 16, 0.5, 0.52)) {
-        ctx.fillStyle = '#CFE4D2';
-        ctx.fillRect(0, 0, W, stageH);
-      }
-      if (this.stageTint) {
-        ctx.fillStyle = this.stageTint;
-        ctx.fillRect(-8, -8, W + 16, stageH + 16);
+      const isEggy = ui.isEggyStyle && ui.isEggyStyle();
+      const stageSubj = this.regionId || this.subject || 'all';
+      if (isEggy && eggyArt && eggyArt.renderEggyStageArena) {
+        eggyArt.renderEggyStageArena(ctx, W, stageH, stageSubj, this.time);
+      } else {
+        if (!ui.drawCoverImage(ctx, this.stageBgArt, -8, -8, W + 16, stageH + 16, 0.5, 0.52)) {
+          ctx.fillStyle = '#CFE4D2';
+          ctx.fillRect(0, 0, W, stageH);
+        }
+        if (this.stageTint) {
+          ctx.fillStyle = this.stageTint;
+          ctx.fillRect(-8, -8, W + 16, stageH + 16);
+        }
       }
 
       // 角色站位
@@ -1711,7 +1718,7 @@
         ctx.fillStyle = '#FFF6D4';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        ctx.fillText('星辉宝箱加分中', 0, 22);
+        ctx.fillText(ui.t('星辉宝箱加分中'), 0, 22);
         ctx.restore();
       }
 
@@ -1766,7 +1773,7 @@
         ctx.fillStyle = qi.active ? '#9CF8FF' : '#FFF8E8';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'bottom';
-        ctx.fillText(qi.active ? '御' : String(qi.count), qx + 30, qy + 31);
+        ctx.fillText(qi.active ? (isEggy ? '盾' : '御') : String(qi.count), qx + 30, qy + 31);
         hitZones.add(`battle-item-${qi.id}`, qx - 2, qy - 2, 36, 36, () => this._useMagicItem(qi.id));
       });
 
@@ -1786,7 +1793,7 @@
         ctx.fillStyle = '#382210';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(this.spiritBubble, bx + bw * 0.5, by + 11.5);
+        ctx.fillText(ui.t(this.spiritBubble), bx + bw * 0.5, by + 11.5);
         ctx.restore();
       }
 
@@ -1832,7 +1839,7 @@
         ctx.fillStyle = '#FFF5DF';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(this.bossBubble, bx + bw * 0.5, by + 11.5);
+        ctx.fillText(ui.t(this.bossBubble), bx + bw * 0.5, by + 11.5);
         ctx.restore();
       }
 
@@ -1857,7 +1864,7 @@
         ctx.fillStyle = '#F3DFB8';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText('奥义', ultX + 10, ultY + 14.5);
+        ctx.fillText(ui.t('奥义'), ultX + 10, ultY + 14.5);
         for (let c = 0; c < 3; c++) {
           ctx.beginPath();
           ctx.arc(ultX + 46 + c * 18, ultY + 14, 5.5, 0, Math.PI * 2);
@@ -1878,7 +1885,7 @@
       ctx.fillStyle = '#FFF6E3';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      ctx.fillText(`${this.boss.name} ${this.bossHp}/${this.bossMaxHp}`, this.boss.x, hpY + 2.5);
+      ctx.fillText(`${ui.t(this.boss.name)} ${this.bossHp}/${this.bossMaxHp}`, this.boss.x, hpY + 2.5);
 
       ui.roundRectPath(ctx, hpX + 7, hpY + 15, hpBarW - 14, 5.5, 3);
       ctx.fillStyle = '#3D2414';
@@ -2038,7 +2045,7 @@
       ctx.fillStyle = '#FFF9F0';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`第${this.idx + 1}/${this.questions.length}卷 · ${this.score}分`, 86, topY + 19);
+      ctx.fillText(ui.t(`第${this.idx + 1}/${this.questions.length}卷 · ${this.score}分`), 86, topY + 19);
 
       const urgent = !this.answered && this.timeLeft <= 5;
       ctx.save();
@@ -2064,15 +2071,21 @@
       });
       hitZones.add('quiz-hint', W - 78, topY + 3, 68, 32, () => this._useFiftyFifty());
 
-      // ====== 2. 下半屏科目主题轻奢磨砂琉璃控制台 + 柔光珍珠题干面板 ======
+      // ====== 2. 下半屏科目主题轻奢磨砂琉璃控制台 / 蛋仔糖果派对软垫答题台 ======
       const lowerY = stageH;
       const lowerH = H - lowerY;
       const bgGrad = ctx.createLinearGradient(0, lowerY, 0, H);
-      bgGrad.addColorStop(0, th.glassDarkTop.replace(/0\.\d+\)/, '0.96)'));
-      bgGrad.addColorStop(1, th.glassDarkBot.replace(/0\.\d+\)/, '0.98)'));
+      if (isEggy) {
+        bgGrad.addColorStop(0, '#FFF2FA');
+        bgGrad.addColorStop(0.45, '#EAF7FF');
+        bgGrad.addColorStop(1, '#F5EEFF');
+      } else {
+        bgGrad.addColorStop(0, th.glassDarkTop.replace(/0\.\d+\)/, '0.96)'));
+        bgGrad.addColorStop(1, th.glassDarkBot.replace(/0\.\d+\)/, '0.98)'));
+      }
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, lowerY, W, lowerH);
-      ui.drawSubjectPattern(ctx, 0, lowerY, W, lowerH, activeSubj, 0.09);
+      ui.drawSubjectPattern(ctx, 0, lowerY, W, lowerH, activeSubj, isEggy ? 0.35 : 0.09);
 
       const q = this.questions[this.idx];
       if (!q) return;
@@ -2084,17 +2097,30 @@
       const scrollH = 114;
       ui.drawParchmentPanel(ctx, scrollX, scrollY, scrollW, scrollH, 16, { subject: activeSubj });
 
-      const subjMeta = this.app.storage.SUBJECT_META[q.subject] || this.app.storage.SUBJECT_META.all;
-      const modeTagMap = {
-        judge: '闪电真伪辨识',
-        cloze: '情景秘卷填空',
-        multi: '多选星印共鸣',
-        sort: '星轨连珠排序',
-        odd_one: '火眼破妄找茬',
-        riddle: '三阶线索寻踪',
-        classify: '双匣知识归类',
-        choice: '破障四选一'
-      };
+      const subjMeta = this.app.storage.getSubjectMeta
+        ? this.app.storage.getSubjectMeta(q.subject)
+        : (this.app.storage.SUBJECT_META[q.subject] || this.app.storage.SUBJECT_META.all);
+      const modeTagMap = isEggy
+        ? {
+            judge: '判断对还是错',
+            cloze: '选词填进空格',
+            multi: '选出所有对的',
+            sort: '按顺序排排队',
+            odd_one: '找出不一样',
+            riddle: '看提示猜一猜',
+            classify: '分分类装进盒',
+            choice: '选出正确答案'
+          }
+        : {
+            judge: '闪电真伪辨识',
+            cloze: '情景秘卷填空',
+            multi: '多选星印共鸣',
+            sort: '星轨连珠排序',
+            odd_one: '火眼破妄找茬',
+            riddle: '三阶线索寻踪',
+            classify: '双匣知识归类',
+            choice: '破障四选一'
+          };
       const modeColorMap = {
         judge: '#9B3E2B',
         cloze: '#2F6F7A',
@@ -2176,7 +2202,7 @@
           ctx.textBaseline = 'middle';
           const lineStr = unlocked
             ? `${clueLabels[ci]}：${q.clues[ci]}`
-            : `${clueLabels[ci]}：迷雾封印中（早破有加分，点右上可揭晓）`;
+            : ui.t(`${clueLabels[ci]}：迷雾封印中（早破有加分，点右上可揭晓）`);
           const maxClueW = scrollW - 46;
           let drawClue = lineStr;
           if (ctx.measureText(drawClue).width > maxClueW) {
@@ -2217,9 +2243,9 @@
             ox += Math.sin(this.optAnimTimer * 52) * 6 * (this.optAnimTimer / 0.55);
           }
           const isTrueSeal = i === 0;
-          let bgTop = isTrueSeal ? '#3E8A6E' : '#A94D3C';
-          let bgBot = isTrueSeal ? '#28644E' : '#7C3224';
-          let innerBorder = isTrueSeal ? '#B8F5D4' : '#FFB9A3';
+          let bgTop = isEggy ? (isTrueSeal ? '#32D28A' : '#FF6482') : (isTrueSeal ? '#3E8A6E' : '#A94D3C');
+          let bgBot = isEggy ? (isTrueSeal ? '#1EA868' : '#E03E5E') : (isTrueSeal ? '#28644E' : '#7C3224');
+          let innerBorder = isEggy ? '#FFFFFF' : (isTrueSeal ? '#B8F5D4' : '#FFB9A3');
 
           if (this.answered) {
             if (i === q.answerIndex) {
@@ -2265,11 +2291,11 @@
           ctx.arc(ox + cardW * 0.5, drawY + 38, 18, 0, Math.PI * 2);
           ctx.fillStyle = 'rgba(255, 250, 236, 0.18)';
           ctx.fill();
-          ctx.font = '900 20px "Songti SC", "PingFang SC", serif';
+          ctx.font = isEggy ? '900 22px "PingFang SC", sans-serif' : '900 20px "Songti SC", "PingFang SC", serif';
           ctx.fillStyle = '#FFF9EC';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(isTrueSeal ? '真' : '伪', ox + cardW * 0.5, drawY + 39);
+          ctx.fillText(isEggy ? (isTrueSeal ? '对' : '错') : (isTrueSeal ? '真' : '伪'), ox + cardW * 0.5, drawY + 39);
 
           ctx.font = '900 15px "Songti SC", "PingFang SC", serif';
           ctx.fillText(String(optText), ox + cardW * 0.5, drawY + cardH - 26);
@@ -2298,32 +2324,40 @@
           const picked = Boolean(this.multiPicked[i]);
           const isRightOpt = targetSet.has(i);
 
-          let bgTop = picked ? 'rgba(92, 62, 168, 0.92)' : 'rgba(42, 46, 76, 0.88)';
-          let bgBot = picked ? 'rgba(56, 36, 114, 0.96)' : 'rgba(26, 28, 52, 0.94)';
-          let innerBorder = picked ? '#FFE68A' : th.rimMid;
+          let bgTop = isEggy
+            ? (picked ? '#FFE678' : '#FFFFFF')
+            : (picked ? 'rgba(92, 62, 168, 0.92)' : 'rgba(42, 46, 76, 0.88)');
+          let bgBot = isEggy
+            ? (picked ? '#FFC83A' : '#FFF4FB')
+            : (picked ? 'rgba(56, 36, 114, 0.96)' : 'rgba(26, 28, 52, 0.94)');
+          let innerBorder = isEggy ? (picked ? '#FFFFFF' : th.accent) : (picked ? '#FFE68A' : th.rimMid);
           let tagText = picked ? '已点亮' : '点选';
-          let tagBg = picked ? 'rgba(255, 228, 122, 0.25)' : 'rgba(255, 255, 255, 0.12)';
+          let tagBg = isEggy
+            ? (picked ? 'rgba(255, 98, 152, 0.22)' : 'rgba(72, 198, 255, 0.18)')
+            : (picked ? 'rgba(255, 228, 122, 0.25)' : 'rgba(255, 255, 255, 0.12)');
+          let cardTxtCol = isEggy ? '#26204A' : '#FFF9EC';
 
           if (this.answered) {
+            cardTxtCol = '#FFFFFF';
             if (isRightOpt && picked) {
-              bgTop = '#4E9448';
-              bgBot = '#366D31';
+              bgTop = isEggy ? '#3BE092' : '#4E9448';
+              bgBot = isEggy ? '#1FB56D' : '#366D31';
               innerBorder = '#FFF099';
               tagText = '正解命中';
             } else if (isRightOpt && !picked) {
-              bgTop = '#8C7230';
-              bgBot = '#66501D';
+              bgTop = isEggy ? '#FFB938' : '#8C7230';
+              bgBot = isEggy ? '#E68A18' : '#66501D';
               innerBorder = '#FFE47A';
               tagText = '漏选正解';
             } else if (!isRightOpt && picked) {
-              bgTop = '#9E3C2E';
-              bgBot = '#73261B';
+              bgTop = isEggy ? '#FF6682' : '#9E3C2E';
+              bgBot = isEggy ? '#DF3C5A' : '#73261B';
               innerBorder = '#FFA38F';
               tagText = '误选伪印';
             } else {
-              bgTop = '#5E5751';
-              bgBot = '#47413C';
-              innerBorder = '#9E9283';
+              bgTop = isEggy ? '#BAC4D8' : '#5E5751';
+              bgBot = isEggy ? '#94A2BC' : '#47413C';
+              innerBorder = '#E2E8F4';
               tagText = '干扰项';
             }
           }
@@ -2332,8 +2366,8 @@
           const drawY = pressed ? oy + 2 : oy;
 
           ctx.save();
-          ui.roundRectPath(ctx, ox, oy + 3, cardW, cardH, 13);
-          ctx.fillStyle = '#2B1B10';
+          ui.roundRectPath(ctx, ox, oy + 3.5, cardW, cardH, 13);
+          ctx.fillStyle = isEggy ? (picked ? '#DF8B16' : (th.plaqueLip || '#82B8F8')) : '#2B1B10';
           ctx.fill();
 
           ui.roundRectPath(ctx, ox, drawY, cardW, cardH, 13);
@@ -2342,8 +2376,8 @@
           og.addColorStop(1, bgBot);
           ctx.fillStyle = og;
           ctx.fill();
-          ctx.lineWidth = picked || (this.answered && isRightOpt) ? 2.5 : 2;
-          ctx.strokeStyle = '#2A1A10';
+          ctx.lineWidth = isEggy ? 2.2 : (picked || (this.answered && isRightOpt) ? 2.5 : 2);
+          ctx.strokeStyle = isEggy ? '#FFFFFF' : '#2A1A10';
           ctx.stroke();
 
           ui.roundRectPath(ctx, ox + 3, drawY + 3, cardW - 6, cardH - 6, 10);
@@ -2355,14 +2389,16 @@
           ctx.fillStyle = tagBg;
           ctx.fill();
           ctx.font = '800 9.5px "PingFang SC", sans-serif';
-          ctx.fillStyle = picked || (this.answered && isRightOpt) ? '#FFE999' : '#E5D6BE';
+          ctx.fillStyle = isEggy
+            ? (this.answered ? '#FFFFFF' : (picked ? '#B83268' : '#2468A8'))
+            : (picked || (this.answered && isRightOpt) ? '#FFE999' : '#E5D6BE');
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(tagText, ox + 36, drawY + 15);
+          ctx.fillText(ui.t(tagText), ox + 36, drawY + 15);
 
           ui.drawWrappedText(ctx, String(optText), ox + 10, drawY + 28, cardW - 20, 15, {
-            font: '900 13px "Songti SC", "PingFang SC", serif',
-            color: '#FFF9EC',
+            font: isEggy ? '800 13px "PingFang SC", sans-serif' : '900 13px "Songti SC", "PingFang SC", serif',
+            color: cardTxtCol,
             maxLines: 2
           });
           ctx.restore();
@@ -2482,7 +2518,7 @@
           ctx.fillStyle = picked || this.answered ? '#FFF2A6' : '#E6D8C3';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(badgeLabel, ox + 36, drawY + 13.5);
+          ctx.fillText(ui.t(badgeLabel), ox + 36, drawY + 13.5);
 
           ui.drawWrappedText(ctx, String(optText), ox + 10, drawY + 26, cardW - 20, 15, {
             font: '900 12.8px "Songti SC", "PingFang SC", serif',
@@ -2514,8 +2550,8 @@
         const cardH = Math.min(96, Math.floor((availH - rowGap - 6) * 0.5));
         const isOddMode = q.qType === 'odd_one';
         const mirrorNames = isOddMode
-          ? ['甲镜 · 辨妄', '乙镜 · 辨妄', '丙镜 · 辨妄', '丁镜 · 辨妄']
-          : ['谜印 · 壹', '谜印 · 贰', '谜印 · 叁', '谜印 · 肆'];
+          ? ['甲镜 · 辨妄', '乙镜 · 辨妄', '丙镜 · 辨妄', '丁镜 · 辨妄'].map((s) => ui.t(s))
+          : ['谜印 · 壹', '谜印 · 贰', '谜印 · 叁', '谜印 · 肆'].map((s) => ui.t(s));
 
         q.options.forEach((optText, i) => {
           if (this.hiddenMap[i]) return;
@@ -2607,7 +2643,7 @@
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           const cnt = b === 0 ? count0 : count1;
-          ctx.fillText(`${b === 0 ? '甲匣' : '乙匣'}：${bNames[b]} (${cnt})`, cx + chestW * 0.5, optStartY + chestH * 0.5 + 0.5);
+          ctx.fillText(ui.t(`${b === 0 ? '甲匣' : '乙匣'}：${bNames[b]} (${cnt})`), cx + chestW * 0.5, optStartY + chestH * 0.5 + 0.5);
           hitZones.add(`classify-bucket-${b}`, cx, optStartY, chestW, chestH, () => this._selectClassifyBucket(b));
         }
 
@@ -2689,7 +2725,7 @@
           ctx.fillStyle = tagCol;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'top';
-          ctx.fillText(tagText, ox + cardW * 0.5, drawY + 6);
+          ctx.fillText(ui.t(tagText), ox + cardW * 0.5, drawY + 6);
 
           ui.drawWrappedText(ctx, String(optText), ox + cardW * 0.5, drawY + 23, cardW - 14, 14, {
             font: String(optText).length > 10 ? '800 11.5px "Songti SC", "PingFang SC", serif' : '900 13px "Songti SC", "PingFang SC", serif',
@@ -2736,22 +2772,25 @@
               ? 1 + Math.sin((this.optAnimTimer / 0.55) * Math.PI) * 0.035
               : 1;
 
-          let bgTop = 'rgba(44, 48, 78, 0.88)';
-          let bgBot = 'rgba(26, 28, 52, 0.94)';
-          let borderCol = th.rimMid;
-          let innerBorder = 'rgba(255, 244, 210, 0.22)';
+          let bgTop = isEggy ? '#FFFFFF' : 'rgba(44, 48, 78, 0.88)';
+          let bgBot = isEggy ? '#FFF6FC' : 'rgba(26, 28, 52, 0.94)';
+          let borderCol = isEggy ? th.accent : th.rimMid;
+          let innerBorder = isEggy ? 'rgba(255, 224, 98, 0.45)' : 'rgba(255, 244, 210, 0.22)';
+          let optTextColor = isEggy ? '#26204A' : '#FFF9EC';
 
           if (this.answered) {
             if (i === q.answerIndex) {
-              bgTop = 'rgba(42, 134, 92, 0.94)';
-              bgBot = 'rgba(24, 88, 60, 0.96)';
-              borderCol = '#B4F8D4';
-              innerBorder = 'rgba(255, 248, 196, 0.52)';
+              bgTop = isEggy ? '#3BE092' : 'rgba(42, 134, 92, 0.94)';
+              bgBot = isEggy ? '#1FB56D' : 'rgba(24, 88, 60, 0.96)';
+              borderCol = '#FFFFFF';
+              innerBorder = 'rgba(255, 248, 196, 0.62)';
+              optTextColor = '#FFFFFF';
             } else if (i === this.selectedIdx && !this.lastCorrect) {
-              bgTop = 'rgba(168, 58, 70, 0.94)';
-              bgBot = 'rgba(112, 32, 44, 0.96)';
+              bgTop = isEggy ? '#FF6682' : 'rgba(168, 58, 70, 0.94)';
+              bgBot = isEggy ? '#DF3C5A' : 'rgba(112, 32, 44, 0.96)';
               borderCol = '#FFB2BE';
-              innerBorder = 'rgba(255, 196, 206, 0.45)';
+              innerBorder = 'rgba(255, 196, 206, 0.52)';
+              optTextColor = '#FFFFFF';
             }
           }
 
@@ -2768,47 +2807,78 @@
             ctx.shadowColor = 'rgba(104, 242, 168, 0.65)';
             ctx.shadowBlur = 14;
           } else {
-            ctx.shadowColor = 'rgba(6, 8, 20, 0.30)';
-            ctx.shadowBlur = 10;
-            ctx.shadowOffsetY = 3;
+            ctx.shadowColor = isEggy ? 'rgba(42, 78, 148, 0.16)' : 'rgba(6, 8, 20, 0.30)';
+            ctx.shadowBlur = 9;
+            ctx.shadowOffsetY = 2;
           }
 
-          ui.roundRectPath(ctx, ox, drawY, ow, optH, 14);
+          if (isEggy) {
+            // 3D 糖果按键厚底唇 + 纯白贴纸包边
+            ui.roundRectPath(ctx, ox, oy + 3.5, ow, optH, 15);
+            ctx.fillStyle = this.answered
+              ? (i === q.answerIndex ? '#158A50' : i === this.selectedIdx && !this.lastCorrect ? '#B82844' : '#B8C6DF')
+              : (th.plaqueLip || '#7FB8F6');
+            ctx.fill();
+          }
+
+          ui.roundRectPath(ctx, ox, drawY, ow, optH, isEggy ? 15 : 14);
           const og = ctx.createLinearGradient(ox, drawY, ox, drawY + optH);
           og.addColorStop(0, bgTop);
           og.addColorStop(1, bgBot);
           ctx.fillStyle = og;
           ctx.fill();
           ctx.shadowColor = 'transparent';
-          ctx.lineWidth = 1.2;
-          ctx.strokeStyle = borderCol;
+          ctx.lineWidth = isEggy ? 2.2 : 1.2;
+          ctx.strokeStyle = isEggy ? '#FFFFFF' : borderCol;
           ctx.stroke();
 
-          ui.roundRectPath(ctx, ox + 2.5, drawY + 2.5, ow - 5, optH - 5, 11.5);
-          ctx.lineWidth = 0.8;
-          ctx.strokeStyle = innerBorder;
+          ui.roundRectPath(ctx, ox + 2.5, drawY + 2.5, ow - 5, optH - 5, 12);
+          ctx.lineWidth = isEggy ? 1.2 : 0.8;
+          ctx.strokeStyle = isEggy ? borderCol : innerBorder;
           ctx.stroke();
 
-          // 左侧符石小图标 + 自动换行/缩放防超出按钮框
-          ui.drawIcon(ctx, `assets/ui/rune-tile-${i % 4}.png`, ox + 10, drawY + (optH - 28) * 0.5, 28, 28);
+          // 左侧符石小图标（蛋仔模式绘制 3D 果冻糖豆 A/B/C/D 圆章） + 自动换行/缩放防超出按钮框
+          if (isEggy) {
+            const badgeCols = ['#FF6FA8', '#38C2FF', '#FFC426', '#3CDA8E'];
+            const letters = ['A', 'B', 'C', 'D'];
+            const bcx = ox + 24;
+            const bcy = drawY + optH * 0.5;
+            ctx.fillStyle = badgeCols[i % 4];
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 2.0;
+            ctx.beginPath();
+            ctx.arc(bcx, bcy, 13, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+            ctx.beginPath();
+            ctx.ellipse(bcx - 4, bcy - 5, 3.5, 1.8, -0.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = '900 13px "PingFang SC", sans-serif';
+            ctx.fillStyle = '#FFFFFF';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(letters[i % 4], bcx, bcy + 0.5);
+          } else {
+            ui.drawIcon(ctx, `assets/ui/rune-tile-${i % 4}.png`, ox + 10, drawY + (optH - 28) * 0.5, 28, 28);
+          }
 
           ctx.save();
           ui.roundRectPath(ctx, ox + 42, drawY + 3, ow - 50, optH - 6, 8);
           ctx.clip();
           const strOpt = String(optText);
           const maxTextW = ow - 54;
-          ctx.font = '900 14px "Songti SC", "PingFang SC", serif';
+          ctx.font = isEggy ? '800 14.5px "PingFang SC", sans-serif' : '900 14px "Songti SC", "PingFang SC", serif';
           if (ctx.measureText(strOpt).width <= maxTextW) {
-            ctx.fillStyle = '#FFF9EC';
+            ctx.fillStyle = optTextColor;
             ctx.textAlign = 'left';
             ctx.textBaseline = 'middle';
             ctx.fillText(strOpt, ox + 44, drawY + optH * 0.5 + 0.5);
           } else {
-            // 超长答案自动降字号并最多双行居中排版，彻底杜绝溢出！
-            const smallFont = strOpt.length > 22 ? '800 11px "Songti SC", "PingFang SC", serif' : '800 12px "Songti SC", "PingFang SC", serif';
+            const smallFont = strOpt.length > 22 ? '800 11px "PingFang SC", sans-serif' : '800 12px "PingFang SC", sans-serif';
             ui.drawWrappedText(ctx, strOpt, ox + 44, drawY + Math.max(5, (optH - 30) * 0.5), maxTextW, 14.5, {
               font: smallFont,
-              color: '#FFF9EC',
+              color: optTextColor,
               maxLines: 2
             });
           }
@@ -2834,7 +2904,7 @@
         ctx.fillStyle = '#4B5568';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('迷雾缓缓散开中...（轻触可拨开）', W * 0.5, topMist + mistH * 0.45);
+        ctx.fillText(ui.t('迷雾缓缓散开中...（轻触可拨开）'), W * 0.5, topMist + mistH * 0.45);
         ctx.restore();
         hitZones.add('quiz-mist-veil', 10, topMist, W - 20, mistH, () => {
           this.mistVeilTimer = 0;
@@ -2849,13 +2919,15 @@
         ui.drawWoodPlaque(ctx, 14, expY, W - 28, expH, 14, { dark: true });
 
         const fbLines = BATTLE_FEEDBACK.lines;
-        const tipPrefix = formatLine(
-          this.timedOut
-            ? fbLines.explainTimeoutPrefix
-            : this.lastCorrect
-            ? fbLines.explainCorrectPrefix
-            : fbLines.explainWrongPrefix,
-          { answer: q.answerText }
+        const tipPrefix = ui.t(
+          formatLine(
+            this.timedOut
+              ? fbLines.explainTimeoutPrefix
+              : this.lastCorrect
+              ? fbLines.explainCorrectPrefix
+              : fbLines.explainWrongPrefix,
+            { answer: q.answerText }
+          )
         );
         ui.drawWrappedText(ctx, `${tipPrefix}${q.explain || q.explanation || ''}`, 24, expY + 10, W - 134, 16, {
           font: '800 11.5px "Songti SC", "PingFang SC", serif',

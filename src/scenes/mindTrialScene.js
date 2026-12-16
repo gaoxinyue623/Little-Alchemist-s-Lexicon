@@ -10,6 +10,7 @@
   const mods = (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES) || {};
   const bridge = mods.bridge || require('../platform/bridge');
   const ui = mods.storybookUi || require('../ui/storybookUi');
+  const themeCfg = mods.themeEditionConfig || require('../../data/themeEditionConfig');
   const mindPuzzles = mods.mindPuzzles || require('../../utils/mindPuzzles');
   const { MagePuppetRig, OwlActor } = mods.actors || require('../actors/magePuppet');
   const stageEventCfg = mods.stageEventConfig || require('../../data/stageEventConfig');
@@ -1503,18 +1504,29 @@
 
       const activeSubj = this.regionId || this.subject || 'math';
       const th = ui.getSubjectTheme(activeSubj);
+      const isEggy = ui.isEggyStyle && ui.isEggyStyle();
 
-      // ====== 1. 科目专属竖版画境背景与柔光毛玻璃遮罩 ======
-      if (!ui.drawCoverImage(ctx, this.stageBgArt, 0, 0, W, H, 0.5, 0.35)) {
-        ctx.fillStyle = '#1E2440';
+      // ====== 1. 科目专属竖版画境背景（蛋仔模式切换为明快晴空糖果波点背景） ======
+      if (isEggy) {
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, '#58C8FF');
+        sky.addColorStop(0.5, '#A6E8FF');
+        sky.addColorStop(1, '#FFEBF6');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+        ui.drawSubjectPattern(ctx, 0, 0, W, H, activeSubj, 0.12);
+      } else {
+        if (!ui.drawCoverImage(ctx, this.stageBgArt, 0, 0, W, H, 0.5, 0.35)) {
+          ctx.fillStyle = '#1E2440';
+          ctx.fillRect(0, 0, W, H);
+        }
+        const shade = ctx.createLinearGradient(0, 0, 0, H);
+        shade.addColorStop(0, th.glassDarkTop.replace(/0\.\d+\)/, '0.46)'));
+        shade.addColorStop(0.5, th.glassDarkTop.replace(/0\.\d+\)/, '0.68)'));
+        shade.addColorStop(1, th.glassDarkBot.replace(/0\.\d+\)/, '0.88)'));
+        ctx.fillStyle = shade;
         ctx.fillRect(0, 0, W, H);
       }
-      const shade = ctx.createLinearGradient(0, 0, 0, H);
-      shade.addColorStop(0, th.glassDarkTop.replace(/0\.\d+\)/, '0.46)'));
-      shade.addColorStop(0.5, th.glassDarkTop.replace(/0\.\d+\)/, '0.68)'));
-      shade.addColorStop(1, th.glassDarkBot.replace(/0\.\d+\)/, '0.88)'));
-      ctx.fillStyle = shade;
-      ctx.fillRect(0, 0, W, H);
 
       // ====== 2. 顶部轻奢磨砂 HUD ======
       ui.drawWoodPlaque(ctx, 10, topY, 38, 38, 19, { subject: activeSubj, noPattern: true });
@@ -1531,9 +1543,12 @@
         }
       });
 
-      const titleTxt = this.stageConfig
-        ? `${this.stageConfig.code} ${this.stageConfig.name}`
+      const rawTitle = this.stageConfig
+        ? `${this.stageConfig.code} ${ui.t(this.stageConfig.name)}`
+        : isEggy && themeCfg
+        ? themeCfg.getQuestionTypeLabel(this.puzzleKind, (pz && pz.label) || '趣味方格', 'eggy')
         : (pz && pz.label) || '思维试炼';
+      const titleTxt = ui.t(rawTitle);
       ui.drawWoodPlaque(ctx, 54, topY + 1, W - 150, 36, 18, { dark: true, subject: activeSubj });
       ui.drawIcon(ctx, th.icon, 60, topY + 7, 24, 24);
       ctx.font = '700 12.5px "PingFang SC", "Hiragino Sans GB", sans-serif';
@@ -1564,7 +1579,7 @@
       ctx.fillStyle = '#FFD99E';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`护心 ${this.playerHp}/${this.playerMaxHp}`, 53, row2Y + 13.5);
+      ctx.fillText(`${isEggy ? '红心' : '护心'} ${this.playerHp}/${this.playerMaxHp}`, 53, row2Y + 13.5);
 
       const mindInv = (this.app.storage.loadProfile().inventory) || {};
       [
@@ -1591,7 +1606,7 @@
         ctx.fillStyle = qi.active ? '#9CF8FF' : '#FFF8E8';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'bottom';
-        ctx.fillText(qi.active ? '御' : String(qi.count), qx + 24.5, row2Y + 25);
+        ctx.fillText(qi.active ? (isEggy ? '盾' : '御') : String(qi.count), qx + 24.5, row2Y + 25);
         hitZones.add(`mind-item-${qi.id}`, qx - 1, row2Y - 2, 28, 30, () => {
           if (this.finished) return;
           const { storage, audio, vfx } = this.app;
@@ -1616,9 +1631,11 @@
         });
       });
 
-      const subLabel = (pz && pz.label) || '思维试炼';
+      const subLabel = isEggy && themeCfg
+        ? themeCfg.getQuestionTypeLabel(this.puzzleKind, (pz && pz.label) || '趣味方格', 'eggy')
+        : (pz && pz.label) || '思维试炼';
       ctx.font = '800 10.8px "PingFang SC", sans-serif';
-      ctx.fillStyle = '#FFF3D1';
+      ctx.fillStyle = isEggy ? '#22305E' : '#FFF3D1';
       ctx.textAlign = 'center';
       ctx.fillText(subLabel, 185 + (W - 94 - 185) * 0.5, row2Y + 13.5, Math.max(60, W - 284));
 
@@ -1664,10 +1681,11 @@
         );
       } else if (this.puzzleKind === 'memory_matrix') {
         const rd = pz.rounds[this.memRoundIdx];
-        const head =
+        const head = ui.t(
           this.memPhase === 'preview'
             ? `铭记星石 (${this.memPhaseTimer.toFixed(1)}s)`
-            : `还原星石 ${this.memFound.size}/${rd.count}`;
+            : `还原星石 ${this.memFound.size}/${rd.count}`
+        );
         ctx.font = '900 15px "Songti SC", "PingFang SC", serif';
         ctx.fillStyle = this.memPhase === 'preview' ? '#245E8C' : '#6A3812';
         ctx.fillText(head, W * 0.5, stageBandY + 26);
@@ -1678,17 +1696,17 @@
         const rem = this._countSudokuEmpty();
         ctx.font = '900 15px "Songti SC", "PingFang SC", serif';
         ctx.fillStyle = '#4B2A12';
-        ctx.fillText(`洛书等和目标：每行/每列 = ${pz.targetSum}`, W * 0.5, stageBandY + 26);
+        ctx.fillText(ui.t(`洛书等和目标：每行/每列 = ${pz.targetSum}`), W * 0.5, stageBandY + 26);
         ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
         ctx.fillStyle = '#6A4A2E';
-        ctx.fillText(`剩余阵眼 ${rem} 格 · 填满后珠灯亮起即达标`, W * 0.5, stageBandY + 50);
+        ctx.fillText(ui.t(`剩余阵眼 ${rem} 格 · 填满后珠灯亮起即达标`), W * 0.5, stageBandY + 50);
       } else if (this.puzzleKind === 'pattern_cipher') {
         ctx.font = '900 15px "Songti SC", "PingFang SC", serif';
         ctx.fillStyle = '#5C2C6E';
-        ctx.fillText(`符文破译 第 ${this.cipherRoundIdx + 1}/${pz.rounds.length} 卷`, W * 0.5, stageBandY + 26);
+        ctx.fillText(ui.t(`符文破译 第 ${this.cipherRoundIdx + 1}/${pz.rounds.length} 卷`), W * 0.5, stageBandY + 26);
         ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
         ctx.fillStyle = '#6A4A2E';
-        ctx.fillText(`观察徽章图案与数字规律，选出第 6 枚阵眼`, W * 0.5, stageBandY + 50);
+        ctx.fillText(ui.t(`观察徽章图案与数字规律，选出第 6 枚阵眼`), W * 0.5, stageBandY + 50);
       } else if (this.puzzleKind === 'twenty_four') {
         const rd = pz.rounds[this.tfRoundIdx];
         ctx.font = '700 13.5px "PingFang SC", "Hiragino Sans GB", sans-serif';
@@ -1706,23 +1724,25 @@
         ctx.font = '900 15px "Songti SC", "PingFang SC", serif';
         ctx.fillStyle = this.flipPhase === 'peek' ? '#1E5B88' : '#5A2E6A';
         ctx.fillText(
-          this.flipPhase === 'peek'
-            ? `铭记牌面 (${this.flipTimer.toFixed(1)}s)`
-            : `已配对 ${matchedPairs}/${pz.pairCount} 组`,
+          ui.t(
+            this.flipPhase === 'peek'
+              ? `铭记牌面 (${this.flipTimer.toFixed(1)}s)`
+              : `已配对 ${matchedPairs}/${pz.pairCount} 组`
+          ),
           W * 0.5,
           stageBandY + 26
         );
         ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
         ctx.fillStyle = '#5A3E24';
-        ctx.fillText(`免伤探索剩余 ${this.flipMissesLeft} 次 · 连击 ${this.combo}`, W * 0.5, stageBandY + 50);
+        ctx.fillText(ui.t(`免伤探索剩余 ${this.flipMissesLeft} 次 · 连击 ${this.combo}`), W * 0.5, stageBandY + 50);
       } else if (this.puzzleKind === 'star_maze') {
         ctx.font = '900 15px "Songti SC", "PingFang SC", serif';
         ctx.fillStyle = '#1E5E52';
-        ctx.fillText(`星钥收集：${this.mazeKeysGot.size}/${pz.keyCount} 把`, W * 0.5, stageBandY + 26);
+        ctx.fillText(ui.t(`星钥收集：${this.mazeKeysGot.size}/${pz.keyCount} 把`), W * 0.5, stageBandY + 26);
         ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
         ctx.fillStyle = '#5A3E24';
         ctx.fillText(
-          this.mazeKeysGot.size >= pz.keyCount ? '传送门已开启！快前往右下角【终】' : '点相邻路格或底部方向键寻路集钥',
+          ui.t(this.mazeKeysGot.size >= pz.keyCount ? '传送门已开启！快前往右下角【终】' : '点相邻路格或底部方向键寻路集钥'),
           W * 0.5,
           stageBandY + 50
         );
@@ -1730,7 +1750,7 @@
         const rem = this._countSudokuEmpty();
         ctx.font = '700 13.5px "PingFang SC", "Hiragino Sans GB", sans-serif';
         ctx.fillStyle = '#2B2244';
-        ctx.fillText(`首行真言：${pz.magicWord} (${pz.magicMeaning}) · 剩${rem}格`, W * 0.5, stageBandY + 25);
+        ctx.fillText(ui.t(`首行真言：${pz.magicWord} (${pz.magicMeaning}) · 剩${rem}格`), W * 0.5, stageBandY + 25);
         ctx.font = '600 10.5px "PingFang SC", sans-serif';
         ctx.fillStyle = '#5C5078';
         ctx.fillText(`行列宫字母 ${pz.letters.join(' · ')} 均不重复`, W * 0.5, stageBandY + 49);
@@ -1769,7 +1789,7 @@
         ctx.font = '700 14px "PingFang SC", "Songti SC", serif';
         ctx.fillStyle = '#1E4E42';
         ctx.fillText(
-          `第 ${this.poemRoundIdx + 1}/${pz.rounds.length} 阙 · ${rd.verseChars.length === 5 ? '五言九宫' : '七言十二宫'}`,
+          ui.t(`第 ${this.poemRoundIdx + 1}/${pz.rounds.length} 阙 · ${rd.verseChars.length === 5 ? '五言九宫' : '七言十二宫'}`).replace('阙', isEggy ? '题' : '阙'),
           W * 0.5,
           stageBandY + 24
         );
@@ -1802,9 +1822,9 @@
       const tipY = stageBandY + 76;
       if (this.owlLine) {
         ui.roundRectPath(ctx, 18, tipY, W - 36, 26, 13);
-        ctx.fillStyle = 'rgba(46, 32, 20, 0.84)';
+        ctx.fillStyle = isEggy ? 'rgba(54, 62, 138, 0.90)' : 'rgba(46, 32, 20, 0.84)';
         ctx.fill();
-        ui.drawWrappedText(ctx, `猫头鹰：${this.owlLine}`, W * 0.5, tipY + 6.5, W - 56, 14, {
+        ui.drawWrappedText(ctx, ui.t(`猫头鹰：${this.owlLine}`), W * 0.5, tipY + 6.5, W - 56, 14, {
           font: '800 11px "Songti SC", "PingFang SC", serif',
           color: '#FFF2C8',
           align: 'center',
@@ -1875,7 +1895,7 @@
         ctx.font = '900 14px "Songti SC", "PingFang SC", serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('迷雾正在散开...（轻触可拨开）', W * 0.5, boardY + boardSize * 0.5);
+        ctx.fillText(ui.t('迷雾正在散开...（轻触可拨开）'), W * 0.5, boardY + boardSize * 0.5);
         ctx.restore();
         hitZones.add('mind-mist-shield', 0, boardY - 12, W, Math.max(200, H - boardY + 12), () => {
           this.mistVeilTimer = 0;

@@ -1,22 +1,22 @@
-(function () {
-const RIG_MANIFEST = {
-"girl": {
+(function(){
+const RIG_MANIFEST ={
+"girl":{
 "id": "girl",
 "canvasW": 183,
 "canvasH": 290,
 "footY": 286,
-"muzzle": {
+"muzzle":{
 "x": 18,
 "y": 128
 },
-"eyes": {
-"left": {
+"eyes":{
+"left":{
 "x": 83,
 "y": 90,
 "rx": 6.5,
 "ry": 7.5
 },
-"right": {
+"right":{
 "x": 117,
 "y": 89,
 "rx": 6.2,
@@ -25,8 +25,8 @@ const RIG_MANIFEST = {
 "skin": "#F8D6B9",
 "lash": "#4A2E1E"
 },
-"parts": {
-"bootL": {
+"parts":{
+"bootL":{
 "file": "assets/rigs/parts/girl_boot_l.png",
 "x": 67,
 "y": 255,
@@ -37,7 +37,7 @@ const RIG_MANIFEST = {
 "anchorX": 84,
 "anchorY": 261
 },
-"bootR": {
+"bootR":{
 "file": "assets/rigs/parts/girl_boot_r.png",
 "x": 110,
 "y": 255,
@@ -48,7 +48,7 @@ const RIG_MANIFEST = {
 "anchorX": 123,
 "anchorY": 261
 },
-"wave": {
+"wave":{
 "file": "assets/rigs/parts/girl_wave.png",
 "x": 133,
 "y": 95,
@@ -59,7 +59,7 @@ const RIG_MANIFEST = {
 "anchorX": 136,
 "anchorY": 138
 },
-"body": {
+"body":{
 "file": "assets/rigs/parts/girl_body.png",
 "x": 5,
 "y": 2,
@@ -70,7 +70,7 @@ const RIG_MANIFEST = {
 "anchorX": 95,
 "anchorY": 258
 },
-"charm": {
+"charm":{
 "file": "assets/rigs/parts/girl_charm.png",
 "x": 7,
 "y": 41,
@@ -81,7 +81,7 @@ const RIG_MANIFEST = {
 "anchorX": 18,
 "anchorY": 42
 },
-"staff": {
+"staff":{
 "file": "assets/rigs/parts/girl_staff.png",
 "x": 2,
 "y": 108,
@@ -94,23 +94,23 @@ const RIG_MANIFEST = {
 }
 }
 },
-"boy": {
+"boy":{
 "id": "boy",
 "canvasW": 182,
 "canvasH": 290,
 "footY": 285,
-"muzzle": {
+"muzzle":{
 "x": 28,
 "y": 92
 },
-"eyes": {
-"left": {
+"eyes":{
+"left":{
 "x": 75,
 "y": 76,
 "rx": 6.2,
 "ry": 7.4
 },
-"right": {
+"right":{
 "x": 108,
 "y": 83,
 "rx": 6,
@@ -119,8 +119,8 @@ const RIG_MANIFEST = {
 "skin": "#F7D3AE",
 "lash": "#472C1C"
 },
-"parts": {
-"bootL": {
+"parts":{
+"bootL":{
 "file": "assets/rigs/parts/boy_boot_l.png",
 "x": 66,
 "y": 227,
@@ -131,7 +131,7 @@ const RIG_MANIFEST = {
 "anchorX": 83,
 "anchorY": 233
 },
-"bootR": {
+"bootR":{
 "file": "assets/rigs/parts/boy_boot_r.png",
 "x": 105,
 "y": 227,
@@ -142,7 +142,7 @@ const RIG_MANIFEST = {
 "anchorX": 121,
 "anchorY": 233
 },
-"body": {
+"body":{
 "file": "assets/rigs/parts/boy_body.png",
 "x": 30,
 "y": 1,
@@ -153,7 +153,7 @@ const RIG_MANIFEST = {
 "anchorX": 96,
 "anchorY": 232
 },
-"charm": {
+"charm":{
 "file": "assets/rigs/parts/boy_charm.png",
 "x": 141,
 "y": 37,
@@ -164,7 +164,7 @@ const RIG_MANIFEST = {
 "anchorX": 153,
 "anchorY": 39
 },
-"staff": {
+"staff":{
 "file": "assets/rigs/parts/boy_staff.png",
 "x": 1,
 "y": 54,
@@ -178,11 +178,11 @@ const RIG_MANIFEST = {
 }
 }
 };
-if (typeof globalThis !== 'undefined') {
-globalThis.FLA_MODULES = globalThis.FLA_MODULES || {};
+if(typeof globalThis !== 'undefined'){
+globalThis.FLA_MODULES = globalThis.FLA_MODULES ||{};
 globalThis.FLA_MODULES.rigManifest = RIG_MANIFEST;
 }
-if (typeof module !== 'undefined' && module.exports) {
+if(typeof module !== 'undefined' && module.exports){
 module.exports = RIG_MANIFEST;
 }
 })();

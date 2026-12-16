@@ -8,6 +8,7 @@
   const mods = (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES) || {};
   const bridge = mods.bridge || require('../platform/bridge');
   const ui = mods.storybookUi || require('../ui/storybookUi');
+  const eggyArt = mods.eggyWorldArt || require('../ui/eggyWorldArt');
   const { MagePuppetRig, OwlActor } = mods.actors || require('../actors/magePuppet');
   const stageEventCfg = mods.stageEventConfig || require('../../data/stageEventConfig');
   const trialFeedbackCfg = mods.trialFeedbackConfig || require('../../data/trialFeedbackConfig');
@@ -603,7 +604,11 @@
       ctx.clip();
       ctx.translate(camera.shakeOffsetX, camera.shakeOffsetY);
 
-      if (!ui.drawCoverImage(ctx, this.stageBgArt, -6, -6, W + 12, stageH + 12, 0.5, 0.52)) {
+      const isEggy = ui.isEggyStyle && ui.isEggyStyle();
+      const activeSubj0 = this.regionId || this.subject || 'all';
+      if (isEggy && eggyArt && eggyArt.renderEggyStageArena) {
+        eggyArt.renderEggyStageArena(ctx, W, stageH, activeSubj0, uiClockFallback(this));
+      } else if (!ui.drawCoverImage(ctx, this.stageBgArt, -6, -6, W + 12, stageH + 12, 0.5, 0.52)) {
         ctx.fillStyle = '#20223C';
         ctx.fillRect(0, 0, W, stageH);
       }
@@ -641,35 +646,38 @@
       ctx.fill();
       ctx.restore();
 
-      // 轻奢星曜鎏金魔法坩埚（无粗黑边，柔和金属体积高光）
-      ctx.save();
-      const caulGrad = ctx.createRadialGradient(cx - 12, cy - 8, 6, cx, cy + 8, 48);
-      caulGrad.addColorStop(0, '#585284');
-      caulGrad.addColorStop(0.65, '#2A2648');
-      caulGrad.addColorStop(1, '#16142B');
-      ctx.fillStyle = caulGrad;
-      ctx.strokeStyle = 'rgba(255, 236, 182, 0.72)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.arc(cx, cy + 4, 44, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      // 中央沸腾魔法坩埚 / 蛋仔彩虹糖果甜品锅
+      if (isEggy && eggyArt && eggyArt.renderEggyCandyPot) {
+        eggyArt.renderEggyCandyPot(ctx, cx, cy, this.cauldronColor, this.owl.time || 0);
+      } else {
+        ctx.save();
+        const caulGrad = ctx.createRadialGradient(cx - 12, cy - 8, 6, cx, cy + 8, 48);
+        caulGrad.addColorStop(0, '#585284');
+        caulGrad.addColorStop(0.65, '#2A2648');
+        caulGrad.addColorStop(1, '#16142B');
+        ctx.fillStyle = caulGrad;
+        ctx.strokeStyle = 'rgba(255, 236, 182, 0.72)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 4, 44, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
 
-      ui.roundRectPath(ctx, cx - 48, cy - 26, 96, 15, 7.5);
-      const rimGrad = ctx.createLinearGradient(cx - 48, cy - 26, cx + 48, cy - 11);
-      rimGrad.addColorStop(0, '#FFF5CC');
-      rimGrad.addColorStop(0.5, '#E4B65E');
-      rimGrad.addColorStop(1, '#9E6E24');
-      ctx.fillStyle = rimGrad;
-      ctx.fill();
-      ctx.stroke();
+        ui.roundRectPath(ctx, cx - 48, cy - 26, 96, 15, 7.5);
+        const rimGrad = ctx.createLinearGradient(cx - 48, cy - 26, cx + 48, cy - 11);
+        rimGrad.addColorStop(0, '#FFF5CC');
+        rimGrad.addColorStop(0.5, '#E4B65E');
+        rimGrad.addColorStop(1, '#9E6E24');
+        ctx.fillStyle = rimGrad;
+        ctx.fill();
+        ctx.stroke();
 
-      // 翻涌彩色药液表面
-      ctx.fillStyle = this.cauldronColor;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy - 18, 39, 9, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+        ctx.fillStyle = this.cauldronColor;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - 18, 39, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       // 拼对 / 炼金小爆炸时从坩埚升起的彩色药雾
       for (const mc of this.mistClouds) {
@@ -724,7 +732,7 @@
       ctx.fillStyle = '#FFF9F0';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`配方 ${this.idx + 1}/${this.puzzles.length} · ${this.score}分`, 86, topY + 19);
+      ctx.fillText(ui.t(`配方 ${this.idx + 1}/${this.puzzles.length} · ${this.score}分`), 86, topY + 19);
 
       const hintTxt = this.hintsLeft > 0 ? `提示(${this.hintsLeft})` : '提示(12)';
       ui.drawGoldButton(ctx, W - 86, topY + 3, 76, 32, hintTxt, {
@@ -777,7 +785,7 @@
         ctx.fillStyle = qi.active ? '#9CF8FF' : '#FFF8E8';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'bottom';
-        ctx.fillText(qi.active ? '御' : String(qi.count), qx + 28, qy + 29);
+        ctx.fillText(qi.active ? (isEggy ? '盾' : '御') : String(qi.count), qx + 28, qy + 29);
         hitZones.add(`spell-item-${qi.id}`, qx - 2, qy - 2, 34, 34, () => {
           const { storage, audio } = this.app;
           if (qi.id === 'potion_hp') {
@@ -796,18 +804,24 @@
         });
       });
 
-      // ====== 2. 下半屏轻奢科目主题磨砂琉璃炼金台 ======
+      // ====== 2. 下半屏轻奢科目主题磨砂琉璃炼金台 / 蛋仔彩虹奶油甜品料理台 ======
       const benchY = stageH;
       const benchH = H - benchY;
       const bgGrad = ctx.createLinearGradient(0, benchY, 0, H);
-      bgGrad.addColorStop(0, th.glassDarkTop.replace(/0\.\d+\)/, '0.96)'));
-      bgGrad.addColorStop(1, th.glassDarkBot.replace(/0\.\d+\)/, '0.98)'));
+      if (isEggy) {
+        bgGrad.addColorStop(0, '#FFF2FA');
+        bgGrad.addColorStop(0.5, '#FFF8EC');
+        bgGrad.addColorStop(1, '#EAF7FF');
+      } else {
+        bgGrad.addColorStop(0, th.glassDarkTop.replace(/0\.\d+\)/, '0.96)'));
+        bgGrad.addColorStop(1, th.glassDarkBot.replace(/0\.\d+\)/, '0.98)'));
+      }
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, benchY, W, benchH);
-      ui.drawSubjectPattern(ctx, 0, benchY, W, benchH, activeSubj, 0.09);
+      ui.drawSubjectPattern(ctx, 0, benchY, W, benchH, activeSubj, isEggy ? 0.35 : 0.09);
 
-      ctx.strokeStyle = ui.createGoldRimGradient(ctx, 0, benchY, W, 2, th);
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = isEggy ? '#FFFFFF' : ui.createGoldRimGradient(ctx, 0, benchY, W, 2, th);
+      ctx.lineWidth = isEggy ? 2.5 : 1.2;
       ctx.beginPath();
       ctx.moveTo(0, benchY);
       ctx.lineTo(W, benchY);
@@ -819,7 +833,7 @@
       ui.drawParchmentPanel(ctx, 14, benchY + 10, W - 28, 82, 15, { subject: activeSubj });
       ui.drawWrappedText(
         ctx,
-        pz.hint ? `提示：${pz.hint}` : '点击或将魔药瓶拖入上方坩埚',
+        pz.hint ? `提示：${pz.hint}` : ui.t('点击或将魔药瓶拖入上方坩埚'),
         26,
         benchY + 16,
         W - 52,
@@ -850,13 +864,18 @@
 
       this.slots.forEach((s, i) => {
         const sx = slotStartX + i * (slotW + slotGap);
-        ui.roundRectPath(ctx, sx, slotY, slotW, slotH, 11);
         if (s) {
+          if (isEggy) {
+            ui.roundRectPath(ctx, sx, slotY + 3, slotW, slotH, 13);
+            ctx.fillStyle = this.status === 'wrong' ? '#D6425C' : '#E09622';
+            ctx.fill();
+          }
+          ui.roundRectPath(ctx, sx, slotY, slotW, slotH, isEggy ? 13 : 11);
           ctx.fillStyle =
-            this.status === 'solved' ? '#DDF6D8' : this.status === 'wrong' ? '#FADAD2' : '#FFF6DC';
+            this.status === 'solved' ? '#DDF8E6' : this.status === 'wrong' ? '#FFE0E6' : (isEggy ? '#FFF9D6' : '#FFF6DC');
           ctx.fill();
           ctx.lineWidth = 2.4;
-          ctx.strokeStyle = this.status === 'wrong' ? '#A43524' : '#3B2516';
+          ctx.strokeStyle = this.status === 'wrong' ? '#D63E56' : (isEggy ? '#FFFFFF' : '#3B2516');
           ctx.stroke();
 
           const sStr = String(s.char);
@@ -865,18 +884,19 @@
           const slotFont = isAscii
             ? (sLen >= 9 ? 9.5 : sLen >= 6 ? 11.5 : 14)
             : (sLen >= 6 ? 9.8 : sLen >= 4 ? 12 : sLen >= 2 ? 14.5 : 18);
-          ctx.font = `900 ${slotFont}px "Songti SC", "PingFang SC", serif`;
-          ctx.fillStyle = '#2F1C0F';
+          ctx.font = isEggy ? `900 ${slotFont}px "PingFang SC", sans-serif` : `900 ${slotFont}px "Songti SC", "PingFang SC", serif`;
+          ctx.fillStyle = isEggy ? '#3A1F0A' : '#2F1C0F';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(sStr, sx + slotW * 0.5, slotY + slotH * 0.5 + 1, Math.max(18, slotW - 6));
         } else {
-          ctx.fillStyle = 'rgba(42, 24, 11, 0.38)';
+          ui.roundRectPath(ctx, sx, slotY, slotW, slotH, isEggy ? 13 : 11);
+          ctx.fillStyle = isEggy ? 'rgba(255, 255, 255, 0.76)' : 'rgba(42, 24, 11, 0.38)';
           ctx.fill();
           ctx.save();
           ctx.setLineDash([4, 3]);
           ctx.lineWidth = 2;
-          ctx.strokeStyle = '#E7C274';
+          ctx.strokeStyle = isEggy ? '#FF82B8' : '#E7C274';
           ctx.stroke();
           ctx.restore();
         }
@@ -921,15 +941,20 @@
             return;
           }
 
-          ui.roundRectPath(ctx, bx, by, bW, bH, 14);
-          ctx.fillStyle = 'rgba(250, 248, 255, 0.93)';
-          ctx.shadowColor = 'rgba(8, 10, 24, 0.25)';
+          if (isEggy) {
+            ui.roundRectPath(ctx, bx, by + 3.5, bW, bH, 15);
+            ctx.fillStyle = th.plaqueLip || '#7EB8F6';
+            ctx.fill();
+          }
+          ui.roundRectPath(ctx, bx, by, bW, bH, isEggy ? 15 : 14);
+          ctx.fillStyle = isEggy ? '#FFFFFF' : 'rgba(250, 248, 255, 0.93)';
+          ctx.shadowColor = isEggy ? 'rgba(42, 78, 148, 0.16)' : 'rgba(8, 10, 24, 0.25)';
           ctx.shadowBlur = 9;
-          ctx.shadowOffsetY = 3;
+          ctx.shadowOffsetY = 2;
           ctx.fill();
           ctx.shadowColor = 'transparent';
-          ctx.lineWidth = 1.15;
-          ctx.strokeStyle = th.rimMid;
+          ctx.lineWidth = isEggy ? 2.0 : 1.15;
+          ctx.strokeStyle = isEggy ? '#FFFFFF' : th.rimMid;
           ctx.stroke();
 
           ui.drawIcon(ctx, item.theme.icon, bx + (bW - 34) * 0.5, by + 6, 34, 34);
@@ -954,7 +979,7 @@
         ui.drawWoodPlaque(ctx, 14, barY, W - 28, 58, 14, { dark: true });
         ui.drawWrappedText(
           ctx,
-          '配方顺序失衡：点上方红槽可单格取出，或点右侧一键重摆',
+          ui.t('配方顺序失衡：点上方红槽可单格取出，或点右侧一键重摆'),
           24,
           barY + 12,
           W - 140,
@@ -986,7 +1011,7 @@
         ui.drawWoodPlaque(ctx, 14, barY, W - 28, 66, 14, { dark: true });
         ui.drawWrappedText(
           ctx,
-          `炼成【${ansStr}】：${pz.explain || pz.explanation || ''}`,
+          `${isEggy ? '拼对啦' : '炼成'}【${ansStr}】：${pz.explain || pz.explanation || ''}`,
           24,
           barY + 10,
           W - 134,
@@ -1007,7 +1032,9 @@
       hitZones.add('spell-owl-tap', W - 96, stageH - 132, 76, 86, () => {
         this.owl.cheer();
         if (this.app.audio) this.app.audio.playTap();
-        const tips = ['咕咕！按住药瓶拖进锅里试试~', '咕咕！点错槽位可点击取出哦', '咕咕！炼成配方有连击加成！'];
+        const tips = isEggy
+          ? ['啾啾！按住糖果瓶拖进彩虹锅试试~', '啾啾！点一下放错的格子可以拿出来哦', '啾啾！连续拼对有彩虹奖励哦！']
+          : ['咕咕！按住药瓶拖进锅里试试~', '咕咕！点错槽位可点击取出哦', '咕咕！炼成配方有连击加成！'];
         this.owlBubble = tips[Math.floor(Math.random() * tips.length)];
         this.owlBubbleTimer = 2.4;
         vfx.spawnBurst(W - 58, stageH - 94, 'gold', 10);
@@ -1034,7 +1061,7 @@
         ctx.fillStyle = '#362010';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(this.owlBubble, bx + bw * 0.5, by + 11.5);
+        ctx.fillText(ui.t(this.owlBubble), bx + bw * 0.5, by + 11.5);
         ctx.restore();
       }
 
@@ -1087,7 +1114,7 @@
         ctx.fillStyle = '#4B5568';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('迷雾缓缓散开中...', W * 0.5, stageH + 165);
+        ctx.fillText(ui.t('迷雾缓缓散开中...'), W * 0.5, stageH + 165);
         ctx.restore();
       }
 
@@ -1157,6 +1184,10 @@
         }
       }
     }
+  }
+
+  function uiClockFallback(scene) {
+    return (scene && scene.owl && scene.owl.time) || 0;
   }
 
   const exported = { AlchemyWorkshopScene };

@@ -18,6 +18,17 @@
   const bridge = mods.bridge || require('../platform/bridge');
   const rigManifest = mods.rigManifest || require('./rigManifest');
 
+  function checkEggyMode() {
+    const m = (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES) || mods;
+    if (m.storybookUi && typeof m.storybookUi.isEggyStyle === 'function') {
+      return m.storybookUi.isEggyStyle();
+    }
+    if (m.storage && typeof m.storage.isEggyStyle === 'function') {
+      return m.storage.isEggyStyle();
+    }
+    return false;
+  }
+
   class MagePuppetRig {
     constructor(genderId = 'girl') {
       this.x = 195;
@@ -1212,6 +1223,654 @@
       ctx.restore();
     }
 
+    _drawChubbyFiveStar(ctx, cx, cy, outerR, innerR) {
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const aOuter = -Math.PI * 0.5 + (i * Math.PI * 2) / 5;
+        const aNextInner = aOuter + Math.PI / 5;
+        const aPrevInner = aOuter - Math.PI / 5;
+        const ox = cx + Math.cos(aOuter) * outerR;
+        const oy = cy + Math.sin(aOuter) * outerR;
+        const ix1 = cx + Math.cos(aPrevInner) * innerR;
+        const iy1 = cy + Math.sin(aPrevInner) * innerR;
+        const ix2 = cx + Math.cos(aNextInner) * innerR;
+        const iy2 = cy + Math.sin(aNextInner) * innerR;
+        const mx1 = (ix1 + ox) * 0.5;
+        const my1 = (iy1 + oy) * 0.5;
+        const mx2 = (ox + ix2) * 0.5;
+        const my2 = (oy + iy2) * 0.5;
+        if (i === 0) ctx.moveTo(mx1, my1);
+        else ctx.lineTo(mx1, my1);
+        ctx.quadraticCurveTo(ox, oy, mx2, my2);
+        ctx.quadraticCurveTo(ix2, iy2, (ix2 + cx + Math.cos(aOuter + (Math.PI * 2) / 5) * outerR) * 0.5, (iy2 + cy + Math.sin(aOuter + (Math.PI * 2) / 5) * outerR) * 0.5);
+      }
+      ctx.closePath();
+    }
+
+    _traceEggyBodyPath(ctx, cx, cy, rx, ry) {
+      // 上窄下宽的 Q 弹梨形潮玩盲盒蛋体轮廓（告别生硬几何正椭圆）
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - ry);
+      ctx.bezierCurveTo(cx + rx * 0.62, cy - ry, cx + rx * 0.96, cy - ry * 0.42, cx + rx, cy + ry * 0.08);
+      ctx.bezierCurveTo(cx + rx * 1.04, cy + ry * 0.66, cx + rx * 0.62, cy + ry, cx, cy + ry);
+      ctx.bezierCurveTo(cx - rx * 0.62, cy + ry, cx - rx * 1.04, cy + ry * 0.66, cx - rx, cy + ry * 0.08);
+      ctx.bezierCurveTo(cx - rx * 0.96, cy - ry * 0.42, cx - rx * 0.62, cy - ry, cx, cy - ry);
+      ctx.closePath();
+    }
+
+    _renderEggyAvatar(ctx, pose, cosmetics, flipScale, turnDepthShift, turnHopY, centerX, footY) {
+      const isGirl = this.genderId !== 'boy';
+      const t = this.animTime;
+      const totalLift = pose.pelvisY + turnHopY;
+      const lineCol = isGirl ? '#8C2250' : '#854408';
+
+      const wandBaseX = 44;
+      const wandBaseY = 166;
+      const wandTipOffsetX = -32;
+      const wandTipOffsetY = -45;
+      const wRot = pose.staffRot * 0.85;
+      const cw = Math.cos(wRot);
+      const sw = Math.sin(wRot);
+      const localWandTipX = wandBaseX + pose.staffX * 0.6 + turnDepthShift * 0.7 + wandTipOffsetX * cw - wandTipOffsetY * sw;
+      const localWandTipY = wandBaseY + pose.staffY * 0.6 + wandTipOffsetX * sw + wandTipOffsetY * cw;
+
+      this.muzzleWorld.x = this.x + (localWandTipX + pose.pelvisX - centerX) * this.scale * (this.renderFacing >= 0 ? 1 : -1);
+      this.muzzleWorld.y = this.y + (localWandTipY + totalLift - footY) * this.scale;
+
+      this.charmWorld.x = this.x + (100 + pose.pelvisX - centerX) * this.scale * (this.renderFacing >= 0 ? 1 : -1);
+      this.charmWorld.y = this.y + (48 + totalLift - footY) * this.scale;
+
+      ctx.save();
+      ctx.translate(this.x, this.y);
+
+      // 1. 柔和彩色环境阴影与飞行喷射云团
+      const liftRatio = Math.max(0.42, 1 + totalLift / 75);
+      const shadowR = 56 * this.scale * liftRatio;
+      ctx.save();
+      ctx.scale(1, 0.34);
+      const shG = ctx.createRadialGradient(0, 0, 2, 0, 0, Math.max(5, shadowR));
+      shG.addColorStop(0, `rgba(42, 56, 128, ${Math.max(0.16, 0.32 * liftRatio)})`);
+      shG.addColorStop(1, 'rgba(42, 56, 128, 0)');
+      ctx.fillStyle = shG;
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(5, shadowR), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      const activeTrailKey = (cosmetics && cosmetics.trail) || 'gold';
+      this._drawTrailFootAura(ctx, activeTrailKey, totalLift);
+
+      if (this.state === 'fly') {
+        // 飞行状态脚下软萌彩虹推进云朵垫
+        ctx.save();
+        ctx.translate(0, totalLift * this.scale - 6);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        [-14, 0, 14].forEach((cx, ci) => {
+          const r = (ci === 1 ? 10 : 7.5) + Math.sin(t * 9 + ci) * 1.5;
+          ctx.beginPath();
+          ctx.arc(cx, ci === 1 ? 2 : 0, r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.restore();
+      }
+
+      ctx.scale(this.scale * flipScale, this.scale);
+      ctx.translate(-centerX, -footY);
+
+      // 2. 3D 潮玩双色厚底运动鞋 / 玛丽珍软胶鞋
+      const drawSneaker = (fx, fy, fRot) => {
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.rotate(fRot);
+        // 白色厚橡胶鞋底包边
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.ellipse(0, 11, 21.5, 11.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 彩色立体鞋面
+        const sg = ctx.createLinearGradient(0, -4, 0, 14);
+        if (isGirl) {
+          sg.addColorStop(0, '#FF8CB8');
+          sg.addColorStop(1, '#EC4884');
+        } else {
+          sg.addColorStop(0, '#FFB340');
+          sg.addColorStop(1, '#EC6E14');
+        }
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.ellipse(0, 7.5, 19.5, 10.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 白色圆头鞋尖与金色搭扣/鞋带条
+        ctx.fillStyle = '#FFFDF8';
+        ctx.beginPath();
+        ctx.ellipse(-4, 7.5, 8.5, 6.2, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = isGirl ? '#FFE042' : '#3EC4FF';
+        ctx.beginPath();
+        ctx.arc(6, 5, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      };
+      drawSneaker(77 + pose.pelvisX + pose.bootLX * 0.8 - turnDepthShift * 0.4, 260 + totalLift + pose.bootLY * 0.8, pose.bootLRot);
+      drawSneaker(123 + pose.pelvisX + pose.bootRX * 0.8 + turnDepthShift * 0.4, 260 + totalLift + pose.bootRY * 0.8, pose.bootRRot);
+
+      // 3. Q弹果冻躯干骨骼空间
+      ctx.save();
+      ctx.translate(100 + pose.pelvisX, 224 + totalLift);
+      ctx.rotate(pose.bodyRot * 1.15);
+      const jellyX = pose.breathScaleX * (this.state === 'win' ? 1 + Math.sin(t * 16) * 0.05 : 1);
+      const jellyY = pose.breathScaleY * (this.state === 'win' ? 1 - Math.sin(t * 16) * 0.05 : 1);
+      ctx.scale(jellyX, jellyY);
+      ctx.translate(-100, -224);
+
+      if (cosmetics && cosmetics.back) {
+        ctx.save();
+        ctx.translate(0, 12);
+        this._drawBackCosmetic(ctx, cosmetics.back);
+        ctx.restore();
+      }
+
+      // 后侧挥舞的带拇指小肉手（带袖口包边）
+      ctx.save();
+      ctx.translate(163 - turnDepthShift * 0.4, 164);
+      ctx.rotate(pose.waveRot + Math.sin(t * 4.5) * 0.15);
+      const armG = ctx.createRadialGradient(8, -4, 2, 12, 2, 18);
+      armG.addColorStop(0, isGirl ? '#FFDCEB' : '#FFF8AD');
+      armG.addColorStop(1, isGirl ? '#F46CA2' : '#F4A622');
+      ctx.fillStyle = armG;
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.moveTo(-2, -7);
+      ctx.quadraticCurveTo(10, -14, 21, -7);
+      ctx.bezierCurveTo(30, -2, 29, 12, 16, 13);
+      ctx.quadraticCurveTo(5, 13, -3, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 袖口白边
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.quadraticCurveTo(3, 1, -1, 6);
+      ctx.stroke();
+      ctx.restore();
+
+      // 4. 3D 盲盒搪胶主体（多层体积光 + 底部环境紫粉反光 + 顶部柔光窗）
+      const bodyG = ctx.createRadialGradient(76, 108, 10, 100, 154, 92);
+      if (isGirl) {
+        bodyG.addColorStop(0, '#FFEBF4');
+        bodyG.addColorStop(0.36, '#FF9CC4');
+        bodyG.addColorStop(0.78, '#F4629B');
+        bodyG.addColorStop(1, '#D23E78');
+      } else {
+        bodyG.addColorStop(0, '#FFFCC4');
+        bodyG.addColorStop(0.38, '#FFDE44');
+        bodyG.addColorStop(0.78, '#F6A81E');
+        bodyG.addColorStop(1, '#D67A0C');
+      }
+      ctx.fillStyle = bodyG;
+      this._traceEggyBodyPath(ctx, 100, 153, 74, 79);
+      ctx.fill();
+
+      // 服装裁剪层（蛋小粉：草莓波浪背带裙与爱心口袋；蛋小黄：活力天蓝连帽运动马甲与拉链星章）
+      ctx.save();
+      this._traceEggyBodyPath(ctx, 100, 153, 73, 78);
+      ctx.clip();
+
+      // 右下侧 3D 环境反光月牙（赋予搪胶玩偶通透立体球感）
+      ctx.fillStyle = isGirl ? 'rgba(255, 214, 246, 0.35)' : 'rgba(255, 240, 178, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(134, 186, 46, 52, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (isGirl) {
+        // 甜心奶油草莓背带裤裙
+        const skirtG = ctx.createLinearGradient(100, 174, 100, 234);
+        skirtG.addColorStop(0, '#FFFDF8');
+        skirtG.addColorStop(1, '#FFE4F0');
+        ctx.fillStyle = skirtG;
+        ctx.beginPath();
+        ctx.moveTo(22, 188);
+        ctx.quadraticCurveTo(60, 175, 100, 176);
+        ctx.quadraticCurveTo(140, 175, 178, 188);
+        ctx.lineTo(178, 238);
+        ctx.lineTo(22, 238);
+        ctx.closePath();
+        ctx.fill();
+
+        // 波浪粉红花边与背带扣
+        ctx.strokeStyle = '#FF72A8';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let sx = 28; sx <= 172; sx += 18) {
+          ctx.arc(sx + 9, 185, 9, Math.PI, 0);
+        }
+        ctx.stroke();
+
+        // 肚子中央缝线小口袋与胖五角星徽章
+        ctx.fillStyle = '#FFB2D2';
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(100, 204, 15, 0, Math.PI);
+        ctx.lineTo(85, 196);
+        ctx.lineTo(115, 196);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#FFE042';
+        this._drawChubbyFiveStar(ctx, 100, 203, 7.5, 3.8);
+        ctx.fill();
+      } else {
+        // 活力天蓝敞开式潮玩运动卫衣马甲
+        const vestG = ctx.createLinearGradient(100, 168, 100, 234);
+        vestG.addColorStop(0, '#5AD2FF');
+        vestG.addColorStop(1, '#2492EA');
+        ctx.fillStyle = vestG;
+        ctx.beginPath();
+        ctx.moveTo(20, 176);
+        ctx.quadraticCurveTo(62, 166, 100, 170);
+        ctx.quadraticCurveTo(138, 166, 180, 176);
+        ctx.lineTo(180, 238);
+        ctx.lineTo(20, 238);
+        ctx.closePath();
+        ctx.fill();
+
+        // 卫衣中央白色内搭V领与运动拉链条
+        ctx.fillStyle = '#FFFDF6';
+        ctx.beginPath();
+        ctx.moveTo(86, 168);
+        ctx.lineTo(114, 168);
+        ctx.lineTo(108, 236);
+        ctx.lineTo(92, 236);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#2072C4';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(100, 170);
+        ctx.lineTo(100, 232);
+        ctx.stroke();
+
+        // 胸前酷炫闪电星徽
+        ctx.fillStyle = '#FFE042';
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1.6;
+        this._drawChubbyFiveStar(ctx, 127, 196, 8.5, 4.4);
+        ctx.fill();
+        ctx.stroke();
+
+        // 额头潮玩半透明糖果运动遮阳帽檐带
+        ctx.fillStyle = 'rgba(56, 196, 255, 0.88)';
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(34, 98);
+        ctx.quadraticCurveTo(100, 84, 166, 98);
+        ctx.quadraticCurveTo(100, 108, 34, 98);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // 盲盒边缘白色轮廓反光弧 (Rim Light)
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(100, 152, 69, Math.PI * 1.12, Math.PI * 1.52);
+      ctx.stroke();
+      ctx.restore();
+
+      // 蛋体外轮廓彩色描边（柔和高级，彻底告别粗黑铁线）
+      this._traceEggyBodyPath(ctx, 100, 153, 74, 79);
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = 3.4;
+      ctx.stroke();
+
+      // 蛋小粉领口立体蝴蝶结金铃 / 蛋小黄拉链头与小领结
+      if (isGirl) {
+        // 两侧头顶小草莓发夹点缀
+        [-1, 1].forEach((dir) => {
+          ctx.save();
+          ctx.translate(100 + dir * 53, 98);
+          ctx.rotate(dir * 0.42);
+          ctx.fillStyle = '#FF4D7E';
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 8, 6.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#FFE042';
+          ctx.beginPath();
+          ctx.arc(-2, 0, 1.4, 0, Math.PI * 2);
+          ctx.arc(2.5, -1, 1.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+        // 领口蝴蝶结与小金铃
+        ctx.save();
+        ctx.translate(100, 174);
+        ctx.fillStyle = '#FF5892';
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.ellipse(-9, 0, 9.5, 6, -0.22, 0, Math.PI * 2);
+        ctx.ellipse(9, 0, 9.5, 6, 0.22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#FFE042';
+        ctx.beginPath();
+        ctx.arc(0, 1, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        // 运动卫衣白色立体翻领边
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = '#2072C4';
+        ctx.lineWidth = 2.0;
+        [-1, 1].forEach((dir) => {
+          ctx.beginPath();
+          ctx.ellipse(100 + dir * 16, 171, 11, 5, dir * 0.32, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+      }
+
+      // 5. 3D 奶白微凹萌脸软胶窗（花生豆圆润曲线 + 顶部果冻柔光）
+      ctx.fillStyle = '#FFF9F0';
+      ctx.strokeStyle = isGirl ? '#E66898' : '#E28E1C';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(100, 99);
+      ctx.bezierCurveTo(132, 99, 151, 114, 150, 136);
+      ctx.bezierCurveTo(149, 157, 126, 167, 100, 165);
+      ctx.bezierCurveTo(74, 167, 51, 157, 50, 136);
+      ctx.bezierCurveTo(49, 114, 68, 99, 100, 99);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 额头左上高光点
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
+      ctx.beginPath();
+      ctx.ellipse(65, 92, 13, 5.8, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 6. 多层宝石动画大眼睛 + 喷枪腮红 + 灵动小舌头笑嘴
+      const eyeL = 80;
+      const eyeR = 120;
+      const eyeY = 129;
+      const isBlinking = this.blinkProgress > 0.25 && this.blinkProgress < 0.85;
+
+      if (this.state === 'hit') {
+        ctx.strokeStyle = '#3E1C14';
+        ctx.lineWidth = 3.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(eyeL - 7, eyeY - 5);
+        ctx.lineTo(eyeL + 4, eyeY);
+        ctx.lineTo(eyeL - 7, eyeY + 5);
+        ctx.moveTo(eyeR + 7, eyeY - 5);
+        ctx.lineTo(eyeR - 4, eyeY);
+        ctx.lineTo(eyeR + 7, eyeY + 5);
+        ctx.stroke();
+      } else if (this.state === 'win' || isBlinking) {
+        ctx.strokeStyle = '#3E1C14';
+        ctx.lineWidth = 3.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(eyeL, eyeY + 2, 8, Math.PI * 1.12, Math.PI * 1.88);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(eyeR, eyeY + 2, 8, Math.PI * 1.12, Math.PI * 1.88);
+        ctx.stroke();
+      } else {
+        [eyeL, eyeR].forEach((ex, idx) => {
+          const dir = idx === 0 ? -1 : 1;
+          // 可爱上眼睑睫毛翘角
+          if (isGirl) {
+            ctx.strokeStyle = '#3E1C14';
+            ctx.lineWidth = 2.4;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(ex + dir * 6, eyeY - 5);
+            ctx.lineTo(ex + dir * 10.5, eyeY - 8);
+            ctx.stroke();
+          }
+          // 深棕晶亮瞳底
+          ctx.fillStyle = '#2D1418';
+          ctx.beginPath();
+          ctx.ellipse(ex, eyeY, 8.2, 9.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 瞳孔下半部琥珀/蔷薇宝石反光月牙
+          ctx.fillStyle = isGirl ? '#FF7EB6' : '#FFB938';
+          ctx.beginPath();
+          ctx.ellipse(ex, eyeY + 3.8, 5.6, 3.8, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 中央深瞳仁回压
+          ctx.fillStyle = '#2D1418';
+          ctx.beginPath();
+          ctx.arc(ex, eyeY - 0.8, 4.6, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 双星高光点
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.ellipse(ex - 2.8, eyeY - 3.6, 3.2, 2.5, -0.35, 0, Math.PI * 2);
+          ctx.arc(ex + 2.8, eyeY + 2.8, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // 柔和渐变腮红团 + 腮红白高光点
+      [63, 137].forEach((bx) => {
+        const bg = ctx.createRadialGradient(bx, 142, 1, bx, 142, 11);
+        bg.addColorStop(0, 'rgba(255, 98, 146, 0.72)');
+        bg.addColorStop(1, 'rgba(255, 98, 146, 0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.ellipse(bx, 142, 11, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+        ctx.beginPath();
+        ctx.arc(bx - 2, 140.5, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 立体开心小嘴（内含珊瑚粉小舌头）
+      ctx.strokeStyle = '#3E1C14';
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      if (this.state === 'win' || this.state === 'cast') {
+        ctx.save();
+        ctx.fillStyle = '#7A1E3A';
+        ctx.beginPath();
+        ctx.arc(100, 140, 8.2, 0, Math.PI);
+        ctx.closePath();
+        ctx.fill();
+        ctx.clip();
+        ctx.fillStyle = '#FF7B9C';
+        ctx.beginPath();
+        ctx.arc(100, 147, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.beginPath();
+        ctx.arc(100, 140, 8.2, 0, Math.PI);
+        ctx.closePath();
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#FF7B9C';
+        ctx.beginPath();
+        ctx.arc(100, 140, 5.6, 0.08 * Math.PI, 0.92 * Math.PI);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // 7. 头顶 Q 弹果冻呆毛天线（蛋小粉：立体爱心球呆毛；蛋小黄：双环闪电球呆毛）
+      ctx.save();
+      ctx.translate(100, 74);
+      ctx.rotate(this.charmAngle * 1.25);
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = 3.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 2);
+      ctx.quadraticCurveTo(-5, -10, 0, -19);
+      ctx.stroke();
+
+      const antG = ctx.createRadialGradient(-3, -25, 1.5, 0, -22, 12);
+      antG.addColorStop(0, '#FFFFFF');
+      antG.addColorStop(0.35, isGirl ? '#FFE042' : '#4CE0FF');
+      antG.addColorStop(1, isGirl ? '#FF9A22' : '#1E92EC');
+      ctx.fillStyle = antG;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, -22, 10.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(-3.2, -25, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (this.charmGlow > 0.02) {
+        const cr = 36 * this.charmGlow;
+        const cg = ctx.createRadialGradient(0, -22, 2, 0, -22, cr);
+        cg.addColorStop(0, `rgba(255, 252, 190, ${0.9 * this.charmGlow})`);
+        cg.addColorStop(1, 'rgba(255, 210, 80, 0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(0, -22, cr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (cosmetics && cosmetics.hat) {
+        this._drawHatOrnament(ctx, cosmetics.hat, 0, -19);
+      }
+      ctx.restore();
+
+      if (cosmetics && cosmetics.face) {
+        ctx.save();
+        ctx.translate(0, 38);
+        this._drawFaceCosmetic(ctx, cosmetics.face);
+        ctx.restore();
+      }
+      if (cosmetics && cosmetics.headwear) {
+        ctx.save();
+        ctx.translate(0, 34);
+        this._drawHeadwearCosmetic(ctx, cosmetics.headwear);
+        ctx.restore();
+      }
+      this._drawEquipmentBadges(ctx, cosmetics);
+
+      // 8. 3D 甜心天使翼星光棒棒糖魔杖 + 握杖小圆手
+      ctx.save();
+      ctx.translate(wandBaseX + pose.staffX * 0.6 + turnDepthShift * 0.7, wandBaseY + pose.staffY * 0.6);
+      ctx.rotate(wRot);
+
+      // 糖果旋转手柄杆
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(6, 15);
+      ctx.lineTo(wandTipOffsetX, wandTipOffsetY);
+      ctx.stroke();
+      ctx.strokeStyle = '#FFFDF8';
+      ctx.lineWidth = 5.2;
+      ctx.stroke();
+      ctx.strokeStyle = isGirl ? '#FF78B2' : '#3EC4FF';
+      ctx.lineWidth = 4.8;
+      ctx.setLineDash([5, 6]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 握杖小肉手
+      const handG = ctx.createRadialGradient(-3, 0, 2, 0, 4, 13);
+      handG.addColorStop(0, isGirl ? '#FFE4F0' : '#FFF8B2');
+      handG.addColorStop(1, isGirl ? '#F2689E' : '#F4A620');
+      ctx.fillStyle = handG;
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(0, 4, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 杖顶迷你洁白小羽翼托与 3D 胖五角星宝石头
+      ctx.save();
+      ctx.translate(wandTipOffsetX, wandTipOffsetY);
+      [-1, 1].forEach((dir) => {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(dir * 16, 4, 8.5, 4.8, dir * -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      ctx.rotate(t * 2.0);
+      const starG = ctx.createRadialGradient(-4, -5, 2, 0, 0, 20);
+      starG.addColorStop(0, '#FFFDF0');
+      starG.addColorStop(0.45, '#FFE042');
+      starG.addColorStop(1, '#F59B1A');
+      ctx.fillStyle = starG;
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = 2.6;
+      this._drawChubbyFiveStar(ctx, 0, 0, 19.5, 10.5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = isGirl ? '#FF6CA8' : '#42C8FF';
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(-1.8, -1.8, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.restore();
+
+      const glowR = 24 * pose.staffGlow;
+      const gGrad = ctx.createRadialGradient(localWandTipX, localWandTipY, 2, localWandTipX, localWandTipY, glowR);
+      gGrad.addColorStop(0, 'rgba(255, 255, 224, 0.94)');
+      gGrad.addColorStop(0.5, 'rgba(255, 212, 72, 0.48)');
+      gGrad.addColorStop(1, 'rgba(255, 212, 72, 0)');
+      ctx.fillStyle = gGrad;
+      ctx.beginPath();
+      ctx.arc(localWandTipX, localWandTipY, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      this._drawStaffOrnamentAndMotes(
+        ctx,
+        cosmetics && cosmetics.staffSkin,
+        localWandTipX,
+        localWandTipY,
+        wRot,
+        activeTrailKey
+      );
+      if (cosmetics && cosmetics.pet) {
+        this._drawCompanionPet(ctx, cosmetics.pet);
+      }
+
+      ctx.restore();
+      ctx.restore();
+    }
+
     render(ctx) {
       const rig = this.rig;
       const parts = rig.parts;
@@ -1225,20 +1884,24 @@
         ? stMods.storage.getEquippedCosmetics()
         : null;
 
-      // 立体 3D 转身：绝不将宽度压到 0（告别纸片人），改为圆柱体最小宽度 0.62 + 前后部件深度视差错位 + 轻盈垫步起跳
       let turnScaleX = 1;
       let turnDepthShift = 0;
       let turnHopY = 0;
       let turnRimAlpha = 0;
       if (this.turnTimer > 0) {
-        const p = 1 - this.turnTimer / this.turnDuration; // 0 -> 1
-        const bell = Math.sin(p * Math.PI); // 0 -> 1 -> 0
-        turnScaleX = 1 - 0.36 * bell; // 最低维持 0.64 立体宽度，绝不扁成一条线
-        turnDepthShift = Math.sin(p * Math.PI * 2) * 9.5; // 前景魔杖与后景靴子/披风产生真实 3D 旋转错位！
+        const p = 1 - this.turnTimer / this.turnDuration;
+        const bell = Math.sin(p * Math.PI);
+        turnScaleX = 1 - 0.36 * bell;
+        turnDepthShift = Math.sin(p * Math.PI * 2) * 9.5;
         turnHopY = -bell * 9;
         turnRimAlpha = bell * 0.42;
       }
       const flipScale = this.renderFacing * turnScaleX;
+
+      if (checkEggyMode()) {
+        this._renderEggyAvatar(ctx, pose, cosmetics, flipScale, turnDepthShift, turnHopY, centerX, footY);
+        return;
+      }
 
       // 计算魔杖顶端发光点在世界坐标系中的实时精确位置（供飞弹发射口对齐）
       const stPart = parts.staff;
@@ -1562,6 +2225,291 @@
 
       ctx.rotate(rot);
       ctx.scale(sx, sy);
+
+      if (checkEggyMode()) {
+        const palMap = {
+          lantern: ['#FFF29C', '#FFA828', '#FFF8E2', '#8A4408'],
+          golem: ['#C6FAD4', '#46C67E', '#F0FFF4', '#1E6C42'],
+          crystal_drake: ['#C8F6FF', '#3AB8F6', '#F2FCFF', '#1A5E96'],
+          mist_wisp: ['#F0E2FF', '#A678F4', '#FAF4FF', '#563496'],
+          flame_imp: ['#FFE0AC', '#FF6C46', '#FFF5EA', '#8C2C14'],
+          star_whale: ['#B8F0FF', '#2C96E8', '#EEFAFF', '#164E8A'],
+          clockwork_gear: ['#FFF4A8', '#E6A428', '#FFFCE8', '#7C4C0A'],
+          prism_muse: ['#FFD2EE', '#F068B4', '#FFF4FA', '#8C225A']
+        };
+        const pal =
+          (this.mistTint && [this.mistTint.light, this.mistTint.body, '#FFFFFF', '#4C3688']) ||
+          palMap[this.kind] ||
+          palMap.lantern;
+        const lineCol = pal[3];
+        const t = this.time;
+
+        // 背部专属潮玩配件（泡泡龙透明晶翼 / 鲸鱼小胸鳍 / 发条齿轮肩甲）
+        if (this.kind === 'crystal_drake' || this.kind === 'prism') {
+          const flap = Math.sin(t * 6.5) * 0.24;
+          [-1, 1].forEach((dir) => {
+            ctx.save();
+            ctx.scale(dir, 1);
+            ctx.rotate(flap);
+            ctx.fillStyle = 'rgba(255, 168, 224, 0.82)';
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(28, -8);
+            ctx.quadraticCurveTo(58, -28, 56, -2);
+            ctx.quadraticCurveTo(48, 16, 30, 10);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          });
+        } else if (this.kind === 'star_whale') {
+          const finRot = Math.sin(t * 5) * 0.2;
+          [-1, 1].forEach((dir) => {
+            ctx.save();
+            ctx.translate(dir * 38, 8);
+            ctx.rotate(dir * finRot);
+            ctx.fillStyle = '#2482D6';
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.ellipse(dir * 8, 0, 11, 6, dir * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          });
+        }
+
+        // 小圆脚垫
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = 2.2;
+        [-16, 16].forEach((fx) => {
+          ctx.beginPath();
+          ctx.ellipse(fx, 39, 10.5, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        // 主体造型（棉花糖团子采用蓬松花朵云轮廓，积木巨像采用圆角积木铠甲，其余采用梨形盲盒蛋体）
+        const bg = ctx.createRadialGradient(-14, -18, 6, 0, 2, 48);
+        bg.addColorStop(0, pal[0]);
+        bg.addColorStop(0.58, pal[1]);
+        bg.addColorStop(1, pal[1]);
+        ctx.fillStyle = bg;
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = 2.6;
+
+        if (this.kind === 'mist_wisp') {
+          ctx.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const a = (Math.PI * 2 * i) / 8;
+            const px = Math.cos(a) * 30;
+            const py = Math.sin(a) * 27;
+            ctx.moveTo(px + 18, py);
+            ctx.arc(px, py, 18, 0, Math.PI * 2);
+          }
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(0, 0, 35, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (this.kind === 'golem') {
+          // 积木大力仔：立体圆角方块盲盒身体 + 肩部积木凸粒
+          [-22, 22].forEach((sx) => {
+            ctx.fillStyle = sx < 0 ? '#FFE042' : '#FF78B4';
+            ctx.beginPath();
+            ctx.arc(sx, -35, 8.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          });
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.moveTo(-28, -34);
+          ctx.lineTo(28, -34);
+          ctx.quadraticCurveTo(40, -34, 40, -22);
+          ctx.lineTo(40, 24);
+          ctx.quadraticCurveTo(40, 38, 26, 38);
+          ctx.lineTo(-26, 38);
+          ctx.quadraticCurveTo(-40, 38, -40, 24);
+          ctx.lineTo(-40, -22);
+          ctx.quadraticCurveTo(-40, -34, -28, -34);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(0, -40);
+          ctx.bezierCurveTo(26, -40, 42, -18, 43, 4);
+          ctx.bezierCurveTo(44, 27, 26, 40, 0, 40);
+          ctx.bezierCurveTo(-26, 40, -44, 27, -43, 4);
+          ctx.bezierCurveTo(-42, -18, -26, -40, 0, -40);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // 左上果冻高光弧
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.beginPath();
+        ctx.ellipse(-18, -22, 8.5, 4, -0.55, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 8 大对手专属头饰与趣味小道具
+        if (this.kind === 'lantern') {
+          // 星星睡帽与手提摇晃小星灯
+          ctx.fillStyle = '#FF6FA8';
+          ctx.beginPath();
+          ctx.moveTo(-18, -35);
+          ctx.quadraticCurveTo(2, -58, 22, -46);
+          ctx.quadraticCurveTo(10, -34, -18, -35);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          const swing = Math.sin(t * 4) * 4;
+          ctx.fillStyle = '#FFE042';
+          ctx.beginPath();
+          ctx.arc(46 + swing * 0.4, 2, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (this.kind === 'crystal_drake' || this.kind === 'prism') {
+          // 软萌珊瑚小龙角
+          ctx.fillStyle = '#FFE042';
+          [-18, 18].forEach((hx) => {
+            ctx.beginPath();
+            ctx.ellipse(hx, -41, 6, 10, hx < 0 ? -0.3 : 0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          });
+        } else if (this.kind === 'flame_imp') {
+          // 跳动的三簇果冻小火苗发冠
+          const fl = Math.sin(t * 8) * 3;
+          ctx.fillStyle = '#FFE042';
+          ctx.beginPath();
+          ctx.moveTo(-14, -36);
+          ctx.quadraticCurveTo(-12, -52, -4, -44);
+          ctx.quadraticCurveTo(0, -60 + fl, 6, -44);
+          ctx.quadraticCurveTo(14, -52, 14, -36);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else if (this.kind === 'star_whale') {
+          // 头顶喷泉水花与顶起的小金星
+          const sp = Math.abs(Math.sin(t * 4.5)) * 6;
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(0, -39);
+          ctx.quadraticCurveTo(-8, -50, -14, -46);
+          ctx.moveTo(0, -39);
+          ctx.quadraticCurveTo(8, -50, 14, -46);
+          ctx.stroke();
+          ctx.fillStyle = '#FFE042';
+          ctx.beginPath();
+          ctx.arc(0, -52 - sp, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (this.kind === 'clockwork_gear') {
+          // 头顶旋转立体发条钥匙
+          ctx.save();
+          ctx.translate(0, -45);
+          ctx.scale(Math.max(0.25, Math.abs(Math.cos(t * 3.5))), 1);
+          ctx.fillStyle = '#FFE042';
+          ctx.strokeStyle = lineCol;
+          ctx.lineWidth = 2;
+          ctx.fillRect(-2.5, -2, 5, 10);
+          ctx.beginPath();
+          ctx.arc(-6.5, -4, 5.5, 0, Math.PI * 2);
+          ctx.arc(6.5, -4, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        } else if (this.kind === 'prism_muse') {
+          // 潮玩立体头戴式耳机与飘浮音符
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.arc(0, -6, 43, Math.PI * 1.12, Math.PI * 1.88);
+          ctx.stroke();
+          ctx.fillStyle = '#48D4FF';
+          ctx.strokeStyle = lineCol;
+          ctx.lineWidth = 2;
+          [-42, 42].forEach((ex) => {
+            ctx.beginPath();
+            ctx.ellipse(ex, 0, 7.5, 12, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          });
+        }
+
+        // 奶白萌脸软窗
+        ctx.fillStyle = pal[2];
+        ctx.beginPath();
+        ctx.ellipse(0, 5, 28, 20, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 灵动大眼睛与腮红表情
+        ctx.fillStyle = '#2B160C';
+        ctx.strokeStyle = '#2B160C';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        if (this.state === 'hit') {
+          ctx.beginPath();
+          ctx.moveTo(-16, -2);
+          ctx.lineTo(-7, 4);
+          ctx.lineTo(-16, 9);
+          ctx.moveTo(16, -2);
+          ctx.lineTo(7, 4);
+          ctx.lineTo(16, 9);
+          ctx.stroke();
+        } else if (this.state === 'grimace') {
+          ctx.beginPath();
+          ctx.arc(-11, 3, 5.2, Math.PI * 1.1, Math.PI * 1.9);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(11, 3, 5.2, Math.PI * 1.1, Math.PI * 1.9);
+          ctx.stroke();
+        } else {
+          [-11.5, 11.5].forEach((ex) => {
+            ctx.fillStyle = '#2A1418';
+            ctx.beginPath();
+            ctx.ellipse(ex, 2, 5.4, 6.4, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = pal[1];
+            ctx.beginPath();
+            ctx.ellipse(ex, 4.6, 3.6, 2.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.arc(ex - 1.8, -0.5, 2.1, 0, Math.PI * 2);
+            ctx.arc(ex + 1.8, 3.6, 1.0, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+
+        ctx.fillStyle = 'rgba(255, 106, 152, 0.58)';
+        ctx.beginPath();
+        ctx.ellipse(-20, 9, 5.2, 3.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(20, 9, 5.2, 3.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (this.state === 'grimace') {
+          ctx.fillStyle = '#FF7898';
+          ctx.strokeStyle = '#4A1828';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.ellipse(0, 15, 5.5, 6.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = '#381A10';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(-3.2, 10, 3.2, 0.05 * Math.PI, 0.95 * Math.PI);
+          ctx.arc(3.2, 10, 3.2, 0.05 * Math.PI, 0.95 * Math.PI);
+          ctx.stroke();
+        }
+        ctx.restore();
+        return;
+      }
 
       if (this.kind === 'crystal_drake' || this.kind === 'prism') {
         // 虹晶飞龙：无黑边厚涂极光晶翼 + 旋转鎏金星环 + 折射棱晶核心
@@ -1954,8 +2902,6 @@
     }
 
     render(ctx) {
-      const tex = bridge.getTexture('assets/sprites/owl-scholar.png');
-      if (!tex || !tex.loaded) return;
       const cheering = this.cheerTimer > 0 || this.mood === 'happy';
       const surprised = this.mood === 'surprised';
       const thinking = this.mood === 'thinking';
@@ -1973,6 +2919,167 @@
         ? Math.sin(this.time * 16) * 0.14
         : Math.sin(this.time * 1.8) * 0.04;
       const sx = surprised ? 1.12 : cheering ? 1 + Math.sin(this.time * 24) * 0.08 : 1;
+
+      if (checkEggyMode()) {
+        const lineCol = '#8A4808';
+        ctx.save();
+        // 地面小彩影
+        ctx.fillStyle = 'rgba(42, 68, 128, 0.2)';
+        ctx.beginPath();
+        ctx.ellipse(this.x, this.y + 30, 24, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.translate(this.x, this.y - hop);
+        ctx.rotate(rot);
+        ctx.scale(sx, surprised ? 1.1 : 1);
+
+        // 橙色小蹼脚丫
+        ctx.fillStyle = '#FF8C2A';
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = 2;
+        [-10, 10].forEach((fx) => {
+          ctx.beginPath();
+          ctx.ellipse(fx, 26, 6.5, 3.8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        // 扑扇立体小翅膀（支持指路姿势）
+        const flap = cheering ? Math.sin(this.time * 22) * 0.48 : Math.sin(this.time * 5.2) * 0.16;
+        [-1, 1].forEach((dir) => {
+          ctx.save();
+          ctx.translate(dir * 26, 2);
+          ctx.rotate(dir * (pointing && dir < 0 ? -0.68 : flap));
+          const wg = ctx.createLinearGradient(0, -8, 0, 8);
+          wg.addColorStop(0, '#FFF59C');
+          wg.addColorStop(1, '#FFC826');
+          ctx.fillStyle = wg;
+          ctx.strokeStyle = lineCol;
+          ctx.lineWidth = 2.1;
+          ctx.beginPath();
+          ctx.ellipse(dir * 6, 0, 11.5, 7, dir * 0.22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // 3D 梨形盲盒小黄鸡圆肚皮
+        const cg = ctx.createRadialGradient(-9, -11, 4, 0, 3, 33);
+        cg.addColorStop(0, '#FFFCC2');
+        cg.addColorStop(0.5, '#FFE03D');
+        cg.addColorStop(1, '#EE9E16');
+        ctx.fillStyle = cg;
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.moveTo(0, -25);
+        ctx.bezierCurveTo(19, -25, 30, -9, 30, 6);
+        ctx.bezierCurveTo(30, 21, 17, 28, 0, 28);
+        ctx.bezierCurveTo(-17, 28, -30, 21, -30, 6);
+        ctx.bezierCurveTo(-30, -9, -19, -25, 0, -25);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 奶白软绒小肚兜
+        ctx.fillStyle = 'rgba(255, 253, 240, 0.85)';
+        ctx.beginPath();
+        ctx.ellipse(0, 14, 17, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 头顶翘起的两撮呆毛绒羽 + 斜戴波点派对尖帽
+        ctx.fillStyle = '#FFE03D';
+        ctx.beginPath();
+        ctx.ellipse(-5, -27, 4, 7, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(4, -23);
+        ctx.rotate(0.16);
+        ctx.fillStyle = '#FF6FA8';
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-10, 0);
+        ctx.lineTo(0, -20);
+        ctx.lineTo(10, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#FFE042';
+        ctx.beginPath();
+        ctx.arc(-2, -6, 2, 0, Math.PI * 2);
+        ctx.arc(3, -11, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#48D4FF';
+        ctx.beginPath();
+        ctx.arc(0, -21, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // 晶亮大眼与立体小扁嘴
+        if (cheering) {
+          ctx.strokeStyle = '#32180C';
+          ctx.lineWidth = 2.6;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(-11, -1, 4.8, Math.PI * 1.12, Math.PI * 1.88);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(11, -1, 4.8, Math.PI * 1.12, Math.PI * 1.88);
+          ctx.stroke();
+        } else {
+          [-11, 11].forEach((ex) => {
+            ctx.fillStyle = '#2B1416';
+            ctx.beginPath();
+            ctx.ellipse(ex, -2, 4.4, 5.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.arc(ex - 1.5, -3.8, 1.8, 0, Math.PI * 2);
+            ctx.arc(ex + 1.4, 0.2, 0.9, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+
+        // 双层立体橙黄小鸟喙
+        ctx.fillStyle = '#FF7E28';
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 3.5, 6.2, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        if (cheering || surprised) {
+          ctx.fillStyle = '#FF5278';
+          ctx.beginPath();
+          ctx.arc(0, 4.8, 3.2, 0, Math.PI);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = 'rgba(255, 106, 148, 0.62)';
+        ctx.beginPath();
+        ctx.ellipse(-17.5, 4, 4.5, 2.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(17.5, 4, 4.5, 2.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (thinking) {
+          ctx.font = '900 14px "PingFang SC", sans-serif';
+          ctx.fillStyle = '#FF5892';
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 2.5;
+          ctx.textAlign = 'center';
+          ctx.strokeText('?', 24, -23);
+          ctx.fillText('?', 24, -23);
+        }
+        ctx.restore();
+        return;
+      }
+
+      const tex = bridge.getTexture('assets/sprites/owl-scholar.png');
+      if (!tex || !tex.loaded) return;
 
       ctx.save();
       ctx.translate(this.x, this.y - hop);

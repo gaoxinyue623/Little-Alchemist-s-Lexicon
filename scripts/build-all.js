@@ -161,8 +161,19 @@ function compactJsForWx(code, filename) {
       continue;
     }
 
+    const NO_SPACE_PUNCT = new Set([',', ';', '(', ')', '[', ']', '{', '}']);
     if (ch === ' ' || ch === '\t') {
-      if (out.length > 0 && out[out.length - 1] !== ' ' && out[out.length - 1] !== '\n') {
+      while (i + 1 < len && (code[i + 1] === ' ' || code[i + 1] === '\t')) i++;
+      const prevCh = out.length > 0 ? out[out.length - 1] : '\n';
+      const nextCh = i + 1 < len ? code[i + 1] : '\n';
+      if (
+        prevCh !== ' ' &&
+        prevCh !== '\n' &&
+        nextCh !== '\n' &&
+        nextCh !== '\r' &&
+        !NO_SPACE_PUNCT.has(prevCh) &&
+        !NO_SPACE_PUNCT.has(nextCh)
+      ) {
         out += ' ';
       }
       i++;

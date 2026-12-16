@@ -8,6 +8,7 @@
   const mods = (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES) || {};
   const bridge = mods.bridge || require('../platform/bridge');
   const ui = mods.storybookUi || require('../ui/storybookUi');
+  const eggyArt = mods.eggyWorldArt || require('../ui/eggyWorldArt');
   const { MagePuppetRig } = mods.actors || require('../actors/magePuppet');
   const stageEventCfg = mods.stageEventConfig || require('../../data/stageEventConfig');
   const trialFeedbackCfg = mods.trialFeedbackConfig || require('../../data/trialFeedbackConfig');
@@ -429,22 +430,35 @@
       ctx.clip();
       ctx.translate(camera.shakeOffsetX, camera.shakeOffsetY);
 
-      if (!ui.drawCoverImage(ctx, this.stageBgArt, 0, 0, W, bannerH, 0.5, 0.42)) {
+      const isEggy = ui.isEggyStyle && ui.isEggyStyle();
+      const activeSubj0 = this.regionId || this.subject || 'all';
+      if (isEggy && eggyArt && eggyArt.renderEggyStageArena) {
+        eggyArt.renderEggyStageArena(ctx, W, bannerH, activeSubj0, this.time);
+      } else if (!ui.drawCoverImage(ctx, this.stageBgArt, 0, 0, W, bannerH, 0.5, 0.42)) {
         ctx.fillStyle = '#1E2A48';
         ctx.fillRect(0, 0, W, bannerH);
       }
 
-      // 天空持续自转的双层星环与棱晶核（下移并缩窄尺寸，避让右上角 3 枚快捷道具）
       const astX = W - 56;
       const astY = Math.min(bannerH - 42, topY + 120);
-      const ringTex = bridge.getTexture('assets/ui/prism-ring.png');
-      const coreTex = bridge.getTexture('assets/ui/prism-core.png');
-      if (ringTex && ringTex.loaded) {
-        ctx.save();
-        ctx.translate(astX, astY);
-        ctx.rotate(this.time * (0.55 + this.astrolabeSpinBoost * 0.4));
-        ctx.drawImage(ringTex.img, -42, -42, 84, 84);
-        ctx.restore();
+      if (isEggy && eggyArt && eggyArt.renderEggyGachaWheel) {
+        eggyArt.renderEggyGachaWheel(ctx, astX, astY, this.time * (0.65 + this.astrolabeSpinBoost * 0.4));
+      } else {
+        const ringTex = bridge.getTexture('assets/ui/prism-ring.png');
+        const coreTex = bridge.getTexture('assets/ui/prism-core.png');
+        if (ringTex && ringTex.loaded) {
+          ctx.save();
+          ctx.translate(astX, astY);
+          ctx.rotate(this.time * (0.55 + this.astrolabeSpinBoost * 0.4));
+          ctx.drawImage(ringTex.img, -42, -42, 84, 84);
+          ctx.restore();
+        }
+        if (coreTex && coreTex.loaded) {
+          ctx.save();
+          ctx.translate(astX, astY + Math.sin(this.time * 2.5) * 4);
+          ctx.drawImage(coreTex.img, -27, -27, 54, 54);
+          ctx.restore();
+        }
       }
       hitZones.add('match-astrolabe-tap', astX - 40, astY - 40, 80, 80, () => {
         this.astrolabeSpinBoost = 6.0;
@@ -452,12 +466,6 @@
         vfx.spawnBurst(astX, astY, 'cyan', 16);
         this.mage.playWin();
       });
-      if (coreTex && coreTex.loaded) {
-        ctx.save();
-        ctx.translate(astX, astY + Math.sin(this.time * 2.5) * 4);
-        ctx.drawImage(coreTex.img, -27, -27, 54, 54);
-        ctx.restore();
-      }
 
       // 浮岛崖边引导法术的小法师 + 点击互动 + 圣光护盾结界 + 红心生命值
       this.mage.x = 104;
@@ -517,7 +525,7 @@
         ctx.fillStyle = qi.active ? '#9CF8FF' : '#FFF8E8';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'bottom';
-        ctx.fillText(qi.active ? '御' : String(qi.count), qx + 28, qy + 29);
+        ctx.fillText(qi.active ? (isEggy ? '盾' : '御') : String(qi.count), qx + 28, qy + 29);
         hitZones.add(`match-item-${qi.id}`, qx - 2, qy - 2, 34, 34, () => {
           const { storage, audio } = this.app;
           if (qi.id === 'potion_hp') {
@@ -589,7 +597,7 @@
       ctx.fillStyle = '#FFF9F0';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`共鸣 ${this.matchedPairs}/${this.totalPairs} · ${this.score}分`, 86, topY + 19);
+      ctx.fillText(ui.t(`共鸣 ${this.matchedPairs}/${this.totalPairs} · ${this.score}分`), 86, topY + 19);
 
       ui.drawWoodPlaque(ctx, W - 154, topY + 3, 68, 32, 16, { dark: true, subject: activeSubj, noPattern: true });
       ui.drawIcon(ctx, 'assets/ui/hourglass.png', W - 146, topY + 10, 16, 16);
@@ -605,27 +613,34 @@
       });
       hitZones.add('match-hint', W - 80, topY + 3, 70, 32, () => this._triggerHint());
 
-      // ====== 2. 下半屏轻奢科目主题磨砂星盘阵列 ======
+      // ====== 2. 下半屏轻奢科目主题磨砂星盘阵列 / 蛋仔潮玩盲盒翻翻卡桌 ======
       const boardY = bannerH;
       const boardH = H - boardY;
       const bgGrad = ctx.createLinearGradient(0, boardY, 0, H);
-      bgGrad.addColorStop(0, th.glassDarkTop.replace(/0\.\d+\)/, '0.95)'));
-      bgGrad.addColorStop(1, th.glassDarkBot.replace(/0\.\d+\)/, '0.98)'));
+      if (isEggy) {
+        bgGrad.addColorStop(0, '#FFF2FA');
+        bgGrad.addColorStop(0.5, '#E9F7FF');
+        bgGrad.addColorStop(1, '#F5EEFF');
+      } else {
+        bgGrad.addColorStop(0, th.glassDarkTop.replace(/0\.\d+\)/, '0.95)'));
+        bgGrad.addColorStop(1, th.glassDarkBot.replace(/0\.\d+\)/, '0.98)'));
+      }
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, boardY, W, boardH);
-      ui.drawSubjectPattern(ctx, 0, boardY, W, boardH, activeSubj, 0.08);
+      ui.drawSubjectPattern(ctx, 0, boardY, W, boardH, activeSubj, isEggy ? 0.35 : 0.08);
 
-      ctx.strokeStyle = ui.createGoldRimGradient(ctx, 0, boardY, W, 2, th);
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = isEggy ? '#FFFFFF' : ui.createGoldRimGradient(ctx, 0, boardY, W, 2, th);
+      ctx.lineWidth = isEggy ? 2.5 : 1.2;
       ctx.beginPath();
       ctx.moveTo(0, boardY);
       ctx.lineTo(W, boardY);
       ctx.stroke();
 
-      // 石盘底层金色几何星轨装饰环
+      // 底层几何星轨装饰环 / 蛋仔派对糖果虚线呼啦圈
       ctx.save();
-      ctx.strokeStyle = 'rgba(212, 168, 86, 0.35)';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = isEggy ? 'rgba(255, 146, 202, 0.35)' : 'rgba(212, 168, 86, 0.35)';
+      ctx.lineWidth = isEggy ? 2.6 : 1.6;
+      if (isEggy) ctx.setLineDash([10, 8]);
       ctx.beginPath();
       ctx.arc(W * 0.5, boardY + boardH * 0.48, 138, 0, Math.PI * 2);
       ctx.stroke();
@@ -685,30 +700,47 @@
           ctx.shadowOffsetY = 3;
         }
 
-        const drawY = isSel ? cy - 2 : cy;
-        ui.roundRectPath(ctx, cx, drawY, cardW, cardH, 14);
+        const drawY = isSel ? cy - 2.5 : cy;
+        if (isEggy) {
+          // 蛋仔盲盒配对卡 3D 糖果厚底唇
+          ui.roundRectPath(ctx, cx, cy + 3.5, cardW, cardH, 15);
+          ctx.fillStyle = isWrong
+            ? '#D83E5A'
+            : isSel
+            ? '#E69616'
+            : card.side === 'left'
+            ? '#329EE6'
+            : (th.plaqueLip || '#E868A2');
+          ctx.fill();
+        }
+        ui.roundRectPath(ctx, cx, drawY, cardW, cardH, isEggy ? 15 : 14);
         ctx.fillStyle = isWrong
-          ? 'rgba(255, 224, 228, 0.96)'
+          ? 'rgba(255, 224, 228, 0.98)'
           : isSel
-          ? 'rgba(255, 249, 226, 0.98)'
+          ? (isEggy ? '#FFF6C8' : 'rgba(255, 249, 226, 0.98)')
           : isHint
-          ? 'rgba(230, 252, 255, 0.97)'
-          : 'rgba(250, 248, 255, 0.93)';
+          ? 'rgba(230, 252, 255, 0.98)'
+          : (isEggy ? '#FFFFFF' : 'rgba(250, 248, 255, 0.93)');
         ctx.fill();
         ctx.shadowColor = 'transparent';
-        ctx.lineWidth = isSel ? 1.8 : 1.15;
-        ctx.strokeStyle = isWrong ? '#E05268' : isSel ? th.accent : th.rimMid;
+        ctx.lineWidth = isEggy ? 2.2 : (isSel ? 1.8 : 1.15);
+        ctx.strokeStyle = isWrong ? '#E05268' : isSel ? (isEggy ? '#FFB628' : th.accent) : (isEggy ? '#FFFFFF' : th.rimMid);
         ctx.stroke();
 
         const gemColor = card.side === 'left' ? '#36C2E8' : th.accent;
         ctx.fillStyle = gemColor;
-        ctx.beginPath();
-        ctx.moveTo(cx + cardW * 0.5, drawY + 8);
-        ctx.lineTo(cx + cardW * 0.5 + 5.5, drawY + 15);
-        ctx.lineTo(cx + cardW * 0.5, drawY + 22);
-        ctx.lineTo(cx + cardW * 0.5 - 5.5, drawY + 15);
-        ctx.closePath();
-        ctx.fill();
+        if (isEggy && ui.drawRoundedFiveStar) {
+          ui.drawRoundedFiveStar(ctx, cx + cardW * 0.5, drawY + 15, 7.2, 3.8);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(cx + cardW * 0.5, drawY + 8);
+          ctx.lineTo(cx + cardW * 0.5 + 5.5, drawY + 15);
+          ctx.lineTo(cx + cardW * 0.5, drawY + 22);
+          ctx.lineTo(cx + cardW * 0.5 - 5.5, drawY + 15);
+          ctx.closePath();
+          ctx.fill();
+        }
 
         ui.drawWrappedText(ctx, card.text, cx + cardW * 0.5, drawY + 30, cardW - 14, 17, {
           font: `700 ${cols === 3 ? 13 : 14.5}px "PingFang SC", sans-serif`,
@@ -735,7 +767,7 @@
         ctx.fillStyle = '#4B5568';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('迷雾缓缓散开中...（轻触可拨开）', W * 0.5, mistTop + 80);
+        ctx.fillText(ui.t('迷雾缓缓散开中...（轻触可拨开）'), W * 0.5, mistTop + 80);
         ctx.restore();
         hitZones.add('match-mist-veil', 10, mistTop - 4, W - 20, Math.max(160, H - mistTop - 8), () => {
           this.mistVeilTimer = 0;
@@ -773,14 +805,14 @@
         ctx.fillStyle = '#321F13';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        ctx.fillText(`星座点亮 · ${this.storyOverlay.name}`, W * 0.5, py + 16);
+        ctx.fillText(ui.t(`星座点亮 · ${this.storyOverlay.name}`), W * 0.5, py + 16);
 
         ui.roundRectPath(ctx, px + 18, py + 48, pw - 36, 110, 14);
         ctx.fillStyle = '#1E2B4A';
         ctx.fill();
         this._renderConstellation(ctx, px + 26, py + 56, pw - 52, 94, true);
 
-        ui.drawWrappedText(ctx, this.storyOverlay.story, px + 22, py + 170, pw - 44, 19, {
+        ui.drawWrappedText(ctx, ui.t(this.storyOverlay.story), px + 22, py + 170, pw - 44, 19, {
           font: '800 12.5px "Songti SC", "PingFang SC", serif',
           color: '#3B2516',
           maxLines: 4

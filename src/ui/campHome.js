@@ -22,7 +22,20 @@
     ctx.fillStyle = '#321F13';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText(title, px + 18, py + 15);
+    ctx.fillText(ui.t(title), px + 18, py + 15);
+
+    if (!backToHome && ui.drawStyleToggleButton) {
+      const isEg = ui.isEggyStyle && ui.isEggyStyle();
+      const swX = px + pw - 166;
+      ui.drawStyleToggleButton(ctx, swX, py + 12, 86, 28, {
+        label: isEg ? '换绘本版' : '换蛋仔版',
+        fontSize: 10,
+        pressed: hitZones.isPressed('camp-toggle-style')
+      });
+      hitZones.add('camp-toggle-style', swX, py + 10, 88, 32, () => {
+        m.app.toggleEditionStyle();
+      });
+    }
 
     const lbl = backToHome ? '回树屋' : '关闭';
     const id = backToHome ? 'camp-back-home' : 'close-camp';
@@ -51,14 +64,21 @@
     const stH = 172;
     ctx.save();
     ui.roundRectPath(ctx, stX, stY, stW, stH, 16);
+    const isEggy = ui.isEggyStyle && ui.isEggyStyle();
     const roomGrad = ctx.createLinearGradient(0, stY, 0, stY + stH);
-    roomGrad.addColorStop(0, '#5E3D24');
-    roomGrad.addColorStop(0.65, '#8A5C36');
-    roomGrad.addColorStop(1, '#6E4627');
+    if (isEggy) {
+      roomGrad.addColorStop(0, '#66C8FF');
+      roomGrad.addColorStop(0.62, '#AEE8FF');
+      roomGrad.addColorStop(1, '#FFE6F4');
+    } else {
+      roomGrad.addColorStop(0, '#5E3D24');
+      roomGrad.addColorStop(0.65, '#8A5C36');
+      roomGrad.addColorStop(1, '#6E4627');
+    }
     ctx.fillStyle = roomGrad;
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = '#3B2312';
+    ctx.strokeStyle = isEggy ? '#FFB636' : '#3B2312';
     ctx.stroke();
     ctx.clip();
 
@@ -144,8 +164,8 @@
     ctx.fillStyle = '#8B5B2C';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText('猫头鹰助教', tipX + 8, tipY + 6);
-    ui.drawWrappedText(ctx, advice.text, tipX + 8, tipY + 21, tipW - 16, 14, {
+    ctx.fillText(ui.t('猫头鹰助教'), tipX + 8, tipY + 6);
+    ui.drawWrappedText(ctx, ui.t(advice.text), tipX + 8, tipY + 21, tipW - 16, 14, {
       font: '700 10px "Songti SC", "PingFang SC", serif',
       color: '#3B2414',
       maxLines: 3
@@ -153,7 +173,7 @@
 
     // 右下档案摘要条
     ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
-    ctx.fillStyle = '#FFECC4';
+    ctx.fillStyle = isEggy ? '#32204A' : '#FFECC4';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(`${profile.nickname} · Lv.${rank.level} ${rank.title} · 连续${profile.streakDays}天`, stX + 12, stY + stH - 12);
@@ -221,7 +241,9 @@
     });
 
     const otherGender = profile.gender === 'boy' ? 'girl' : 'boy';
-    const switchLabel = profile.gender === 'boy' ? '切换小女孩' : '切换小男孩';
+    const switchLabel = isEggy
+      ? (profile.gender === 'boy' ? '切换蛋小粉' : '切换蛋小黄')
+      : (profile.gender === 'boy' ? '切换小女孩' : '切换小男孩');
     ui.drawGoldButton(ctx, px + 14 + (bW + btnGap) * 2, curY, bW, 34, switchLabel, { secondary: true, fontSize: 11, r: 11 });
     hitZones.add('camp-switch-gender', px + 14 + (bW + btnGap) * 2, curY, bW, 34, () => {
       storage.setGender(otherGender);
@@ -240,11 +262,12 @@
     ctx.fillStyle = '#321F13';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText('火漆勋章陈列墙（点击查看日期与故事）', px + 16, curY + 2);
+    ctx.fillText(ui.t('火漆勋章陈列墙（点击查看日期与故事）'), px + 16, curY + 2);
 
+    const styledAchs = storage.getStyledAchievements ? storage.getStyledAchievements() : storage.ACHIEVEMENTS;
     const wallY = curY + 20;
     const badgeW = (pw - 40) / 3;
-    const rowsCount = Math.max(2, Math.ceil(storage.ACHIEVEMENTS.length / 3));
+    const rowsCount = Math.max(2, Math.ceil(styledAchs.length / 3));
     const botY = py + ph - 46;
     const availWallH = Math.max(120, botY - wallY - 8);
     const rowGap = rowsCount >= 3 ? 5 : 8;
@@ -253,7 +276,7 @@
     const unlockedList = profile.unlockedAchievements || [];
     const dates = profile.achievementDates || {};
 
-    storage.ACHIEVEMENTS.forEach((ach, idx) => {
+    styledAchs.forEach((ach, idx) => {
       const col = idx % 3;
       const row = Math.floor(idx / 3);
       const bx = px + 14 + col * (badgeW + 6);
@@ -317,11 +340,11 @@
 
     // ====== 5. 火漆勋章详情小卡弹层（显示获得日期 + 小故事） ======
     if (m.campBadgeId) {
-      const ach = storage.ACHIEVEMENTS.find((a) => a.id === m.campBadgeId);
+      const ach = styledAchs.find((a) => a.id === m.campBadgeId);
       if (ach) {
         const unlocked = unlockedList.indexOf(ach.id) !== -1;
         const gotDate = unlocked ? (dates[ach.id] || '早期珍藏') : '尚未获得';
-        const story = campCfg.getBadgeStory(ach.id);
+        const story = (isEggy && ach.eggyStory) ? ach.eggyStory : ui.t(campCfg.getBadgeStory(ach.id));
 
         ctx.save();
         ctx.fillStyle = 'rgba(26, 16, 9, 0.55)';
@@ -625,7 +648,8 @@
 
     // 子页：怪兽图鉴三页故事（第一页·初见 / 第二页·半封印 / 第三页·净化后，避免长文）
     if (m.bestiaryStoryId) {
-      const meta = storage.MONSTER_BESTIARY.find((item) => item.id === m.bestiaryStoryId) || storage.MONSTER_BESTIARY[0];
+      const styledList = storage.getStyledBestiary ? storage.getStyledBestiary() : storage.MONSTER_BESTIARY;
+      const meta = styledList.find((item) => item.id === m.bestiaryStoryId) || styledList[0];
       const storyInfo = bossPhaseCfg.getPreSealStory(meta.id);
       const codexPages = stageStoryCfg.getMonsterCodexPages(meta.id);
       const spIdx = Math.max(0, Math.min(codexPages.length - 1, m.bestiaryStoryPage || 0));
@@ -636,7 +660,7 @@
       ctx.fillStyle = '#321F13';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillText(`${meta.name} · 封印前故事`, px + 18, py + 16);
+      ctx.fillText(ui.t(`${meta.name} · 封印前故事`), px + 18, py + 16);
 
       ui.drawGoldButton(ctx, px + pw - 86, py + 12, 70, 30, '返回图鉴', { secondary: true, fontSize: 11.5 });
       hitZones.add('bestiary-story-back', px + pw - 86, py + 12, 70, 30, () => {
@@ -665,7 +689,7 @@
       ctx.fillStyle = '#7A4A12';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      ctx.fillText(storyInfo.subtitle, W * 0.5, py + 166);
+      ctx.fillText(ui.t(storyInfo.subtitle), W * 0.5, py + 166);
 
       // 三页短故事卡片（初见 / 半封印 / 净化后）
       ui.roundRectPath(ctx, px + 16, py + 198, pw - 32, ph - 294, 14);
@@ -678,9 +702,9 @@
       ctx.font = '900 12px "Songti SC", "PingFang SC", serif';
       ctx.fillStyle = '#8B5B2C';
       ctx.textAlign = 'left';
-      ctx.fillText(`${curPage.label}  (${spIdx + 1}/${codexPages.length})`, px + 28, py + 210);
+      ctx.fillText(`${ui.t(curPage.label)}  (${spIdx + 1}/${codexPages.length})`, px + 28, py + 210);
 
-      ui.drawWrappedText(ctx, curPage.text, px + 28, py + 236, pw - 56, 22, {
+      ui.drawWrappedText(ctx, ui.t(curPage.text), px + 28, py + 236, pw - 56, 22, {
         font: '800 13.5px "Songti SC", "PingFang SC", serif',
         color: '#3D2616',
         maxLines: 5
@@ -716,7 +740,7 @@
     }
 
     // 主视图：可翻页手绘小卡（2 张/页，共 3 页）
-    const all = storage.MONSTER_BESTIARY;
+    const all = storage.getStyledBestiary ? storage.getStyledBestiary() : storage.MONSTER_BESTIARY;
     const perPage = 2;
     const totalPages = Math.max(1, Math.ceil(all.length / perPage));
     const page = Math.max(0, Math.min(totalPages - 1, m.bestiaryPage || 0));
@@ -727,7 +751,7 @@
     ctx.fillStyle = '#321F13';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText(`秘境怪兽图鉴 (${defeated.length}/${all.length})`, px + 18, py + 16);
+    ctx.fillText(ui.t(`秘境怪兽图鉴 (${defeated.length}/${all.length})`), px + 18, py + 16);
 
     ui.drawGoldButton(ctx, px + pw - 74, py + 12, 58, 30, '返回', { secondary: true, fontSize: 12 });
     hitZones.add('close-bestiary', px + pw - 74, py + 12, 58, 30, () => {
@@ -775,24 +799,23 @@
       ctx.fillStyle = unlocked ? '#321F13' : '#7E6D5A';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillText(unlocked ? mon.name : '未知秘境怪兽', tx, cy + 12);
+      ctx.fillText(unlocked ? mon.name : ui.t('未知秘境怪兽'), tx, cy + 12);
 
       ctx.font = '800 10.5px "Songti SC", "PingFang SC", serif';
       ctx.fillStyle = unlocked ? '#8B5B2C' : '#9A8873';
       ctx.fillText(unlocked ? mon.title : '在闯关中击败后收录', tx, cy + 32);
 
-      ui.drawWrappedText(ctx, unlocked ? mon.desc : '击败对应秘境中的守卫即可点亮这张手绘小卡。', tx, cy + 50, tw, 15, {
+      ui.drawWrappedText(ctx, unlocked ? mon.desc : ui.t('击败对应秘境中的守卫即可点亮这张手绘小卡。'), tx, cy + 50, tw, 15, {
         font: '700 11px "Songti SC", "PingFang SC", serif',
         color: unlocked ? '#4B311D' : '#8C7A66',
         maxLines: 2
       });
 
-      // 1 句弱点提示条
       const weakY = cy + 86;
       ui.roundRectPath(ctx, tx, weakY, tw, 46, 8);
       ctx.fillStyle = unlocked ? 'rgba(236, 248, 255, 0.92)' : 'rgba(220, 212, 198, 0.7)';
       ctx.fill();
-      ui.drawWrappedText(ctx, campCfg.getMonsterWeaknessTip(mon.id), tx + 6, weakY + 5, tw - 12, 14, {
+      ui.drawWrappedText(ctx, mon.weaknessTip || ui.t(campCfg.getMonsterWeaknessTip(mon.id)), tx + 6, weakY + 5, tw - 12, 14, {
         font: '800 10px "Songti SC", "PingFang SC", serif',
         color: '#254C66',
         maxLines: 3

@@ -11,6 +11,7 @@
   const mods = (typeof globalThis !== 'undefined' && globalThis.FLA_MODULES) || {};
   const bridge = mods.bridge || require('../platform/bridge');
   const ui = mods.storybookUi || require('../ui/storybookUi');
+  const eggyArt = mods.eggyWorldArt || require('../ui/eggyWorldArt');
   const { MagePuppetRig } = mods.actors || require('../actors/magePuppet');
   const { WorldExploreLayer } = mods.worldExploreLayer || require('./worldExploreLayer');
   const livingMapFx = mods.livingMapFx || require('./livingMapFx');
@@ -714,6 +715,23 @@
      * 绘制带真实地面落影、科目专属宝石光晕与轻奢磨砂鎏金铭牌的 2.5D 悬浮秘境图腾
      */
     _renderBiomeTotem(ctx, b, wf, active) {
+      const profile = this.app.storage.loadProfile();
+      const summary = this.app.storage.getRegionProgressSummary(profile, b.id);
+      if (ui.isEggyStyle && ui.isEggyStyle() && eggyArt && eggyArt.renderEggyBiomeTotem) {
+        const groundPtEg = this._normToWorld(b.rx, b.ry, wf);
+        const sMeta = this.app.storage.getSubjectMeta ? this.app.storage.getSubjectMeta(b.id) : null;
+        eggyArt.renderEggyBiomeTotem(
+          ctx,
+          b,
+          groundPtEg,
+          active,
+          this.time,
+          summary,
+          (sMeta && sMeta.worldLabel) || ui.t(b.label),
+          (sMeta && sMeta.subjectTag) || b.subjectTag
+        );
+        return;
+      }
       const th = ui.getSubjectTheme(b.id);
       const groundPt = this._normToWorld(b.rx, b.ry, wf);
       const bob = Math.sin(this.time * 2.7 + b.rx * 9) * 3.8;
@@ -812,8 +830,6 @@
       ctx.fillText(b.label, 3.5, 25.5);
 
       // 下方科目简称 + 关卡进度胶囊（直观区分八大科目与闯关进度）
-      const profile = this.app.storage.loadProfile();
-      const summary = this.app.storage.getRegionProgressSummary(profile, b.id);
       const progText =
         summary.clearedCount > 0
           ? `${b.subjectTag} · 第${summary.unlockedStage}关`
@@ -834,10 +850,13 @@
     render(ctx, hitZones) {
       const { storage, camera, vfx, runtime } = this.app;
       const profile = storage.loadProfile();
+      const isEggy = ui.isEggyStyle && ui.isEggyStyle();
       const gMeta = storage.getGenderMeta(profile.gender);
       const rank = storage.getRankInfo(profile.xp);
       const tierMeta = storage.getAgeTierMeta(profile.ageTier);
-      const subjMeta = storage.SUBJECT_META[profile.selectedSubject] || storage.SUBJECT_META.all;
+      const subjMeta = storage.getSubjectMeta
+        ? storage.getSubjectMeta(profile.selectedSubject)
+        : (storage.SUBJECT_META[profile.selectedSubject] || storage.SUBJECT_META.all);
       const dailyPct = Math.min(1, profile.todayCorrect / (profile.dailyGoalCorrect || 12));
 
       const W = runtime.width;
@@ -865,17 +884,35 @@
         ctx.translate(-cxMid, -cyMid);
       }
 
-      // (a) 1:1 零畸变高清精修山水原画底图
-      const bgTex = bridge.getTexture('assets/art/world-map.jpg');
-      if (bgTex && bgTex.loaded) {
-        ctx.drawImage(bgTex.img, wf.ox, wf.oy, wf.w, wf.h);
+      // (a) 底图与地表细节：吉卜力山水绘本版 vs 蛋仔派对潮玩糖果岛版
+      if (isEggy && eggyArt && eggyArt.renderEggyWorldMap) {
+        eggyArt.renderEggyWorldMap(ctx, wf, this.time, profile.selectedSubject, WAYPOINTS, PATH_SEGMENTS);
+        if (this.flightAnim) {
+          const fa = this.flightAnim;
+          const sp = this._normToWorld(fa.startRx, fa.startRy, wf);
+          const cp = this._normToWorld(fa.ctrlRx, fa.ctrlRy, wf);
+          const ep = this._normToWorld(fa.endRx, fa.endRy, wf);
+          ctx.save();
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 4;
+          ctx.setLineDash([8, 6]);
+          ctx.lineDashOffset = -this.time * 40;
+          ctx.beginPath();
+          ctx.moveTo(sp.x, sp.y - 16);
+          ctx.quadraticCurveTo(cp.x, cp.y - 22, ep.x, ep.y - 16);
+          ctx.stroke();
+          ctx.restore();
+        }
       } else {
-        ctx.fillStyle = '#CFE2CA';
-        ctx.fillRect(wf.ox, wf.oy, wf.w, wf.h);
+        const bgTex = bridge.getTexture('assets/art/world-map.jpg');
+        if (bgTex && bgTex.loaded) {
+          ctx.drawImage(bgTex.img, wf.ox, wf.oy, wf.w, wf.h);
+        } else {
+          ctx.fillStyle = '#CFE2CA';
+          ctx.fillRect(wf.ox, wf.oy, wf.w, wf.h);
+        }
+        this._renderLivingDioramaDetails(ctx, wf, profile.selectedSubject);
       }
-
-      // (b) 地表 2.5D 动态环境细节（踏步石、八大地标实时动画、飞瀑、飘叶、暖灯炊烟、波光）
-      this._renderLivingDioramaDetails(ctx, wf, profile.selectedSubject);
       this.explore.renderGround(ctx, wf);
       this.ambientTaps.render(ctx);
 
@@ -1041,10 +1078,25 @@
       ctx.fillStyle = '#FFF9EE';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`委托 ${commStatus.doneCount}/${commStatus.total}`, commX + 24, stripY + 12.5);
+      ctx.fillText(`${isEggy ? '小任务' : '委托'} ${commStatus.doneCount}/${commStatus.total}`, commX + 24, stripY + 12.5);
       hitZones.add('toggle-daily-commissions', commX, stripY, 102, 26, () => {
         this.commissionCardOpen = !this.commissionCardOpen;
         if (this.app.audio) this.app.audio.playTap();
+      });
+
+      // 一键切换「蛋仔派对版（低龄好懂） <-> 水墨绘本版（高阶奇幻）」全局版图胶囊按钮
+      const styleBtnX = 10;
+      const styleBtnY = stripY + 28;
+      const styleBtnW = 102;
+      const styleBtnH = 26;
+      if (ui.drawStyleToggleButton) {
+        ui.drawStyleToggleButton(ctx, styleBtnX, styleBtnY, styleBtnW, styleBtnH, {
+          label: isEggy ? '换绘本版' : '换蛋仔版',
+          pressed: hitZones.isPressed('toggle-ui-style')
+        });
+      }
+      hitZones.add('toggle-ui-style', styleBtnX, styleBtnY, styleBtnW, styleBtnH, () => {
+        this.app.toggleEditionStyle();
       });
 
       // 每日 12 题达标后亮起可领取的【每日修行宝箱】徽章
@@ -1066,9 +1118,9 @@
         });
       }
 
-      // 首关 30 秒猫头鹰轻引导（只做一次，不重复弹窗）
+      // 首关 30 秒轻引导（只做一次，不重复弹窗）
       if (profile.characterCreated && (profile.onboardingStep || 0) < 1 && !this.app.modals.activeModal) {
-        const tipText = '猫头鹰：点路标，我陪你进去';
+        const tipText = isEggy ? '啾啾鸡：点小岛图标，我陪你进去玩' : '猫头鹰：点路标，我陪你进去';
         ctx.save();
         ctx.font = '900 11.5px "Songti SC", "PingFang SC", serif';
         const tipW = Math.min(W - 24, Math.ceil(ctx.measureText(tipText).width) + 56);
@@ -1179,7 +1231,8 @@
 
       for (const sb of sideButtons) {
         const bx = W - 52;
-        ui.drawWoodPlaque(ctx, bx, sb.y, 42, 46, 11, {
+        ui.drawWoodPlaque(ctx, bx, sb.y, 42, 46, 12, {
+          subject: activeSubjId,
           pressed: hitZones.isPressed(sb.id)
         });
         if (sb.dynamicPortrait) {
@@ -1189,11 +1242,11 @@
         } else {
           ui.drawIcon(ctx, sb.icon, bx + 10, sb.y + 5, 22, 22, sb.round || 0);
         }
-        ctx.font = '900 10px "Songti SC", "PingFang SC", serif';
-        ctx.fillStyle = '#FFF6E3';
+        ctx.font = isEggy ? '800 10px "PingFang SC", sans-serif' : '900 10px "Songti SC", "PingFang SC", serif';
+        ctx.fillStyle = isEggy ? '#222E5C' : '#FFF6E3';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        ctx.fillText(sb.label, bx + 21, sb.y + 29);
+        ctx.fillText(ui.t(sb.label), bx + 21, sb.y + 29);
 
         if (sb.badge > 0) {
           ctx.fillStyle = '#D84832';
@@ -1227,14 +1280,14 @@
       ctx.fillStyle = dockGrad;
       ctx.fillRect(0, dockY, W, dockH);
 
-      ui.drawSubjectPattern(ctx, 0, dockY, W, dockH, activeSubjId, 0.12);
+      ui.drawSubjectPattern(ctx, 0, dockY, W, dockH, activeSubjId, isEggy ? 0.22 : 0.12);
 
-      // 1.15px 香槟鎏金细分割线
-      ctx.strokeStyle = ui.createGoldRimGradient(ctx, 0, dockY, W, 2, activeTheme);
-      ctx.lineWidth = 1.15;
+      // 顶部分割边（蛋仔模式采用纯白奶霜双层高光条，绘本模式采用 1.15px 香槟鎏金细线）
+      ctx.strokeStyle = isEggy ? '#FFFFFF' : ui.createGoldRimGradient(ctx, 0, dockY, W, 2, activeTheme);
+      ctx.lineWidth = isEggy ? 3 : 1.15;
       ctx.beginPath();
-      ctx.moveTo(0, dockY + 0.8);
-      ctx.lineTo(W, dockY + 0.8);
+      ctx.moveTo(0, dockY + (isEggy ? 1.5 : 0.8));
+      ctx.lineTo(W, dockY + (isEggy ? 1.5 : 0.8));
       ctx.stroke();
 
       ui.drawWoodPlaque(ctx, 12, dockY + 13, 46, 46, 14, { dark: true, subject: activeSubjId, noPattern: true });
@@ -1249,19 +1302,19 @@
 
       const stageTag =
         regionSummary.unlockedStage > 10
-          ? `无尽第${regionSummary.unlockedStage}关`
+          ? `${isEggy ? '无限赛' : '无尽'}第${regionSummary.unlockedStage}关`
           : `第${regionSummary.unlockedStage}/10关`;
       ctx.font = '600 10px "PingFang SC", sans-serif';
       ctx.fillStyle = activeTheme.accentBright;
       ctx.fillText(
-        `${stageTag}(破${regionSummary.clearedCount}) · 体力${anti.energy}/${anti.maxEnergy} · 剩${anti.remainMinutes}分`,
+        `${stageTag}(${isEggy ? '过' : '破'}${regionSummary.clearedCount}) · 体力${anti.energy}/${anti.maxEnergy} · 剩${anti.remainMinutes}分`,
         66,
         dockY + 34,
         dockMaxTextW
       );
 
-      const highlight = this.explore.getHighlight(activeSubjId, profile.gender);
-      ui.drawWrappedText(ctx, `今日高光：${highlight}`, 66, dockY + 49, Math.max(120, W - 116 - 12 - 66 - 8), 12, {
+      const highlight = ui.t(this.explore.getHighlight(activeSubjId, profile.gender));
+      ui.drawWrappedText(ctx, `${isEggy ? '今日惊喜：' : '今日高光：'}${highlight}`, 66, dockY + 49, Math.max(120, W - 116 - 12 - 66 - 8), 12, {
         font: '500 9.5px "PingFang SC", sans-serif',
         color: 'rgba(255, 244, 218, 0.82)',
         maxLines: 2
@@ -1308,7 +1361,7 @@
         ctx.fillStyle = '#321F13';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillText('今日星辉委托（随缘小目标）', cx + 14, cy + 12);
+        ctx.fillText(ui.t('今日星辉委托（随缘小目标）'), cx + 14, cy + 12);
 
         let iy = cy + 38;
         commStatus.list.forEach((item) => {
