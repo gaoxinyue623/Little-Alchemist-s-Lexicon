@@ -149,6 +149,8 @@ spawnBurst(x, y, theme = 'gold', count = 20) {
 const palettes = {
 gold: ['#FFE680', '#F8B84E', '#FFFDF0', '#543822'],
 cyan: ['#9CF6FF', '#53C7E0', '#FFE885', '#FFFFFF'],
+sakura: ['#FFB7D5', '#FF7EB3', '#FFF0F6', '#FFE49E'],
+violet: ['#DFB8FF', '#A36BFF', '#F7EEFF', '#FFE699'],
 crimson: ['#FF9E80', '#E05A47', '#FFD57E'],
 emerald: ['#A7F5B8', '#52B778', '#FFF2A6']
 };
@@ -256,7 +258,14 @@ y: p.y + (Math.random() - 0.5) * 8,
 vx: (Math.random() - 0.5) * 32,
 vy: (Math.random() - 0.5) * 32,
 r: 2.5 + Math.random() * 3,
-color: p.theme === 'cyan' ? '#8CF4FF' : '#FFE37E',
+color:
+p.theme === 'cyan'
+? '#8CF4FF'
+: p.theme === 'sakura'
+? '#FFB2D2'
+: p.theme === 'violet'
+? '#D6A8FF'
+: '#FFE37E',
 life: 0,
 maxLife: 0.26,
 gravity: 20
@@ -428,7 +437,11 @@ for (let i = 1; i < p.trail.length; i++) {
 const ratio = i / p.trail.length;
 ctx.strokeStyle =
 p.theme === 'cyan'
-? `rgba(118, 240, 255, ${ratio * 0.75})`
+? `rgba(118, 240, 255, ${ratio * 0.78})`
+: p.theme === 'sakura'
+? `rgba(255, 152, 198, ${ratio * 0.82})`
+: p.theme === 'violet'
+? `rgba(196, 140, 255, ${ratio * 0.82})`
 : `rgba(255, 214, 98, ${ratio * 0.8})`;
 ctx.lineWidth = ratio * 9;
 ctx.lineCap = 'round';
@@ -445,6 +458,14 @@ if (p.theme === 'cyan') {
 grad.addColorStop(0, '#FFFFFF');
 grad.addColorStop(0.45, '#7CF2FF');
 grad.addColorStop(1, 'rgba(56, 178, 214, 0)');
+} else if (p.theme === 'sakura') {
+grad.addColorStop(0, '#FFF7FB');
+grad.addColorStop(0.45, '#FF8EC0');
+grad.addColorStop(1, 'rgba(235, 100, 160, 0)');
+} else if (p.theme === 'violet') {
+grad.addColorStop(0, '#FBF5FF');
+grad.addColorStop(0.45, '#C48CFF');
+grad.addColorStop(1, 'rgba(138, 82, 232, 0)');
 } else {
 grad.addColorStop(0, '#FFFDF5');
 grad.addColorStop(0.45, '#FFD966');

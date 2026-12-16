@@ -69,7 +69,8 @@ prism_muse: '弱点提示：音画人文题留意乐器分类、冷暖色彩与�
 trailMeta: [
 { id: 'gold', name: '暖金星尘光尾', color: '#FFD86B' },
 { id: 'cyan', name: '碧海星辰光尾', color: '#7EE8FA' },
-{ id: 'sakura', name: '樱粉星露光尾', color: '#FF9EC4' }
+{ id: 'sakura', name: '樱粉星露光尾', color: '#FF9EC4' },
+{ id: 'violet', name: '紫曜星河光尾', color: '#C89BFF' }
 ]
 };
 function hashStr(str) {

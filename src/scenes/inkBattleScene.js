@@ -939,13 +939,21 @@
           this.mage.playWin();
           if (audio) audio.playMatch();
         } else {
+          const eqCos = storage.getEquippedCosmetics ? storage.getEquippedCosmetics() : null;
+          const eqTrail = (eqCos && eqCos.trail) || 'gold';
+          const spellTheme =
+            eqTrail === 'cyan' || eqTrail === 'sakura' || eqTrail === 'violet'
+              ? eqTrail
+              : this.combo >= 3
+              ? 'cyan'
+              : 'gold';
           this.mage.playCast((muzzleX, muzzleY) => {
             vfx.spawnSpellProjectile({
               sx: muzzleX,
               sy: muzzleY,
               tx: this.boss.x - 10,
               ty: this.boss.y - 6,
-              theme: this.combo >= 3 ? 'cyan' : 'gold',
+              theme: spellTheme,
               onImpact: () => {
                 this.bossHp = Math.max(0, this.bossHp - 1);
                 if (this.bossHp <= 0 && this.boss.state !== 'defeated') {
@@ -1707,48 +1715,59 @@
         ctx.restore();
       }
 
-      // 小法师红心生命值栏 + 圣光护盾环
+      // 小法师红心生命值栏（购买永久生命晶核的额外红心带流金晶环）+ 六芒圣光护盾结界
       const hpStartX = 12;
       const hpStartY = topY + 42;
       for (let h = 0; h < this.playerMaxHp; h++) {
+        const hx = hpStartX + h * 20;
+        if (h >= 3 && h < this.playerHp) {
+          ctx.save();
+          ctx.strokeStyle = '#FFE484';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(hx + 9, hpStartY + 9, 10.5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
         ctx.save();
         ctx.globalAlpha = h < this.playerHp ? 1 : 0.25;
-        ui.drawIcon(ctx, 'assets/ui/heart-ruby.png', hpStartX + h * 20, hpStartY, 18, 18);
+        ui.drawIcon(ctx, 'assets/ui/heart-ruby.png', hx, hpStartY, 18, 18);
         ctx.restore();
       }
       if (this.shieldActive) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(136, 244, 255, 0.85)';
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.arc(this.mage.x, this.mage.y - 52, 42, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        ui.drawSacredShieldBarrier(ctx, this.mage.x, this.mage.y - 52, 46);
       }
 
-      // 右侧竖排魔法道具快捷栏（生命药水 / 护盾 / 沙漏）
+      // 右侧竖排魔法道具快捷栏（高颜值动态琉璃图标：生命药水 / 护盾 / 沙漏）
       const profInv = (this.app.storage.loadProfile().inventory) || {};
       const quickItems = [
-        { id: 'potion_hp', icon: 'assets/ui/potion-red.png', count: profInv.potion_hp || 0 },
-        { id: 'shield_charm', icon: 'assets/ui/potion-blue.png', count: profInv.shield_charm || 0 },
-        { id: 'time_sand', icon: 'assets/ui/hourglass.png', count: profInv.time_sand || 0 }
+        { id: 'potion_hp', count: profInv.potion_hp || 0 },
+        { id: 'shield_charm', count: profInv.shield_charm || 0, active: this.shieldActive },
+        { id: 'time_sand', count: profInv.time_sand || 0 }
       ];
       quickItems.forEach((qi, k) => {
-        const qx = W - 40;
-        const qy = topY + 44 + k * 34;
-        ui.roundRectPath(ctx, qx, qy, 30, 30, 8);
-        ctx.fillStyle = qi.count > 0 ? 'rgba(66, 42, 22, 0.85)' : 'rgba(66, 42, 22, 0.42)';
+        const qx = W - 42;
+        const qy = topY + 44 + k * 35;
+        ui.roundRectPath(ctx, qx, qy, 32, 32, 9);
+        ctx.fillStyle = qi.active
+          ? 'rgba(28, 76, 108, 0.92)'
+          : qi.count > 0
+          ? 'rgba(42, 28, 48, 0.88)'
+          : 'rgba(42, 28, 48, 0.42)';
         ctx.fill();
-        ctx.lineWidth = 1.6;
-        ctx.strokeStyle = qi.count > 0 ? '#E8C26A' : '#6A5644';
+        ctx.lineWidth = qi.active ? 2.0 : 1.5;
+        ctx.strokeStyle = qi.active ? '#8CF6FF' : qi.count > 0 ? '#E8C26A' : '#6A5644';
         ctx.stroke();
-        ui.drawIcon(ctx, qi.icon, qx + 5, qy + 5, 20, 20);
+        ctx.save();
+        ctx.globalAlpha = qi.count > 0 || qi.active ? 1 : 0.45;
+        ui.drawMagicItemArt(ctx, qi.id, qx + 16, qy + 15, 25);
+        ctx.restore();
         ctx.font = '900 9.5px "PingFang SC", sans-serif';
-        ctx.fillStyle = '#FFF8E8';
+        ctx.fillStyle = qi.active ? '#9CF8FF' : '#FFF8E8';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'bottom';
-        ctx.fillText(String(qi.count), qx + 28, qy + 29);
-        hitZones.add(`battle-item-${qi.id}`, qx - 2, qy - 2, 34, 34, () => this._useMagicItem(qi.id));
+        ctx.fillText(qi.active ? '御' : String(qi.count), qx + 30, qy + 31);
+        hitZones.add(`battle-item-${qi.id}`, qx - 2, qy - 2, 36, 36, () => this._useMagicItem(qi.id));
       });
 
       // 伴飞小精灵鼓励气泡

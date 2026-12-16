@@ -547,6 +547,14 @@ ctx.fillRect(0, 0, W, stageH);
 this.mage.x = 76;
 this.mage.y = stageH - 18;
 this.mage.render(ctx);
+if (this.shieldActive) {
+ui.drawSacredShieldBarrier(ctx, this.mage.x, this.mage.y - 50, 44);
+}
+hitZones.add('spell-mage-tap', this.mage.x - 36, this.mage.y - 102, 72, 102, () => {
+if (this.app.audio) this.app.audio.playTap();
+this.mage.playWin();
+vfx.spawnBurst(this.mage.x, this.mage.y - 50, 'gold', 10);
+});
 this.owl.x = W - 62;
 this.owl.y = stageH - 72;
 this.owl.render(ctx);
@@ -643,31 +651,48 @@ pressed: hitZones.isPressed('spell-hint')
 });
 hitZones.add('spell-hint', W - 86, topY + 3, 76, 32, () => this._useHint());
 for (let h = 0; h < (this.playerMaxHp || 3); h++) {
+const hx = 12 + h * 19;
+if (h >= 3 && h < (this.playerHp || 0)) {
+ctx.save();
+ctx.strokeStyle = '#FFE484';
+ctx.lineWidth = 1.5;
+ctx.beginPath();
+ctx.arc(hx + 8.5, topY + 50.5, 10, 0, Math.PI * 2);
+ctx.stroke();
+ctx.restore();
+}
 ctx.save();
 ctx.globalAlpha = h < (this.playerHp || 0) ? 1 : 0.25;
-ui.drawIcon(ctx, 'assets/ui/heart-ruby.png', 12 + h * 19, topY + 42, 17, 17);
+ui.drawIcon(ctx, 'assets/ui/heart-ruby.png', hx, topY + 42, 17, 17);
 ctx.restore();
 }
 const sInv = (this.app.storage.loadProfile().inventory) || {};
 [
-{ id: 'potion_hp', icon: 'assets/ui/potion-red.png', count: sInv.potion_hp || 0 },
-{ id: 'shield_charm', icon: 'assets/ui/potion-blue.png', count: sInv.shield_charm || 0 }
+{ id: 'potion_hp', count: sInv.potion_hp || 0 },
+{ id: 'shield_charm', count: sInv.shield_charm || 0, active: this.shieldActive }
 ].forEach((qi, k) => {
 const qx = W - 78 + k * 34;
 const qy = topY + 42;
-ui.roundRectPath(ctx, qx, qy, 28, 28, 8);
-ctx.fillStyle = qi.count > 0 ? 'rgba(66, 42, 22, 0.85)' : 'rgba(66, 42, 22, 0.4)';
+ui.roundRectPath(ctx, qx, qy, 30, 30, 8);
+ctx.fillStyle = qi.active
+? 'rgba(28, 76, 108, 0.92)'
+: qi.count > 0
+? 'rgba(42, 28, 48, 0.88)'
+: 'rgba(42, 28, 48, 0.4)';
 ctx.fill();
-ctx.lineWidth = 1.5;
-ctx.strokeStyle = qi.count > 0 ? '#E8C26A' : '#6A5644';
+ctx.lineWidth = qi.active ? 1.9 : 1.5;
+ctx.strokeStyle = qi.active ? '#8CF6FF' : qi.count > 0 ? '#E8C26A' : '#6A5644';
 ctx.stroke();
-ui.drawIcon(ctx, qi.icon, qx + 4, qy + 4, 20, 20);
+ctx.save();
+ctx.globalAlpha = qi.count > 0 || qi.active ? 1 : 0.45;
+ui.drawMagicItemArt(ctx, qi.id, qx + 15, qy + 14.5, 23);
+ctx.restore();
 ctx.font = '900 9px "PingFang SC", sans-serif';
-ctx.fillStyle = '#FFF8E8';
+ctx.fillStyle = qi.active ? '#9CF8FF' : '#FFF8E8';
 ctx.textAlign = 'right';
 ctx.textBaseline = 'bottom';
-ctx.fillText(String(qi.count), qx + 26, qy + 27);
-hitZones.add(`spell-item-${qi.id}`, qx - 2, qy - 2, 32, 32, () => {
+ctx.fillText(qi.active ? '御' : String(qi.count), qx + 28, qy + 29);
+hitZones.add(`spell-item-${qi.id}`, qx - 2, qy - 2, 34, 34, () => {
 const { storage, audio } = this.app;
 if (qi.id === 'potion_hp') {
 if (this.playerHp >= this.playerMaxHp) return this.app.showToast('生命已满');

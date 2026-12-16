@@ -177,12 +177,20 @@ const DAILY_ENERGY_MAX = 8;
 const DAILY_PLAY_LIMIT_SEC = 1800; 
 const ENERGY_REGEN_MS = 15 * 60 * 1000; 
 const TOTAL_STAGES_PER_REGION = 10;
+const SHOP_TABS = [
+{ id: 'props', label: '闯关秘宝' },
+{ id: 'head', label: '头饰面饰' },
+{ id: 'back', label: '披风羽翼' },
+{ id: 'aura', label: '杖饰灵宠' }
+];
 const SHOP_ITEMS = [
 {
 id: 'potion_hp',
 name: '星露生命药水',
-desc: '闯关中使用，立刻恢复 +1 颗红心生命值',
+desc: '闯关中使用，立刻恢复 +1 颗红心生命，并悬挂于腰间行囊',
 icon: 'assets/ui/potion-red.png',
+category: 'props',
+rarity: 'common',
 costCoins: 35,
 costStars: 0,
 type: 'consumable'
@@ -190,8 +198,10 @@ type: 'consumable'
 {
 id: 'shield_charm',
 name: '圣光护盾符',
-desc: '闯关中使用，抵挡下一次答错或超时扣血',
+desc: '闯关中展开六芒圣光护盾，抵挡下一次答错或超时扣血',
 icon: 'assets/ui/potion-blue.png',
+category: 'props',
+rarity: 'rare',
 costCoins: 45,
 costStars: 0,
 type: 'consumable'
@@ -199,26 +209,164 @@ type: 'consumable'
 {
 id: 'time_sand',
 name: '时光续命沙漏',
-desc: '闯关中使用，当前题目立刻增加 +10 秒时间',
+desc: '闯关中使用，当前题目或试炼立刻增加 +10 秒思考时间',
 icon: 'assets/ui/hourglass.png',
+category: 'props',
+rarity: 'common',
 costCoins: 30,
 costStars: 0,
 type: 'consumable'
 },
 {
 id: 'max_hp_upgrade',
-name: '生命晶核(永久)',
-desc: '永久提升每关最大生命值 +1 颗心（最高 5 颗）',
+name: '永恒生命晶核',
+desc: '永久提升每关生命上限 +1 心（最高 5 心），点亮胸前护心红晶',
 icon: 'assets/ui/heart-ruby.png',
+category: 'props',
+rarity: 'epic',
 costCoins: 60,
 costStars: 5,
 type: 'upgrade'
 },
 {
+id: 'dress_ears_cat',
+name: '星灵猫耳饰',
+desc: '会随呼吸灵动轻抖的绒绒魔法猫耳与金铃铛',
+icon: 'assets/ui/mage-token.png',
+category: 'head',
+rarity: 'common',
+slot: 'headwear',
+costCoins: 45,
+costStars: 0,
+type: 'dress'
+},
+{
+id: 'dress_crown_star',
+name: '星辉小皇冠',
+desc: '镶嵌三颗闪烁蓝珀星钻的鎏金皇冠，加冕帽顶',
+icon: 'assets/ui/wax-medal.png',
+category: 'head',
+rarity: 'rare',
+slot: 'headwear',
+costCoins: 55,
+costStars: 2,
+type: 'dress'
+},
+{
+id: 'dress_halo_moon',
+name: '弦月星冕环',
+desc: '悬浮于帽尖之上的发光弯月与环绕流萤微星',
+icon: 'assets/ui/prism-ring.png',
+category: 'head',
+rarity: 'epic',
+slot: 'headwear',
+costCoins: 70,
+costStars: 3,
+type: 'dress'
+},
+{
+id: 'dress_glasses_scholar',
+name: '博学金丝镜',
+desc: '炼金学派圆框金丝眼镜，镜片流转灵动光泽',
+icon: 'assets/ui/quill-scroll.png',
+category: 'head',
+rarity: 'common',
+slot: 'face',
+costCoins: 40,
+costStars: 0,
+type: 'dress'
+},
+{
+id: 'dress_mask_star',
+name: '星芒蝶翼面饰',
+desc: '半透明幻彩星蝶眼饰与脸颊星辉印记',
+icon: 'assets/ui/star-gem.png',
+category: 'head',
+rarity: 'rare',
+slot: 'face',
+costCoins: 65,
+costStars: 2,
+type: 'dress'
+},
+{
+id: 'dress_cape_emerald',
+name: '翠竹流云斗篷',
+desc: '云梦竹林织就的青玉流云披风，随风轻盈鼓动',
+icon: 'assets/ui/biome-general.png',
+category: 'back',
+rarity: 'common',
+slot: 'back',
+costCoins: 50,
+costStars: 0,
+type: 'dress'
+},
+{
+id: 'dress_cape_royal',
+name: '绯金星穹披风',
+desc: '绣有金线星轨纹章的绯红大法师披风，气场十足',
+icon: 'assets/ui/wax-medal.png',
+category: 'back',
+rarity: 'rare',
+slot: 'back',
+costCoins: 60,
+costStars: 2,
+type: 'dress'
+},
+{
+id: 'dress_wings_aurora',
+name: '极光精灵羽翼',
+desc: '半透明虹彩精灵双翼，随呼吸与施法实时轻扇发光',
+icon: 'assets/ui/prism-core.png',
+category: 'back',
+rarity: 'epic',
+slot: 'back',
+costCoins: 95,
+costStars: 4,
+type: 'dress'
+},
+{
+id: 'dress_astro_ring',
+name: '万象星轨背环',
+desc: '悬浮身后的黄金浑天星轨法环，符文星珠实时自转',
+icon: 'assets/ui/prism-ring.png',
+category: 'back',
+rarity: 'epic',
+slot: 'back',
+costCoins: 110,
+costStars: 5,
+type: 'dress'
+},
+{
+id: 'dress_staff_phoenix',
+name: '鸾羽星晶杖饰',
+desc: '为魔杖顶端加冕黄金鸾羽护翼与自转棱晶星核',
+icon: 'assets/ui/mode-battle.png',
+category: 'aura',
+rarity: 'rare',
+slot: 'staffSkin',
+costCoins: 65,
+costStars: 2,
+type: 'dress'
+},
+{
+id: 'dress_pet_star',
+name: '伴飞星灵团子',
+desc: '软萌发光的小星灵全程伴飞左右，陪你闯遍八大秘境',
+icon: 'assets/ui/cloud-spirit.png',
+category: 'aura',
+rarity: 'epic',
+slot: 'pet',
+costCoins: 85,
+costStars: 3,
+type: 'dress'
+},
+{
 id: 'trail_cyan',
 name: '碧海星辰光尾',
-desc: '专属飞行与施法碧青流光特效，兑换后随时装备',
+desc: '脚踏碧海星阵，飞行与施法化作碧青彗星流光',
 icon: 'assets/ui/star-gem.png',
+category: 'aura',
+rarity: 'rare',
 costCoins: 80,
 costStars: 3,
 type: 'trail',
@@ -227,12 +375,26 @@ trailKey: 'cyan'
 {
 id: 'trail_sakura',
 name: '樱粉星露光尾',
-desc: '专属飞行与施法樱粉星尘特效，兑换后随时装备',
+desc: '脚踏落樱法阵，飞行与施法绽放樱粉花瓣星尘',
 icon: 'assets/ui/mana-crystal.png',
+category: 'aura',
+rarity: 'rare',
 costCoins: 100,
 costStars: 4,
 type: 'trail',
 trailKey: 'sakura'
+},
+{
+id: 'trail_violet',
+name: '紫曜星河光尾',
+desc: '脚踏紫曜星云阵，飞行与施法拖曳梦幻星河极光',
+icon: 'assets/ui/prism-core.png',
+category: 'aura',
+rarity: 'epic',
+costCoins: 115,
+costStars: 5,
+type: 'trail',
+trailKey: 'violet'
 }
 ];
 const MONSTER_BESTIARY = [
@@ -407,6 +569,14 @@ dailyChestClaimed: false,
 defeatedMonsters: [],
 unlockedTrails: ['gold'],
 equippedTrail: 'gold',
+unlockedDress: [],
+equippedDress: {
+headwear: null,
+face: null,
+back: null,
+staffSkin: null,
+pet: null
+},
 onboardingStep: 0,
 starShards: 0,
 dailyExplore: null,
@@ -495,6 +665,14 @@ dailyChestClaimed: Boolean(raw.dailyChestClaimed),
 defeatedMonsters: Array.isArray(raw.defeatedMonsters) ? raw.defeatedMonsters : [],
 unlockedTrails: Array.isArray(raw.unlockedTrails) && raw.unlockedTrails.length > 0 ? raw.unlockedTrails : ['gold'],
 equippedTrail: typeof raw.equippedTrail === 'string' ? raw.equippedTrail : 'gold',
+unlockedDress: Array.isArray(raw.unlockedDress) ? raw.unlockedDress : [],
+equippedDress: {
+headwear: (raw.equippedDress && raw.equippedDress.headwear) || null,
+face: (raw.equippedDress && raw.equippedDress.face) || null,
+back: (raw.equippedDress && raw.equippedDress.back) || null,
+staffSkin: (raw.equippedDress && raw.equippedDress.staffSkin) || null,
+pet: (raw.equippedDress && raw.equippedDress.pet) || null
+},
 onboardingStep: Number(raw.onboardingStep) || 0,
 starShards: Math.max(0, Number(raw.starShards) || 0),
 dailyExplore: raw.dailyExplore && typeof raw.dailyExplore === 'object' ? raw.dailyExplore : null,
@@ -717,8 +895,25 @@ return { ok: true, msg: `今日试穿：${item.name}` };
 }
 function getEquippedCosmetics() {
 if (cosmeticsCache) return cosmeticsCache;
-const ps = loadProfile().purify;
-const res = { hat: ps.equippedHat, staff: ps.equippedStaff, tryOnId: null };
+const profile = loadProfile();
+const ps = profile.purify;
+const ed = profile.equippedDress || {};
+const inv = profile.inventory || {};
+const res = {
+hat: ps.equippedHat,
+staff: ps.equippedStaff,
+tryOnId: null,
+headwear: ed.headwear || null,
+face: ed.face || null,
+back: ed.back || null,
+staffSkin: ed.staffSkin || null,
+pet: ed.pet || null,
+trail: profile.equippedTrail || 'gold',
+maxHp: profile.playerMaxHp || 3,
+hasPotion: (Number(inv.potion_hp) || 0) > 0,
+hasShield: (Number(inv.shield_charm) || 0) > 0,
+hasSand: (Number(inv.time_sand) || 0) > 0
+};
 if (ps.tryOn && ps.tryOn.dateKey === getTodayKey()) {
 const item = findCosmetic(ps.tryOn.id);
 if (item) {
@@ -728,6 +923,24 @@ res.tryOnId = item.id;
 }
 cosmeticsCache = res;
 return res;
+}
+function equipShopDress(itemId) {
+const item = SHOP_ITEMS.find((x) => x.id === itemId && x.type === 'dress');
+if (!item) return { ok: false, msg: '未找到该角色装扮' };
+const profile = loadProfile();
+if ((profile.unlockedDress || []).indexOf(itemId) === -1) {
+return { ok: false, msg: '尚未解锁该角色装扮' };
+}
+profile.equippedDress = profile.equippedDress || {};
+const wasEquipped = profile.equippedDress[item.slot] === item.id;
+profile.equippedDress[item.slot] = wasEquipped ? null : item.id;
+saveProfile(profile);
+return {
+ok: true,
+equipped: !wasEquipped,
+msg: wasEquipped ? `已卸下【${item.name}】` : `已穿戴【${item.name}】！`,
+profile
+};
 }
 function getDailyExplore(dateKey) {
 const today = dateKey || getTodayKey();
@@ -964,7 +1177,15 @@ if (item.id === 'max_hp_upgrade' && profile.playerMaxHp >= 5) {
 return { ok: false, msg: '生命上限已升至最高 5 颗心！' };
 }
 if (item.type === 'trail' && profile.unlockedTrails.indexOf(item.trailKey) !== -1) {
+if (profile.equippedTrail === item.trailKey && item.trailKey !== 'gold') {
+profile.equippedTrail = 'gold';
+saveProfile(profile);
+return { ok: true, equipped: false, msg: '已切换回默认暖金星尘光尾', profile };
+}
 return equipTrail(item.trailKey);
+}
+if (item.type === 'dress' && (profile.unlockedDress || []).indexOf(item.id) !== -1) {
+return equipShopDress(item.id);
 }
 if (profile.coins < item.costCoins) {
 return { ok: false, msg: `魔力水晶不足（需要 ${item.costCoins}）` };
@@ -981,17 +1202,23 @@ profile.playerMaxHp = Math.min(5, (profile.playerMaxHp || 3) + 1);
 } else if (item.type === 'trail') {
 profile.unlockedTrails.push(item.trailKey);
 profile.equippedTrail = item.trailKey;
+} else if (item.type === 'dress') {
+profile.unlockedDress = Array.isArray(profile.unlockedDress) ? profile.unlockedDress : [];
+profile.unlockedDress.push(item.id);
+profile.equippedDress = profile.equippedDress || {};
+profile.equippedDress[item.slot] = item.id;
 } else {
 profile.inventory[item.id] = (profile.inventory[item.id] || 0) + 1;
 }
 saveProfile(profile);
 return {
 ok: true,
+equipped: item.type === 'dress' || item.type === 'trail',
 msg:
 item.id === 'max_hp_upgrade'
 ? `生命上限永久提升至 ${profile.playerMaxHp} 颗心！`
-: item.type === 'trail'
-? `已解锁并装备【${item.name}】！`
+: item.type === 'trail' || item.type === 'dress'
+? `已解锁并穿戴【${item.name}】！`
 : `成功兑换【${item.name}】！`,
 profile
 };
@@ -1316,6 +1543,7 @@ AGE_TIERS,
 SUBJECT_META,
 RANKS,
 ACHIEVEMENTS,
+SHOP_TABS,
 SHOP_ITEMS,
 MONSTER_BESTIARY,
 DAILY_ENERGY_MAX,
@@ -1337,6 +1565,7 @@ recordMonsterDefeated,
 claimDailyChest,
 advanceOnboarding,
 equipTrail,
+equipShopDress,
 consumeEnergy,
 refundEnergy,
 addPlaySeconds,

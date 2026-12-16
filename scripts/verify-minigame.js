@@ -1011,6 +1011,52 @@ function testWxMiniGameRuntime() {
       'General (Chinese Literature/History) realm should not leak natural science questions'
     );
 
+    // 8. 动态主角 + 高颜值秘宝装扮坊 + 全槽位穿戴实时渲染校验
+    liveApp.switchScene('world');
+    liveApp.storage.saveProfile({ ...liveApp.storage.loadProfile(), coins: 999, stars: 99 });
+    stepFrames(2);
+    tapZone(liveApp, 'open-shop');
+    stepFrames(2);
+    assert(liveApp.modals.activeModal === 'shop', 'Expected shop modal to open');
+    // 切换头饰面饰分页并试穿、购买穿戴皇冠与金丝眼镜
+    tapZone(liveApp, 'shop-tab-head');
+    liveApp.tick(0.016, mockCtx);
+    tapZone(liveApp, 'shop-preview-dress_crown_star');
+    liveApp.tick(0.016, mockCtx);
+    assert(liveApp.modals.shopPreview && liveApp.modals.shopPreview.headwear === 'dress_crown_star', 'Shop live preview failed');
+    tapZone(liveApp, 'shop-buy-dress_crown_star');
+    tapZone(liveApp, 'shop-buy-dress_glasses_scholar');
+    liveApp.tick(0.016, mockCtx);
+    // 切换披风羽翼分页购买极光精灵羽翼
+    tapZone(liveApp, 'shop-tab-back');
+    liveApp.tick(0.016, mockCtx);
+    tapZone(liveApp, 'shop-buy-dress_wings_aurora');
+    liveApp.tick(0.016, mockCtx);
+    // 切换杖饰灵宠分页购买鸾羽杖饰、伴飞星灵团子与紫曜星河光尾
+    tapZone(liveApp, 'shop-tab-aura');
+    liveApp.tick(0.016, mockCtx);
+    tapZone(liveApp, 'shop-buy-dress_staff_phoenix');
+    tapZone(liveApp, 'shop-buy-dress_pet_star');
+    tapZone(liveApp, 'shop-buy-trail_violet');
+    liveApp.tick(0.016, mockCtx);
+    const eqNow = liveApp.storage.getEquippedCosmetics();
+    assert(
+      eqNow.headwear === 'dress_crown_star' &&
+        eqNow.face === 'dress_glasses_scholar' &&
+        eqNow.back === 'dress_wings_aurora' &&
+        eqNow.staffSkin === 'dress_staff_phoenix' &&
+        eqNow.pet === 'dress_pet_star' &&
+        eqNow.trail === 'violet',
+      `Equipped cosmetics mismatch: ${JSON.stringify(eqNow)}`
+    );
+    // 校验已拥有装扮支持点击卸下与重新穿戴
+    tapZone(liveApp, 'shop-buy-dress_pet_star');
+    assert(liveApp.storage.getEquippedCosmetics().pet === null, 'Tapping equipped dress item should unequip it');
+    tapZone(liveApp, 'shop-buy-dress_pet_star');
+    assert(liveApp.storage.getEquippedCosmetics().pet === 'dress_pet_star', 'Tapping owned unequipped dress item should re-equip it');
+    tapZone(liveApp, 'close-shop');
+    stepFrames(4);
+
     console.log('[OK] WeChat Mini Game 60fps simulation passed (Creator + Pathfinding Walk + Cast Projectile + Match Arc + Drag Alchemy + Boy/Girl Rig Switch)!');
   } finally {
     global.wx = savedGlobal.wx;

@@ -160,11 +160,20 @@ let curY = stY + stH + 10;
 const btnGap = 6;
 const bW = (pw - 28 - btnGap * 2) / 3;
 const monCount = (profile.defeatedMonsters || []).length;
-ui.drawGoldButton(ctx, px + 14, curY, bW, 34, '试衣镜 · 预览', { fontSize: 11.5, r: 11 });
+ui.drawGoldButton(ctx, px + 14, curY, bW, 34, '试衣镜 · 装扮', { fontSize: 11.5, r: 11 });
 hitZones.add('camp-wardrobe', px + 14, curY, bW, 34, () => {
 tap(m);
 const eq = storage.getEquippedCosmetics();
-m.campPreview = { hat: eq.hat, staff: eq.staff, trail: profile.equippedTrail || 'gold' };
+m.campPreview = {
+hat: eq.hat,
+staff: eq.staff,
+headwear: eq.headwear,
+face: eq.face,
+back: eq.back,
+staffSkin: eq.staffSkin,
+pet: eq.pet,
+trail: profile.equippedTrail || 'gold'
+};
 m.campView = 'wardrobe';
 });
 const totalMons = storage.MONSTER_BESTIARY.length;
@@ -303,35 +312,59 @@ m.campBadgeId = null;
 function renderCampWardrobe(m, ctx, hitZones, W, H, px, py, pw, ph, profile) {
 const { storage } = m.app;
 const ps = profile.purify;
-const prev = m.campPreview || { hat: null, staff: null, trail: profile.equippedTrail || 'gold' };
+const eq = storage.getEquippedCosmetics();
+const prev = m.campPreview || {
+hat: eq.hat,
+staff: eq.staff,
+headwear: eq.headwear,
+face: eq.face,
+back: eq.back,
+staffSkin: eq.staffSkin,
+pet: eq.pet,
+trail: profile.equippedTrail || 'gold'
+};
 const unlockedTrails = profile.unlockedTrails || ['gold'];
+const unlockedDress = profile.unlockedDress || [];
 const boxX = px + 16;
-const boxY = py + 52;
+const boxY = py + 48;
 const boxW = pw - 32;
-const boxH = 148;
+const boxH = 136;
 ui.roundRectPath(ctx, boxX, boxY, boxW, boxH, 16);
-ctx.fillStyle = '#F6E7C8';
+const stG = ctx.createLinearGradient(boxX, boxY, boxX, boxY + boxH);
+stG.addColorStop(0, '#2B204B');
+stG.addColorStop(1, '#1A1633');
+ctx.fillStyle = stG;
 ctx.fill();
 ctx.lineWidth = 1.8;
-ctx.strokeStyle = '#8C6A46';
+ctx.strokeStyle = '#D9AC54';
 ctx.stroke();
 const trailObj = campCfg.CAMP_HOME.trailMeta.find((t) => t.id === prev.trail) || campCfg.CAMP_HOME.trailMeta[0];
 ctx.save();
-const tg = ctx.createRadialGradient(W * 0.5, boxY + 92, 10, W * 0.5, boxY + 92, 68);
+const tg = ctx.createRadialGradient(W * 0.5, boxY + 84, 10, W * 0.5, boxY + 84, 68);
 tg.addColorStop(0, trailObj.color);
 tg.addColorStop(1, 'rgba(255,255,255,0)');
-ctx.globalAlpha = 0.42;
+ctx.globalAlpha = 0.36;
 ctx.fillStyle = tg;
 ctx.beginPath();
-ctx.arc(W * 0.5, boxY + 92, 68, 0, Math.PI * 2);
+ctx.arc(W * 0.5, boxY + 84, 68, 0, Math.PI * 2);
 ctx.fill();
 ctx.restore();
-m.campMage.cosmeticsOverride = { hat: prev.hat, staff: prev.staff };
+m.campMage.cosmeticsOverride = {
+...eq,
+hat: prev.hat,
+staff: prev.staff,
+headwear: prev.headwear,
+face: prev.face,
+back: prev.back,
+staffSkin: prev.staffSkin,
+pet: prev.pet,
+trail: prev.trail
+};
 m.campMage.x = W * 0.5;
-m.campMage.y = boxY + 134;
+m.campMage.y = boxY + 124;
 m.campMage.render(ctx);
 ctx.font = '800 10px "PingFang SC", sans-serif';
-ctx.fillStyle = '#6E543C';
+ctx.fillStyle = '#FFECC4';
 ctx.textAlign = 'right';
 ctx.textBaseline = 'top';
 ctx.fillText('点小法师转圈预览', boxX + boxW - 10, boxY + 8);
@@ -340,40 +373,79 @@ tap(m);
 m.campMage.setFacing(-(m.campMage.facing || 1));
 m.campMage.playWin();
 });
-let y0 = boxY + boxH + 10;
-ctx.font = '900 12px "Songti SC", "PingFang SC", serif';
+let y0 = boxY + boxH + 8;
+ctx.font = '900 11.5px "PingFang SC", sans-serif';
 ctx.fillStyle = '#321F13';
 ctx.textAlign = 'left';
 ctx.textBaseline = 'top';
-ctx.fillText('帽饰与魔杖光效（点击试穿预览，已收集可直接装备）', px + 18, y0);
-y0 += 20;
+ctx.fillText('角色装扮试穿（已解锁可直接穿戴，更多装扮见装扮坊）', px + 18, y0);
+y0 += 17;
 const cols = 3;
 const gap = 6;
 const cw = (pw - 32 - gap * 2) / cols;
-const ch = 66;
-purifyCfg.PURIFY.cosmetics.forEach((item, i) => {
+const ch = 56;
+const featuredDress = storage.SHOP_ITEMS.filter((it) => it.type === 'dress').slice(0, 6);
+featuredDress.forEach((item, i) => {
 const cx = px + 16 + (i % cols) * (cw + gap);
-const cy = y0 + Math.floor(i / cols) * (ch + 6);
-const owned = ps.unlockedCosmetics.indexOf(item.id) !== -1;
+const cy = y0 + Math.floor(i / cols) * (ch + 5);
+const owned = unlockedDress.indexOf(item.id) !== -1;
 const previewing = prev[item.slot] === item.id;
 ui.roundRectPath(ctx, cx, cy, cw, ch, 10);
 ctx.fillStyle = previewing ? '#FFF2C2' : '#FFFDF8';
 ctx.fill();
-ctx.lineWidth = previewing ? 2.4 : 1.4;
+ctx.lineWidth = previewing ? 2.2 : 1.3;
+ctx.strokeStyle = previewing ? '#C8922E' : '#9B8060';
+ctx.stroke();
+ui.drawMagicItemArt(ctx, item.id, cx + 18, cy + 28, 28);
+ctx.font = '800 10px "PingFang SC", sans-serif';
+ctx.fillStyle = '#321F13';
+ctx.textAlign = 'left';
+ctx.fillText(item.name.slice(0, 5), cx + 34, cy + 11);
+ctx.font = '700 8.8px "PingFang SC", sans-serif';
+ctx.fillStyle = owned ? '#2F6E41' : '#8A6B4A';
+ctx.fillText(owned ? (previewing ? '穿戴中' : '已拥有') : previewing ? '试穿中' : '点试穿', cx + 34, cy + 31);
+hitZones.add(`camp-dress-${item.id}`, cx, cy, cw, ch, () => {
+tap(m);
+prev[item.slot] = prev[item.slot] === item.id ? null : item.id;
+m.campPreview = prev;
+m.campMage.playCast();
+if (owned) {
+storage.equipShopDress(item.id);
+} else {
+m.app.showToast(`试穿「${item.name}」（可在装扮坊解锁）`, 1.8);
+}
+});
+});
+y0 += ch * 2 + 13;
+ctx.font = '900 11.5px "PingFang SC", sans-serif';
+ctx.fillStyle = '#321F13';
+ctx.textAlign = 'left';
+ctx.fillText('真言手札帽饰与杖辉', px + 18, y0);
+y0 += 17;
+const ch2 = 46;
+purifyCfg.PURIFY.cosmetics.forEach((item, i) => {
+const cx = px + 16 + (i % cols) * (cw + gap);
+const cy = y0 + Math.floor(i / cols) * (ch2 + 5);
+const owned = ps.unlockedCosmetics.indexOf(item.id) !== -1;
+const previewing = prev[item.slot] === item.id;
+ui.roundRectPath(ctx, cx, cy, cw, ch2, 9);
+ctx.fillStyle = previewing ? '#FFF2C2' : '#FFFDF8';
+ctx.fill();
+ctx.lineWidth = previewing ? 2.2 : 1.2;
 ctx.strokeStyle = previewing ? '#C8922E' : '#9B8060';
 ctx.stroke();
 ctx.fillStyle = item.color;
 ctx.beginPath();
-ctx.arc(cx + 16, cy + 20, 8, 0, Math.PI * 2);
+ctx.arc(cx + 13, cy + 16, 6, 0, Math.PI * 2);
 ctx.fill();
-ctx.font = '900 10.5px "Songti SC", "PingFang SC", serif';
+ctx.font = '800 9.8px "PingFang SC", sans-serif';
 ctx.fillStyle = '#321F13';
 ctx.textAlign = 'left';
-ctx.fillText(item.name, cx + 28, cy + 13);
-ctx.font = '700 9px "PingFang SC", sans-serif';
+ctx.fillText(item.name, cx + 23, cy + 9);
+ctx.font = '700 8.5px "PingFang SC", sans-serif';
 ctx.fillStyle = owned ? '#2F6E41' : '#8A6B4A';
-ctx.fillText(owned ? (previewing ? '已穿戴' : '已拥有·点试穿') : previewing ? '试穿预览中' : '点我预览', cx + 10, cy + 42);
-hitZones.add(`camp-prev-${item.id}`, cx, cy, cw, ch, () => {
+ctx.fillText(owned ? (previewing ? '已穿戴' : '点穿戴') : previewing ? '预览中' : '点预览', cx + 10, cy + 28);
+hitZones.add(`camp-prev-${item.id}`, cx, cy, cw, ch2, () => {
 tap(m);
 prev[item.slot] = prev[item.slot] === item.id ? null : item.id;
 m.campPreview = prev;
@@ -384,45 +456,50 @@ m.app.showToast(`预览「${item.name}」（集齐 5 真言碎片可兑换）`, 
 }
 });
 });
-y0 += ch * 2 + 20;
-ctx.font = '900 12px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = '#321F13';
-ctx.textAlign = 'left';
-ctx.fillText('飞行与施法光尾预览', px + 18, y0);
-y0 += 20;
+y0 += ch2 * 2 + 12;
+const trCols = campCfg.CAMP_HOME.trailMeta.length;
+const trW = (pw - 32 - gap * (trCols - 1)) / trCols;
 campCfg.CAMP_HOME.trailMeta.forEach((tr, i) => {
-const cx = px + 16 + i * (cw + gap);
+const cx = px + 16 + i * (trW + gap);
 const owned = unlockedTrails.indexOf(tr.id) !== -1;
 const active = prev.trail === tr.id;
-ui.roundRectPath(ctx, cx, y0, cw, 54, 10);
+ui.roundRectPath(ctx, cx, y0, trW, 44, 9);
 ctx.fillStyle = active ? '#FFF2C2' : '#FFFDF8';
 ctx.fill();
-ctx.lineWidth = active ? 2.4 : 1.4;
+ctx.lineWidth = active ? 2.2 : 1.2;
 ctx.strokeStyle = active ? '#C8922E' : '#9B8060';
 ctx.stroke();
-ctx.fillStyle = tr.color;
-ctx.beginPath();
-ctx.arc(cx + 16, y0 + 18, 7, 0, Math.PI * 2);
-ctx.fill();
-ctx.font = '900 10px "Songti SC", "PingFang SC", serif';
+ui.drawMagicItemArt(ctx, `trail_${tr.id}`, cx + 13, y0 + 22, 20);
+ctx.font = '800 9.2px "PingFang SC", sans-serif';
 ctx.fillStyle = '#321F13';
-ctx.fillText(tr.name.slice(0, 6), cx + 26, y0 + 12);
-ctx.font = '700 9px "PingFang SC", sans-serif';
+ctx.textAlign = 'left';
+ctx.fillText(tr.name.slice(0, 4), cx + 24, y0 + 8);
+ctx.font = '700 8.2px "PingFang SC", sans-serif';
 ctx.fillStyle = owned ? '#2F6E41' : '#8A6B4A';
-ctx.fillText(owned ? (active ? '已装备' : '点切换') : active ? '预览中' : '点预览', cx + 10, y0 + 34);
-hitZones.add(`camp-trail-${tr.id}`, cx, y0, cw, 54, () => {
+ctx.fillText(owned ? (active ? '已装备' : '切换') : '预览', cx + 24, y0 + 25);
+hitZones.add(`camp-trail-${tr.id}`, cx, y0, trW, 44, () => {
 tap(m);
 prev.trail = tr.id;
 m.campPreview = prev;
 if (owned) {
 storage.equipTrail(tr.id);
 } else {
-m.app.showToast(`预览「${tr.name}」（可在道具坊用金币解锁）`, 2.0);
+m.app.showToast(`预览「${tr.name}」（可在装扮坊解锁）`, 1.8);
 }
 });
 });
-ui.drawGoldButton(ctx, W * 0.5 - 70, py + ph - 48, 140, 36, '返回树屋客厅', { fontSize: 13 });
-hitZones.add('camp-wardrobe-back', W * 0.5 - 70, py + ph - 48, 140, 36, () => {
+const botBtnY = py + ph - 44;
+ui.drawGoldButton(ctx, px + 16, botBtnY, (pw - 40) * 0.5, 34, '去魔法装扮坊', { fontSize: 12 });
+hitZones.add('camp-goto-shop', px + 16, botBtnY, (pw - 40) * 0.5, 34, () => {
+tap(m);
+m.campMage.cosmeticsOverride = undefined;
+m.openShop('head');
+});
+ui.drawGoldButton(ctx, px + 24 + (pw - 40) * 0.5, botBtnY, (pw - 40) * 0.5, 34, '返回树屋客厅', {
+secondary: true,
+fontSize: 12
+});
+hitZones.add('camp-wardrobe-back', px + 24 + (pw - 40) * 0.5, botBtnY, (pw - 40) * 0.5, 34, () => {
 tap(m);
 m.campMage.cosmeticsOverride = undefined;
 m.campView = 'home';

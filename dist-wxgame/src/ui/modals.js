@@ -68,7 +68,12 @@ this.campMageBubble = '';
 this.campMageBubbleTimer = 0;
 this.activeModal = 'camp';
 }
-openShop() {
+openShop(initialTab) {
+const p = this.app.storage.loadProfile();
+this.campMage.setGender(p.gender);
+this.campMage.cosmeticsOverride = undefined;
+this.shopTab = initialTab || this.shopTab || 'props';
+this.shopPreview = null;
 this.activeModal = 'shop';
 }
 openRest(reason = 'time') {
@@ -262,6 +267,8 @@ isSettlementTheaterPlaying() {
 return Boolean(this.theater && this.theater.t < this.theater.dur);
 }
 close() {
+this.campMage.cosmeticsOverride = undefined;
+this.shopPreview = null;
 this.activeModal = null;
 }
 update(dt) {
@@ -278,6 +285,8 @@ this.nbTime = (this.nbTime || 0) + dt;
 if (this.nbView === 'wardrobe') this.campMage.update(dt, null);
 } else if (this.activeModal === 'settlement') {
 this._updateTheater(dt);
+} else if (this.activeModal === 'shop') {
+this.campMage.update(dt, null);
 } else if (this.activeModal === 'bestiary') {
 this.settleBoss.update(dt);
 }
@@ -464,89 +473,327 @@ return settlementTheater.renderSettlement(this, ctx, hitZones, W, H);
 _renderShop(ctx, hitZones, W, H) {
 const { storage, audio } = this.app;
 const profile = storage.loadProfile();
-const pw = W - 26;
-const ph = Math.min(540, H - 56);
-const px = 13;
+const eq = storage.getEquippedCosmetics();
+const pw = W - 22;
+const ph = Math.min(652, H - 24);
+const px = 11;
 const py = (H - ph) * 0.5;
 ui.drawParchmentPanel(ctx, px, py, pw, ph, 20);
-ctx.font = '900 18px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = '#321F13';
+ctx.font = '900 17.5px "PingFang SC", sans-serif';
+ctx.fillStyle = '#2B1B10';
 ctx.textAlign = 'left';
 ctx.textBaseline = 'top';
-ctx.fillText('魔法道具坊 · 星辉兑换', px + 18, py + 16);
-ui.drawGoldButton(ctx, px + pw - 74, py + 12, 58, 30, '关闭', {
+ctx.fillText('魔法秘宝与角色装扮坊', px + 16, py + 14);
+ui.drawGoldButton(ctx, px + pw - 72, py + 10, 58, 28, '关闭', {
 secondary: true,
-fontSize: 12
+fontSize: 11.5
 });
-hitZones.add('close-shop', px + pw - 74, py + 12, 58, 30, () => {
+hitZones.add('close-shop', px + pw - 72, py + 10, 58, 28, () => {
 if (audio) audio.playTap();
 this.close();
 });
-ui.drawWoodPlaque(ctx, px + 16, py + 50, pw - 32, 34, 12, { dark: true });
-ctx.font = '900 12px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = '#FFF6E3';
+const stX = px + 12;
+const stY = py + 44;
+const stW = pw - 24;
+const stH = 122;
+ctx.save();
+ui.roundRectPath(ctx, stX, stY, stW, stH, 15);
+const stGrad = ctx.createLinearGradient(stX, stY, stX + stW, stY + stH);
+stGrad.addColorStop(0, '#271D46');
+stGrad.addColorStop(0.55, '#1B2848');
+stGrad.addColorStop(1, '#17132E');
+ctx.fillStyle = stGrad;
+ctx.fill();
+ctx.lineWidth = 1.6;
+ctx.strokeStyle = '#D9AC54';
+ctx.stroke();
+ctx.clip();
+const stageCx = stX + 68;
+const stageCy = stY + stH - 9;
+const spot = ctx.createRadialGradient(stageCx, stY + 64, 6, stageCx, stY + 66, 72);
+spot.addColorStop(0, 'rgba(255, 232, 156, 0.36)');
+spot.addColorStop(1, 'rgba(255, 232, 156, 0)');
+ctx.fillStyle = spot;
+ctx.fillRect(stX, stY, 146, stH);
+const mergedCosmetics = this.shopPreview ? { ...eq, ...this.shopPreview } : eq;
+this.campMage.setGender(profile.gender);
+this.campMage.cosmeticsOverride = mergedCosmetics;
+const prevScale = this.campMage.scale;
+this.campMage.scale = 0.305;
+this.campMage.x = stageCx;
+this.campMage.y = stageCy;
+this.campMage.render(ctx);
+this.campMage.scale = prevScale;
+ui.roundRectPath(ctx, stX + 8, stY + stH - 19, 118, 15, 7.5);
+ctx.fillStyle = 'rgba(10, 8, 22, 0.62)';
+ctx.fill();
+ctx.font = '700 8.8px "PingFang SC", sans-serif';
+ctx.fillStyle = this.shopPreview ? '#9CF6FF' : 'rgba(255, 242, 200, 0.9)';
 ctx.textAlign = 'center';
 ctx.textBaseline = 'middle';
-ctx.fillText(
-`星辉 ${profile.stars}   |   魔力水晶 ${profile.coins}   |   生命上限 ${profile.playerMaxHp}/5 心`,
-W * 0.5,
-py + 67.5
-);
-let cy = py + 92;
-const cardH = Math.min(72, Math.floor((ph - 108) / storage.SHOP_ITEMS.length) - 6);
-storage.SHOP_ITEMS.forEach((item) => {
-ui.roundRectPath(ctx, px + 14, cy, pw - 28, cardH, 12);
-ctx.fillStyle = '#FFF8E6';
+ctx.fillText(this.shopPreview ? '混搭试穿中 · 点此还原' : '点小法师转圈互动', stX + 67, stY + stH - 11.5);
+const infoX = stX + 136;
+const infoW = stW - 146;
+ui.roundRectPath(ctx, infoX, stY + 10, infoW, 30, 9);
+ctx.fillStyle = 'rgba(12, 10, 26, 0.56)';
 ctx.fill();
-ctx.lineWidth = 1.8;
-ctx.strokeStyle = '#6B4829';
+ctx.lineWidth = 1;
+ctx.strokeStyle = 'rgba(240, 200, 118, 0.45)';
 ctx.stroke();
-const icoSize = Math.min(44, cardH - 16);
-ui.drawWoodPlaque(ctx, px + 22, cy + (cardH - icoSize) * 0.5, icoSize, icoSize, 10, { dark: true });
-ui.drawIcon(ctx, item.icon, px + 22 + 7, cy + (cardH - icoSize) * 0.5 + 7, icoSize - 14, icoSize - 14);
-const isTrailUnlocked = item.type === 'trail' && (profile.unlockedTrails || []).indexOf(item.trailKey) !== -1;
-const isTrailEquipped = item.type === 'trail' && profile.equippedTrail === item.trailKey;
-const ownTxt =
-item.id === 'max_hp_upgrade'
-? `${profile.playerMaxHp}/5`
-: item.type === 'trail'
-? (isTrailEquipped ? '已装备' : isTrailUnlocked ? '已解锁' : '外观')
-: `持有 ${(profile.inventory && profile.inventory[item.id]) || 0}`;
-ctx.font = '900 13px "Songti SC", "PingFang SC", serif';
-ctx.fillStyle = '#321F13';
+ctx.font = '700 11px "PingFang SC", sans-serif';
+ctx.fillStyle = '#FFE9A8';
 ctx.textAlign = 'left';
-ctx.textBaseline = 'top';
-ctx.fillText(`${item.name} (${ownTxt})`, px + 28 + icoSize, cy + 9);
-ui.drawWrappedText(ctx, item.desc, px + 28 + icoSize, cy + 28, Math.max(96, pw - 134 - icoSize), 13.5, {
-font: '700 10.5px "Songti SC", "PingFang SC", serif',
-color: '#6A4A2E',
+ctx.textBaseline = 'middle';
+ctx.fillText(`星辉 ${profile.stars}  |  水晶 ${profile.coins}`, infoX + 10, stY + 25);
+ctx.font = '700 10.5px "PingFang SC", sans-serif';
+ctx.fillStyle = '#FFF5E4';
+ctx.fillText(`护心上限 ${profile.playerMaxHp}/5`, infoX + 4, stY + 53);
+for (let h = 0; h < 5; h++) {
+const hx = infoX + 86 + h * 18;
+const hy = stY + 53;
+const active = h < profile.playerMaxHp;
+const isBonus = h >= 3;
+ctx.save();
+ctx.translate(hx, hy);
+ctx.fillStyle = active ? (isBonus ? '#FF477E' : '#E83A5E') : 'rgba(255,255,255,0.16)';
+ctx.strokeStyle = active && isBonus ? '#FFE885' : 'rgba(255, 232, 184, 0.55)';
+ctx.lineWidth = active && isBonus ? 1.6 : 1;
+ctx.beginPath();
+ctx.moveTo(0, 5.5);
+ctx.bezierCurveTo(-7, 1, -6.5, -4.5, -2.8, -4.5);
+ctx.bezierCurveTo(-0.8, -4.5, 0, -2.5, 0, -2);
+ctx.bezierCurveTo(0, -2.5, 0.8, -4.5, 2.8, -4.5);
+ctx.bezierCurveTo(6.5, -4.5, 7, 1, 0, 5.5);
+ctx.closePath();
+ctx.fill();
+ctx.stroke();
+ctx.restore();
+}
+const equippedNames = [];
+['headwear', 'face', 'back', 'staffSkin', 'pet'].forEach((slot) => {
+const id = mergedCosmetics[slot];
+if (id) {
+const found = storage.SHOP_ITEMS.find((it) => it.id === id);
+if (found) equippedNames.push(found.name);
+}
+});
+if (mergedCosmetics.trail && mergedCosmetics.trail !== 'gold') {
+const trItem = storage.SHOP_ITEMS.find((it) => it.trailKey === mergedCosmetics.trail);
+if (trItem) equippedNames.push(trItem.name);
+}
+const eqSummary =
+equippedNames.length > 0
+? `${this.shopPreview ? '预览装扮' : '当前穿戴'}：${equippedNames.join(' · ')}`
+: '当前穿戴：见习法师星纹装（点击下方装扮可试穿）';
+ui.drawWrappedText(ctx, eqSummary, infoX + 4, stY + 70, infoW - 6, 14, {
+font: '600 10px "PingFang SC", sans-serif',
+color: this.shopPreview ? '#9CF6FF' : '#E9DEC4',
 maxLines: 2
 });
+const inv = profile.inventory || {};
+ctx.font = '600 9.8px "PingFang SC", sans-serif';
+ctx.fillStyle = '#B9F5C8';
+ctx.textAlign = 'left';
+ctx.textBaseline = 'top';
+ctx.fillText(
+`行囊秘宝：药水x${inv.potion_hp || 0} · 护盾x${inv.shield_charm || 0} · 沙漏x${inv.time_sand || 0}`,
+infoX + 4,
+stY + 101
+);
+ctx.restore();
+hitZones.add('shop-mage-spin', stX, stY, 134, stH, () => {
+if (audio) audio.playTap();
+this.shopPreview = null;
+this.campMage.cosmeticsOverride = undefined;
+this.campMage.setFacing(-(this.campMage.facing || 1));
+this.campMage.playWin();
+});
+const tabs = storage.SHOP_TABS || [
+{ id: 'props', label: '闯关秘宝' },
+{ id: 'head', label: '头饰面饰' },
+{ id: 'back', label: '披风羽翼' },
+{ id: 'aura', label: '杖饰灵宠' }
+];
+const activeTab = tabs.some((t) => t.id === this.shopTab) ? this.shopTab : 'props';
+const tabY = stY + stH + 8;
+const tabGap = 6;
+const tabW = (pw - 24 - tabGap * (tabs.length - 1)) / tabs.length;
+tabs.forEach((tb, idx) => {
+const tx = px + 12 + idx * (tabW + tabGap);
+const on = tb.id === activeTab;
+ui.roundRectPath(ctx, tx, tabY, tabW, 30, 10);
+if (on) {
+const tg = ctx.createLinearGradient(tx, tabY, tx, tabY + 30);
+tg.addColorStop(0, '#FFE79A');
+tg.addColorStop(1, '#E2A43B');
+ctx.fillStyle = tg;
+} else {
+ctx.fillStyle = 'rgba(238, 226, 202, 0.9)';
+}
+ctx.fill();
+ctx.lineWidth = on ? 1.8 : 1.1;
+ctx.strokeStyle = on ? '#7A4C14' : '#B59B78';
+ctx.stroke();
+ctx.font = on ? '800 11.5px "PingFang SC", sans-serif' : '700 11px "PingFang SC", sans-serif';
+ctx.fillStyle = on ? '#2D1908' : '#5E4730';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+ctx.fillText(tb.label, tx + tabW * 0.5, tabY + 15.5);
+hitZones.add(`shop-tab-${tb.id}`, tx, tabY, tabW, 30, () => {
+if (audio) audio.playTap();
+this.shopTab = tb.id;
+});
+});
+const visibleItems = storage.SHOP_ITEMS.filter((it) => (it.category || 'props') === activeTab);
+let cy = tabY + 38;
+const availH = py + ph - 12 - cy;
+const cardGap = 6;
+const cardH = Math.min(82, Math.floor((availH - cardGap * Math.max(0, visibleItems.length - 1)) / Math.max(1, visibleItems.length)));
+const unlockedDress = profile.unlockedDress || [];
+const equippedDress = profile.equippedDress || {};
+const unlockedTrails = profile.unlockedTrails || ['gold'];
+visibleItems.forEach((item) => {
+const isTrail = item.type === 'trail';
+const isDress = item.type === 'dress';
+const isOwned =
+isTrail
+? unlockedTrails.indexOf(item.trailKey) !== -1
+: isDress
+? unlockedDress.indexOf(item.id) !== -1
+: item.id === 'max_hp_upgrade'
+? profile.playerMaxHp >= 5
+: ((profile.inventory && profile.inventory[item.id]) || 0) > 0;
+const isEquipped =
+isTrail
+? profile.equippedTrail === item.trailKey
+: isDress
+? equippedDress[item.slot] === item.id
+: item.id === 'max_hp_upgrade' && profile.playerMaxHp > 3;
+const rarity = item.rarity || 'common';
+const cardX = px + 12;
+const cardW = pw - 24;
+ctx.save();
+ui.roundRectPath(ctx, cardX, cy, cardW, cardH, 13);
+const cg = ctx.createLinearGradient(cardX, cy, cardX + cardW, cy + cardH);
+if (isEquipped && (isDress || isTrail)) {
+cg.addColorStop(0, '#FFF7D6');
+cg.addColorStop(1, '#FBE6AE');
+} else if (rarity === 'epic') {
+cg.addColorStop(0, '#FFF9FE');
+cg.addColorStop(1, '#F8ECD8');
+} else if (rarity === 'rare') {
+cg.addColorStop(0, '#F7FCFF');
+cg.addColorStop(1, '#FBF1DC');
+} else {
+cg.addColorStop(0, '#FFFDF7');
+cg.addColorStop(1, '#F8EED8');
+}
+ctx.fillStyle = cg;
+ctx.fill();
+ctx.lineWidth = isEquipped ? 2.3 : 1.4;
+ctx.strokeStyle = isEquipped ? '#D4921E' : rarity === 'epic' ? '#B678C4' : rarity === 'rare' ? '#6D9EC0' : '#9C7C58';
+ctx.stroke();
+ctx.restore();
+const icoSize = Math.min(54, cardH - 14);
+const icoX = cardX + 9;
+const icoY = cy + (cardH - icoSize) * 0.5;
+ctx.save();
+ui.roundRectPath(ctx, icoX, icoY, icoSize, icoSize, 12);
+const pedG = ctx.createLinearGradient(icoX, icoY, icoX, icoY + icoSize);
+if (rarity === 'epic') {
+pedG.addColorStop(0, '#3D2258');
+pedG.addColorStop(1, '#201334');
+} else if (rarity === 'rare') {
+pedG.addColorStop(0, '#1B3E5C');
+pedG.addColorStop(1, '#12243A');
+} else {
+pedG.addColorStop(0, '#3C2A1E');
+pedG.addColorStop(1, '#241810');
+}
+ctx.fillStyle = pedG;
+ctx.fill();
+ctx.lineWidth = 1.4;
+ctx.strokeStyle = isEquipped ? '#FFE07D' : '#CFA866';
+ctx.stroke();
+ui.drawMagicItemArt(ctx, item.id, icoX + icoSize * 0.5, icoY + icoSize * 0.5, icoSize * 0.88);
+ctx.restore();
+const textX = icoX + icoSize + 10;
+const btnW = 78;
+const textMaxW = Math.max(92, cardW - (icoSize + 19) - btnW - 14);
+const badgeTxt =
+item.id === 'max_hp_upgrade'
+? `${profile.playerMaxHp}/5 心`
+: isDress || isTrail
+? (isEquipped ? '穿戴中' : isOwned ? '已拥有' : rarity === 'epic' ? '典藏装扮' : '精巧装扮')
+: `持有 ${(profile.inventory && profile.inventory[item.id]) || 0}`;
+ctx.font = '800 12.8px "PingFang SC", sans-serif';
+ctx.fillStyle = '#2A1A0E';
+ctx.textAlign = 'left';
+ctx.textBaseline = 'top';
+ctx.fillText(item.name, textX, cy + 8);
+const nameW = ctx.measureText(item.name).width;
+const pillX = textX + nameW + 6;
+if (pillX + 42 < cardX + cardW - btnW - 8) {
+ctx.font = '700 9.2px "PingFang SC", sans-serif';
+const pwTag = ctx.measureText(badgeTxt).width + 10;
+ui.roundRectPath(ctx, pillX, cy + 8.5, pwTag, 15, 7.5);
+ctx.fillStyle = isEquipped ? '#2E7D47' : isOwned ? '#7A5B34' : rarity === 'epic' ? '#7E429E' : '#3B6E8C';
+ctx.fill();
+ctx.fillStyle = '#FFFDF6';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+ctx.fillText(badgeTxt, pillX + pwTag * 0.5, cy + 16);
+}
+ui.drawWrappedText(ctx, item.desc, textX, cy + 28, textMaxW, 13.5, {
+font: '600 10.2px "PingFang SC", sans-serif',
+color: '#5C432B',
+maxLines: 2
+});
+if (isDress || isTrail) {
+hitZones.add(`shop-preview-${item.id}`, cardX, cy, cardW - btnW - 12, cardH, () => {
+if (audio) audio.playTap();
+const curPrev = { ...(this.shopPreview || {}) };
+if (isDress) {
+if (curPrev[item.slot] === item.id) delete curPrev[item.slot];
+else curPrev[item.slot] = item.id;
+} else if (isTrail) {
+if (curPrev.trail === item.trailKey) delete curPrev.trail;
+else curPrev.trail = item.trailKey;
+}
+this.shopPreview = Object.keys(curPrev).length > 0 ? curPrev : null;
+this.campMage.playCast();
+});
+}
 const costLabel =
 item.id === 'max_hp_upgrade' && profile.playerMaxHp >= 5
 ? '已满级'
-: isTrailEquipped
-? '装备中'
-: isTrailUnlocked
-? '点击装备'
+: (isDress || isTrail) && isEquipped
+? '穿戴中·卸'
+: (isDress || isTrail) && isOwned
+? '点击穿戴'
 : item.costStars > 0
 ? `${item.costStars}星+${item.costCoins}晶`
 : `${item.costCoins} 水晶`;
-const bx = px + pw - 96;
+const bx = cardX + cardW - btnW - 8;
 const by = cy + (cardH - 34) * 0.5;
-ui.drawGoldButton(ctx, bx, by, 74, 34, costLabel, {
+ui.drawGoldButton(ctx, bx, by, btnW, 34, costLabel, {
 fontSize: 10.5,
-secondary: (item.id === 'max_hp_upgrade' && profile.playerMaxHp >= 5) || isTrailEquipped
+secondary: (item.id === 'max_hp_upgrade' && profile.playerMaxHp >= 5) || ((isDress || isTrail) && isEquipped)
 });
-hitZones.add(`shop-buy-${item.id}`, bx, by, 74, 34, () => {
+hitZones.add(`shop-buy-${item.id}`, bx, by, btnW, 34, () => {
 const res = storage.buyShopItem(item.id);
 if (audio) {
 if (res.ok) audio.playWin();
 else audio.playWrong();
 }
+if (res.ok) {
+this.shopPreview = null;
+this.campMage.cosmeticsOverride = undefined;
+this.campMage.playWin();
+}
 this.app.showToast(res.msg);
 });
-cy += cardH + 6;
+cy += cardH + cardGap;
 });
 }
 _renderRest(ctx, hitZones, W, H) {

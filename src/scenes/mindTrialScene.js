@@ -126,6 +126,7 @@
       this.mistakeCount = 0;
       this.playerMaxHp = profile.playerMaxHp || 3;
       this.playerHp = this.playerMaxHp;
+      this.shieldActive = false;
       this.elapsedSec = 0;
       this.finished = false;
       this.flashError = null;
@@ -351,6 +352,15 @@
       if (this.blessingReady) {
         this.blessingReady = false;
         this._sayOwl('星辉祝福护住了你，这次不扣心哦！', 2.4);
+        return;
+      }
+      if (this.shieldActive) {
+        this.shieldActive = false;
+        if (this.app.vfx) {
+          this.app.vfx.spawnBurst(this.mage.x, this.mage.y - 36, 'cyan', 16);
+          this.app.vfx.spawnFloatText(this.mage.x + 24, this.mage.y - 68, '护盾抵挡扣心!', '#9CF6FF', 13.5);
+        }
+        this._sayOwl('圣光护盾帮你挡下了这次失误！', 2.4);
         return;
       }
       this.playerHp = Math.max(0, this.playerHp - 1);
@@ -1540,22 +1550,77 @@
       ctx.textAlign = 'left';
       ctx.fillText(`${Math.ceil(this.timeLeft)}s`, W - 60, topY + 19);
 
-      // 第二行：护心值 + 玩法副标题 + 星轨提示按钮
+      // 第二行：护心值 + 魔法秘宝快捷栏（药水/护盾/沙漏）+ 玩法副标题 + 星轨提示按钮
       const row2Y = topY + 44;
-      ui.roundRectPath(ctx, 14, row2Y, 108, 26, 13);
-      ctx.fillStyle = 'rgba(42, 28, 18, 0.78)';
+      ui.roundRectPath(ctx, 12, row2Y, 82, 26, 13);
+      ctx.fillStyle = 'rgba(42, 28, 18, 0.82)';
       ctx.fill();
-      ctx.font = '900 11px "Songti SC", "PingFang SC", serif';
+      if (this.playerMaxHp > 3) {
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = '#FFE285';
+        ctx.stroke();
+      }
+      ctx.font = '800 10.5px "PingFang SC", sans-serif';
       ctx.fillStyle = '#FFD99E';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`护心 ${this.playerHp}/${this.playerMaxHp}${this.blessingReady ? ' · 祝福' : ''}`, 68, row2Y + 13.5);
+      ctx.fillText(`护心 ${this.playerHp}/${this.playerMaxHp}`, 53, row2Y + 13.5);
+
+      const mindInv = (this.app.storage.loadProfile().inventory) || {};
+      [
+        { id: 'potion_hp', count: mindInv.potion_hp || 0 },
+        { id: 'shield_charm', count: mindInv.shield_charm || 0, active: this.shieldActive },
+        { id: 'time_sand', count: mindInv.time_sand || 0 }
+      ].forEach((qi, k) => {
+        const qx = 98 + k * 29;
+        ui.roundRectPath(ctx, qx, row2Y, 26, 26, 8);
+        ctx.fillStyle = qi.active
+          ? 'rgba(28, 76, 108, 0.92)'
+          : qi.count > 0
+          ? 'rgba(42, 28, 48, 0.86)'
+          : 'rgba(42, 28, 48, 0.4)';
+        ctx.fill();
+        ctx.lineWidth = qi.active ? 1.7 : 1.2;
+        ctx.strokeStyle = qi.active ? '#8CF6FF' : qi.count > 0 ? '#E8C26A' : '#6A5644';
+        ctx.stroke();
+        ctx.save();
+        ctx.globalAlpha = qi.count > 0 || qi.active ? 1 : 0.45;
+        ui.drawMagicItemArt(ctx, qi.id, qx + 13, row2Y + 12.5, 20);
+        ctx.restore();
+        ctx.font = '800 8.5px "PingFang SC", sans-serif';
+        ctx.fillStyle = qi.active ? '#9CF8FF' : '#FFF8E8';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(qi.active ? '御' : String(qi.count), qx + 24.5, row2Y + 25);
+        hitZones.add(`mind-item-${qi.id}`, qx - 1, row2Y - 2, 28, 30, () => {
+          if (this.finished) return;
+          const { storage, audio, vfx } = this.app;
+          if (qi.id === 'potion_hp') {
+            if (this.playerHp >= this.playerMaxHp) return this.app.showToast('护心已满');
+            if (!storage.useInventoryItem('potion_hp').ok) return this.app.showToast('药水不足');
+            this.playerHp = Math.min(this.playerMaxHp, this.playerHp + 1);
+            if (audio) audio.playPour();
+            if (vfx) vfx.spawnFloatText(this.mage.x + 16, this.mage.y - 60, '+1 护心!', '#9AF5B4', 13.5);
+          } else if (qi.id === 'shield_charm') {
+            if (this.shieldActive) return this.app.showToast('护盾守护中');
+            if (!storage.useInventoryItem('shield_charm').ok) return this.app.showToast('护盾不足');
+            this.shieldActive = true;
+            if (audio) audio.playMatch();
+            if (vfx) vfx.spawnFloatText(this.mage.x + 18, this.mage.y - 60, '圣光护盾!', '#9CF6FF', 13.5);
+          } else if (qi.id === 'time_sand') {
+            if (!storage.useInventoryItem('time_sand').ok) return this.app.showToast('沙漏不足');
+            this.timeLeft = Math.min(180, this.timeLeft + 10);
+            if (audio) audio.playTap();
+            if (vfx) vfx.spawnFloatText(W - 72, topY + 42, '+10s!', '#FFE88A', 13.5);
+          }
+        });
+      });
 
       const subLabel = (pz && pz.label) || '思维试炼';
-      ctx.font = '900 11.5px "Songti SC", "PingFang SC", serif';
+      ctx.font = '800 10.8px "PingFang SC", sans-serif';
       ctx.fillStyle = '#FFF3D1';
       ctx.textAlign = 'center';
-      ctx.fillText(subLabel, W * 0.5, row2Y + 13.5);
+      ctx.fillText(subLabel, 185 + (W - 94 - 185) * 0.5, row2Y + 13.5, Math.max(60, W - 284));
 
       const hintLabel = this.puzzleKind === 'schulte' ? `找数字 ${this.schulteNextNum}` : '提示 10晶';
       ui.drawGoldButton(ctx, W - 92, row2Y, 80, 26, hintLabel, { fontSize: 10.5, r: 12 });
@@ -1563,10 +1628,18 @@
 
       // ====== 3. 小法师 + 猫头鹰演出与状态条（精准避让顶栏护心胶囊与中央题牌） ======
       const stageBandY = row2Y + 34;
-      this.mage.scale = 0.25;
+      this.mage.scale = 0.28;
       this.mage.x = 34;
-      this.mage.y = stageBandY + 66;
+      this.mage.y = stageBandY + 68;
       this.mage.render(ctx);
+      if (this.shieldActive) {
+        ui.drawSacredShieldBarrier(ctx, this.mage.x, this.mage.y - 38, 32);
+      }
+      hitZones.add('mind-mage-tap', 4, stageBandY, 62, 74, () => {
+        if (this.app.audio) this.app.audio.playTap();
+        this.mage.playWin();
+        if (this.app.vfx) this.app.vfx.spawnBurst(this.mage.x, this.mage.y - 38, 'gold', 8);
+      });
 
       this.owl.x = W - 34;
       this.owl.y = stageBandY + 42;

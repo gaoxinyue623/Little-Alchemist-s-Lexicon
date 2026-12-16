@@ -978,7 +978,7 @@
       drawBar(topY + 34.5, (rank.progressPercent || 0) / 100, '#38C8F2', '#9CF8FF');
 
       ui.drawWoodPlaque(ctx, 10, topY + 1, 50, 50, 14, { subject: activeSubjId, noPattern: true });
-      ui.drawIcon(ctx, `assets/sprites/${gMeta.portraitFile}`, 13.5, topY + 4.5, 43, 43, 11);
+      ui.drawDynamicMagePortrait(ctx, this.mage, 13.5, topY + 4.5, 43, 43, 11, { subject: activeSubjId });
 
       ctx.save();
       ctx.fillStyle = activeTheme.accent;
@@ -1142,7 +1142,7 @@
         {
           id: 'open-camp',
           y: topY + 106,
-          icon: `assets/sprites/${gMeta.portraitFile}`,
+          dynamicPortrait: true,
           round: 8,
           label: '营地',
           badge: 0,
@@ -1151,8 +1151,8 @@
         {
           id: 'open-shop',
           y: topY + 160,
-          icon: 'assets/ui/potion-red.png',
-          label: '道具坊',
+          magicItem: 'dress_crown_star',
+          label: '装扮坊',
           badge: 0,
           fn: () => this.app.openShopModal()
         },
@@ -1182,7 +1182,13 @@
         ui.drawWoodPlaque(ctx, bx, sb.y, 42, 46, 11, {
           pressed: hitZones.isPressed(sb.id)
         });
-        ui.drawIcon(ctx, sb.icon, bx + 10, sb.y + 5, 22, 22, sb.round || 0);
+        if (sb.dynamicPortrait) {
+          ui.drawDynamicMagePortrait(ctx, this.mage, bx + 10, sb.y + 5, 22, 22, 7, { subject: activeSubjId });
+        } else if (sb.magicItem) {
+          ui.drawMagicItemArt(ctx, sb.magicItem, bx + 21, sb.y + 16, 24);
+        } else {
+          ui.drawIcon(ctx, sb.icon, bx + 10, sb.y + 5, 22, 22, sb.round || 0);
+        }
         ctx.font = '900 10px "Songti SC", "PingFang SC", serif';
         ctx.fillStyle = '#FFF6E3';
         ctx.textAlign = 'center';
